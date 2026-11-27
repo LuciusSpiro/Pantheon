@@ -38,9 +38,7 @@ function partie(modus, o) {
   g.addConnection(c);
   g.handleMessage(c, { t: 'hello', clientId: 'T0', name: 'Tr0', color: 0 });
   for (const r of o.bots || []) BotSpieler.botHinzufuegen(g, null, r);
-  g.handleMessage(c, { t: 'lobbyOpt', startMission: modus });
-  if (o.sprache) g.handleMessage(c, { t: 'lobbyOpt', trainingSprache: true });
-  g.handleMessage(c, { t: 'ready', ready: true });
+  g.handleMessage(c, { t: 'trainingStart', startMission: modus, ...(o.sprache ? { trainingSprache: true } : {}) });   // TRA-02: Direktstart wie die Unterseite des Menüs (ohne Lobby, ohne ready)
   const odas = []; const o0 = g.oda.bind(g); g.oda = (t, x) => { odas.push({ t: g.time, text: String(t) }); return o0(t, x); };
   const P = { g, c, h: c.player, odas };
   P.tick = () => g.step();

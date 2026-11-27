@@ -156,6 +156,7 @@
     "test:telemetrie-uebung": "node tools/test-telemetrie-uebung.js",
     "test:training-protokoll": "node tools/test-training-protokoll.js",
     "test:training-lobby": "node tools/test-training-lobby.js",
+    "test:training-direktstart": "node tools/test-training-direktstart.js",
     "test:training-telemetrie": "node tools/test-training-telemetrie.js",
     "test:training-menue": "node tools/test-training-menue.js",
     "test:training-abzeichen": "node tools/test-training-abzeichen.js",
