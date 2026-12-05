@@ -510,6 +510,7 @@
   {"id":"test-telemetrie-uebung","kette":"test","cmd":["tools/test-telemetrie-uebung.js"],"stufe":"fast","budget_s":6},
   {"id":"test-uebung-lobby","kette":"test","cmd":["tools/test-uebung-lobby.js"],"stufe":"fast","budget_s":10},
   {"id":"test-training-protokoll","kette":"test","cmd":["tools/test-training-protokoll.js"],"stufe":"fast","budget_s":6},
+  {"id":"test-training-direktstart","kette":"test","cmd":["tools/test-training-direktstart.js"],"stufe":"fast","budget_s":30},
   {"id":"test-training-lobby","kette":"test","cmd":["tools/test-training-lobby.js"],"stufe":"fast","budget_s":10},
   {"id":"test-training-telemetrie","kette":"test","cmd":["tools/test-training-telemetrie.js"],"stufe":"fast","budget_s":8},
   {"id":"test-training-menue","kette":"test","cmd":["tools/test-training-menue.js"],"stufe":"fast","budget_s":8},

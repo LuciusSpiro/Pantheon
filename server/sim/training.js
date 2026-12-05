@@ -13,6 +13,7 @@
 //   consoleHelpAus(game) Soll die ODA-Zeile CONSOLE_HELP (mission.js, consoleEnter) unterbleiben?
 //   botsVorStart(game)   TRA-01 E: Aufruf am Anfang von startGame (Lobby-Phase), Rückgabe false = Start abgelehnt (refuseStart). Trainingsmodi sind Ein-Spieler-Modi: mehr als ein Mensch -> abgelehnt;
 //                        sonst alle Lobby-Bots räumen und die Bots des Modus (Tabellenfeld bots) in fester Reihenfolge neu anlegen (Fliegen: keine). Anderer Modus oder gewählter Weltstand: ohne Wirkung, true
+//   direktStart(game, p, msg)  TRA-02: Start aus der Trainings-Unterseite ohne Lobby-Phase
 //   botsNachTrainingRaeumen(game)  Weg in die Lobby (game.js zurLobby): die Trainings-Bots verlassen die Lobby
 //   buchflagsZuruecksetzen(game)   Neustart: alle erwartet-Flags des Trainingsbuchs zurück auf ihren Standard
 //   start(game, kind)    Ausgangszustand herstellen, Platzhalter-/Trainingsbuch direkt starten (startMissionAb), ohne Kette
@@ -94,6 +95,19 @@ function botsVorStart(game) {
   if (Crew.menschen(game) > 1) { game.refuseStart('Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.'); return false; }
   require('../bots/spieler.js').alleBotsRaeumen(game);
   if (TRAININGSMODI[kind].bots) Captain().botsAnlegen(game, TRAININGSMODI[kind].bots);
+  return true;
+}
+// TRA-02: Direktstart aus der Trainings-Unterseite (Nachricht trainingStart): Modus und Sprachwahl setzen, den Menschen bereit melden, der normale Lobbystart (checkLobbyStart -> startGame -> botsVorStart) läuft sofort.
+// Nur in der Lobby-Phase und nur für Trainingsmodi; mehrere Menschen im Raum: Start abgelehnt (Hinweis nur an den Absender, Bereitschaft und Raum unverändert). Rückgabe: true, wenn der Start angestoßen wurde
+function direktStart(game, p, msg) {
+  const kind = msg && msg.startMission;
+  if (game.phase !== 'lobby' || !istTraining(kind)) return false;
+  if (Crew.menschen(game) > 1) { game.notice(p, 'Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.'); game.log(`${p.name}: Training-Direktstart abgelehnt (mehrere Menschen im Raum).`); return false; }   // TRA-02: nur dem Absender, Bereitschaft der anderen bleibt
+  const o = game.lobbyOpts;
+  o.startMission = kind; o.world = null; o.liveSpielleiter = false;
+  o.trainingSprache = hatSprachwahl(kind) && msg.trainingSprache === true;
+  game.log(`${p.name}: Training ${kind === 'training_captain' ? 'Captain' : 'Fliegen'} startet direkt${o.trainingSprache ? ' (mit Sprache)' : ''}.`);
+  p.ready = true; game.checkLobbyStart();
   return true;
 }
 // Weg in die Lobby: nur Trainings-Bots (Markierung trainingBot) gehen; ohne solche Bots wird training-captain.js nicht geladen
@@ -181,7 +195,7 @@ function szeneDurch(game) {
   const T = stand(game);
   if (T.gemeldet) return;
   T.gemeldet = true; T.erfolgAb = game.time;
-  game.oda('Training geschafft. In ' + NEUSTART_NACH_ERFOLG + ' s geht es von vorn los; Esc → „Partie beenden“ führt zurück in die Lobby.', null);
+  game.oda('Training geschafft. In ' + NEUSTART_NACH_ERFOLG + ' s geht es von vorn los; Esc → „Partie beenden“ führt zurück ins Trainingsmenü.', null);
   abzeichenVergeben(game, def(game).abzeichen);
 }
 
@@ -215,4 +229,4 @@ function update(game) {
   if (m.activeId === buch && m.flags[FERTIG_FLAG] === true) { m.completeMission('erfolg'); szeneDurch(game); }
 }
 
-module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, botsNachTrainingRaeumen, buchflagsZuruecksetzen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };
+module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, botsNachTrainingRaeumen, buchflagsZuruecksetzen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };

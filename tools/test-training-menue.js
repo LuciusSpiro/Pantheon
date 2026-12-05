@@ -104,8 +104,8 @@ function pruefe(api, quelleUi, laut) {
   // ---- Start Fliegen
   { const t = imTraining(neu(api, quelleUi)), F = t.F;
     t.druecke('Digit1'); t.druecke('Enter');
-    p(gleich(t.gesendet, [{ t: 'lobbyOpt', startMission: 'training_fliegen', world: null }]), 'Fliegen: sendet nur Modus und world:null (wie jeder Menüeintrag, keine Sprachwahl)');
-    p(F.lies().schirm === 'lobby' && !F.lies().unterseite && !F.lies().modusOffen && F.lies().auswahl === 'training', 'danach Lobby, Unterseite zu, Eintrag TRAINING bleibt der gewählte');
+    p(gleich(t.gesendet, [{ t: 'trainingStart', startMission: 'training_fliegen' }]), 'Fliegen: sendet nur trainingStart mit dem Modus (Direktstart, keine Sprachwahl, kein lobbyOpt)');
+    p(F.lies().schirm === 'menue' && F.lies().unterseite === 'training' && F.lies().auswahl === 'training', 'danach KEIN Wechsel in die Lobby (TRA-02): Hauptmenü und Unterseite stehen, bis die Partie läuft');
     const t2 = imTraining(neu(api, quelleUi)); t2.druecke('Digit1'); const r = t2.F.trainingStarte();
     p(r.ok && r.modus === 'training_fliegen' && r.sprache === null, 'trainingStarte (Knopf) für Fliegen: Modus training_fliegen, keine Sprache'); }
 
@@ -115,12 +115,12 @@ function pruefe(api, quelleUi, laut) {
     p(F.lies().trainingSprache === false && F.trainingSprachwahl().map((o) => o.aktiv).join() === 'true,false', 'Standard: Befehlstafel/Tasten');
     p(F.TEXT.training.tafel === 'Befehlstafel/Tasten' && F.TEXT.training.sprache === 'mit Sprache', 'Beschriftung: „Befehlstafel/Tasten“ und „mit Sprache“');
     t.druecke('Enter');
-    p(gleich(t.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: false }]) && F.lies().schirm === 'lobby', 'Captain ohne Wahl: trainingSprache false wird mitgesendet, Lobby');
+    p(gleich(t.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: false }]) && F.lies().schirm === 'menue', 'Captain ohne Wahl: trainingSprache false wird mitgesendet, keine Lobby');
     const t2 = imTraining(neu(api, quelleUi)); t2.druecke('Digit2'); t2.druecke('KeyS');
     p(t2.F.lies().trainingSprache === true && !t2.gesendet.length, 'S schaltet auf „mit Sprache“ (Merker, sendet noch nichts)');
     p(t2.F.trainingSprachwahl().map((o) => o.aktiv).join() === 'false,true', 'die Chips zeigen „mit Sprache“ aktiv');
     t2.druecke('Enter');
-    p(gleich(t2.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: true }]), 'Captain mit Sprache: trainingSprache true im lobbyOpt');
+    p(gleich(t2.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: true }]), 'Captain mit Sprache: trainingSprache true im trainingStart');
     const t3 = imTraining(neu(api, quelleUi)); t3.druecke('Digit2'); t3.F.setzeTrainingSprache(true); t3.F.setzeTrainingSprache(false); t3.F.setzeTrainingSprache(true);
     p(t3.F.lies().trainingSprache === true && t3.F.trainingStarte().sprache === true, 'Klick auf die Chips (setzeTrainingSprache) setzt die Wahl');
     const t4 = imTraining(neu(api, quelleUi)); t4.druecke('Digit1'); const r = t4.F.setzeTrainingSprache(true);
@@ -138,11 +138,11 @@ function pruefe(api, quelleUi, laut) {
       const g = new Game({ noStore: true, seed: 7, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
       const c = { inbox: [], send(x) { this.inbox.push(x); } }; g.addConnection(c); g.handleMessage(c, { t: 'hello', clientId: 'T0', name: 'T0', color: 0 });
       g.handleMessage(c, t.gesendet[0]);
-      p(g.lobbyOpts.startMission === 'training_captain' && g.lobbyOpts.trainingSprache === sprache, 'Server: Captain-Kachel ergibt training_captain, trainingSprache ' + sprache); }
+      p(g.phase === 'play' && g.arena.kind === 'training_captain' && g.arena.training.sprache === sprache && g.players.filter((x) => x.bot).length === 3, 'Server: Captain-Kachel startet direkt (phase play, training_captain, 3 Bots), Sprache ' + sprache); }
     const t = imTraining(neu(api, quelleUi)); t.druecke('Digit1'); t.druecke('Enter');
     const g = new Game({ noStore: true, seed: 7, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
     const c = { inbox: [], send(x) { this.inbox.push(x); } }; g.addConnection(c); g.handleMessage(c, { t: 'hello', clientId: 'T1', name: 'T1', color: 0 }); g.handleMessage(c, t.gesendet[0]);
-    p(g.lobbyOpts.startMission === 'training_fliegen' && g.lobbyOpts.trainingSprache === false, 'Server: Fliegen-Kachel ergibt training_fliegen ohne Sprache'); }
+    p(g.phase === 'play' && g.arena.kind === 'training_fliegen' && g.arena.training.sprache === false, 'Server: Fliegen-Kachel startet direkt (phase play, training_fliegen), ohne Sprache'); }
 
   // ---- Lobby: Option S, Moduswahl
   { const t = imMenue(neu(api, quelleUi)), F = t.F;
@@ -162,7 +162,7 @@ function pruefe(api, quelleUi, laut) {
     u.druecke('Enter'); p(u.F.unterseiteOffen() && u.F.lies().schirm === 'lobby' && !u.gesendet.length, 'Enter in der Moduswahl öffnet die Unterseite, sendet nichts');
     u.druecke('Escape'); p(!u.F.unterseiteOffen() && u.F.lies().modusOffen, 'Esc: zurück in die Moduswahl');
     u.druecke('Enter'); u.druecke('Digit2'); u.druecke('Enter');
-    p(gleich(u.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: false }]) && !u.F.lies().modusOffen && !u.F.lies().unterseite && u.F.lies().schirm === 'lobby', 'Start aus der Moduswahl: Modus gesetzt, Überlagerung und Unterseite zu'); }
+    p(gleich(u.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: false }]) && u.F.lies().schirm === 'lobby', 'Start aus der Moduswahl: Direktstart gesendet (die Lobby-Überlagerung bleibt, bis die Partie läuft)'); }
 
   // ---- Tasten: Modifikatoren
   { const t = imMenue(neu(api, quelleUi)), F = t.F, vorher = F.lies().auswahl;
@@ -182,12 +182,32 @@ function pruefe(api, quelleUi, laut) {
     const u = imTraining(neu(api, quelleUi)); u.F.imRaum(); p(!u.F.lies().unterseite && u.F.lies().schirm === 'lobby', 'Runde beginnt (imRaum): Unterseite zu');
     const v = imMenue(neu(api, quelleUi)); v.F.lies().unterseite = 'training'; v.F.lies().schirm = 'lobby';
     p(!v.F.unterseiteOffen(), 'eine liegen gebliebene Unterseite erscheint nicht über der Lobby'); }
+  // ---- TRA-02: nach der Trainingspartie zurück in die Unterseite (nicht in die Training-Lobby)
+  { const t = imMenue(neu(api, quelleUi)), F = t.F;
+    const lob = { startMission: 'training_captain', trainingSprache: true };
+    const r = F.imTrainingMenue(lob);
+    p(r.ok && F.lies().schirm === 'menue' && F.lies().unterseite === 'training' && F.unterseiteOffen() && F.lies().trainingAuswahl === 'captain' && F.lies().trainingSprache === true, 'nach dem Training: Trainings-Unterseite (Captain und Eingabewahl der Lobby), keine Lobby');
+    p(F.istTrainingLobby(lob) && !F.istTrainingLobby({ startMission: 'm1' }), 'istTrainingLobby unterscheidet Training und Kampagne (client.js wählt danach imTrainingMenue/imRaum)');
+    const mensch = (id) => ({ id, connected: true, bot: false }), bot = (id) => ({ id, connected: true, bot: true });
+    const w = (lob, ps) => { const x = imMenue(neu(api, quelleUi)); x.F.nachRunde(lob, ps); return x.F.lies(); };
+    const t1 = w(lob, [mensch('p1'), bot('b1'), bot('b2')]);
+    p(t1.schirm === 'menue' && t1.unterseite === 'training', 'nachRunde: Training + ein Mensch (+ Bots): Trainings-Unterseite');
+    const t2 = w(lob, [mensch('p1'), mensch('p2'), bot('b1')]);
+    p(t2.schirm === 'lobby' && !t2.unterseite, 'nachRunde: Training + zwei Menschen: gemeinsam in die Lobby (imRaum)');
+    const t3 = w({ startMission: 'm1' }, [mensch('p1')]);
+    p(t3.schirm === 'lobby' && !t3.unterseite, 'nachRunde: Kampagne (m1) + ein Mensch: Lobby');
+    const t4 = w(lob, [mensch('p1'), { id: 'p2', connected: false, bot: false }]);
+    p(t4.unterseite === 'training', 'nachRunde: getrennter zweiter Mensch zählt nicht (Protocol.menschenZahl)');
+    const u = imMenue(neu(api, quelleUi)); u.F.imTrainingMenue({ startMission: 'training_fliegen' }); u.druecke('Escape');
+    p(!u.F.unterseiteOffen() && u.F.lies().schirm === 'menue', 'Esc aus der Unterseite danach: Hauptmenü'); }
   return schlecht;
 }
 
 const quelle = fs.readFileSync(QUELLE, 'utf8'), quelleUi = fs.readFileSync(QUELLE_UI, 'utf8');
 section('Trainingsmenü (Eintrag, Unterseite, Kacheln, Start, Eingabewahl, Tasten)', () => {
   pruefe(modul(quelle), quelleUi, true);
+  const quelleClient = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'client.js'), 'utf8');   // TRA-02: client.js entscheidet den Rückweg nicht selbst
+  ok(/MenueFluss\.nachRunde\(s\.lobby, s\.players\)/.test(quelleClient) && !/MenueFluss\.istTrainingLobby\(/.test(quelleClient), 'client.js ruft MenueFluss.nachRunde(s.lobby, s.players) und nicht istTrainingLobby direkt');
   // Quelltext-Prüfungen (Darstellung): gesperrte Kacheln haben keine Klickfläche, Abzeichen-Platz ist benannt
   const a0 = quelleUi.indexOf('function trainingKachel('), a1 = quelleUi.indexOf('kachelM(c, x, y, w, h); if (an)', a0), gesperrt = quelleUi.slice(a0, a1);
   ok(a0 > 0 && a1 > a0 && /k\.gesperrt/.test(gesperrt) && !/klick\(/.test(gesperrt) && /return;/.test(gesperrt), 'Darstellung: der Zweig der gesperrten Kachel registriert keine Klickfläche');
@@ -204,13 +224,14 @@ section('Mutationsproben (Regeln im Quelltext zerstören)', () => {
     ['menue.js', 'Eingabewahl sendet immer true', 'msg.trainingSprache = store.trainingSprache === true;', 'msg.trainingSprache = true;'],
     ['menue.js', 'Enter öffnet die Unterseite nicht', 'if (e.unterseite) return oeffneUnterseite(e, lob);', ''],
     ['menue.js', 'Esc schließt die Unterseite nicht', 'if (unterseiteOffen()) { store.unterseite = null;', 'if (false) { store.unterseite = null;'],
-    ['menue.js', 'Start wechselt nicht in die Lobby', "store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null; store.auswahl = (eintragZuModus", "store.schirm = 'menue'; store.modusOffen = false; store.unterseite = null; store.auswahl = (eintragZuModus"],
-    ['menue.js', 'Start sendet nichts', "      senden(msg);\n      store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null;", "      store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null;"],
+    ['menue.js', 'Start geht über die Lobby statt Direktstart', "{ t: TRAINING_START(), startMission: k.modus }", "{ t: LOBBY_OPT(), startMission: k.modus, world: null }"],
+    ['menue.js', 'Start sendet nichts', "      senden(msg);\n      store.auswahl = (eintragZuModus", "      store.auswahl = (eintragZuModus"],
     ['menue.js', 'Eingabewahl schaltet nicht um', 'function schalteTrainingSprache() { return setzeTrainingSprache(!store.trainingSprache); }', 'function schalteTrainingSprache() { return setzeTrainingSprache(store.trainingSprache); }'],
     ['menue.js', 'Eingabewahl auch bei Fliegen', 'if (!(g && g.sprachwahl)) return { ok: false, grund: \'keine-sprachwahl\' };', ''],
     ['menue.js', 'Lobby-Option S fehlt im Captain-Training', "if (modus === 'training_captain') o.push(", "if (modus === 'training_captain_x') o.push("],
     ['menue.js', 'Unterseite überlebt den Start des Flusses', "store.modusOffen = false; store.unterseite = null; store.abgelehnt = false;", "store.modusOffen = false; store.abgelehnt = false;"],
     ['menue.js', 'Unterseite liegt auch über der Lobby', "function unterseiteOffen() { return !!store.unterseite && (store.schirm === 'menue' || (store.schirm === 'lobby' && store.modusOffen)); }", 'function unterseiteOffen() { return !!store.unterseite; }'],
+    ['menue.js', 'Rückweg ignoriert die Menschenzahl (zwei Menschen landen in der Unterseite)', 'return istTrainingLobby(lob) && proto().menschenZahl({ players: players || [] }) === 1 ?', 'return istTrainingLobby(lob) ?'],
     ['menue.js', 'Training hat die Taste U', "{ id: 'training', taste: 'T',", "{ id: 'training', taste: 'U',"],
     ['menue-ui.js', 'Strg+Taste wird auf der Unterseite verbraucht', 'if (e.ctrlKey || e.altKey || e.metaKey) return false;\n    if (code === \'KeyS\') { tue(\'trainingSprache\'', 'if (code === \'KeyS\') { tue(\'trainingSprache\''],
     ['menue-ui.js', 'Unterseite hat keine eigene Tastenbehandlung', 'if (F.unterseiteOffen()) return trainingTaste(e, view, gemeinsam);', ''],

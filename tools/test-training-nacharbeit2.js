@@ -152,7 +152,8 @@ section('P3 Menü: Training ist ein Ein-Spieler-Modus', () => {
     ok(t.includes('1 Spieler · kein Weltstand') && !t.some((s) => /1–4/.test(s)), 'Trainingsunterseite: „1 Spieler · kein Weltstand“'); }
 });
 section('P3 Lobby: im Training keine Einladung', () => {
-  const lobby = (modus) => { const m = menue({ modus }); m.F.waehleEintragId(modus === 'm1' ? 'm1' : 'training', m.lob); if (modus !== 'm1') m.F.trainingStarte(); else m.F.bestaetige(m.lob); m.lob.startMission = modus; m.F.synchronisiere(m.lob); return m; };
+  const lobby = (modus) => {   // TRA-02: die Trainings-Lobby ist nur noch über den Raum erreichbar (Beitritt, Link, Rückkehr), nicht mehr über die Kachel: imRaum statt trainingStarte
+    const m = menue({ modus }); m.F.waehleEintragId(modus === 'm1' ? 'm1' : 'training', m.lob); if (modus !== 'm1') m.F.imRaum(); else m.F.bestaetige(m.lob); m.lob.startMission = modus; m.F.synchronisiere(m.lob); return m; };
   const tr = lobby('training_fliegen'); const t = tr.zeichne();
   const T = TOKENS.TOKENS.TEXT;
   ok(tr.F.lies().schirm === 'lobby' && tr.F.istTrainingLobby(tr.lob), 'Lobby im Trainingsmodus');

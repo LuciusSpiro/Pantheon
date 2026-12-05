@@ -47,7 +47,7 @@
     eingang: { abgelehnt: 'EINLADUNG ABGELEHNT', raumcode: 'RAUMCODE', satz: 'Code eingeben, den du vom Gastgeber bekommst.', knopf: 'An Bord gehen', falsch: 'Falscher Raumcode – bitte nachfragen.' },
     kammer: { lobby: 'In die Lobby', einladung: 'Zur Einladung', menue: 'Zum Hauptmenü', titel: 'Zum Titel' },
     karte: { du: 'DU', escZeile: ['Esc geht zum', 'Hauptmenü'], linkKopiert: 'Link kopiert!' },
-    training: { allein: ['Training: allein', 'Niemand wird eingeladen'], titel: 'Training', art: 'TRAINING', beschreibung: 'Abzeichen-Übungen: Fliegen, Captain und mehr', oeffnen: 'Training öffnen', kopf: 'TRAINING', untertitel: 'Eine Übung je Station. Fliegen und Captain sind startklar.', folgt: 'folgt', gesperrt: 'gesperrt', eingabe: 'Eingabe', tafel: 'Befehlstafel/Tasten', sprache: 'mit Sprache', start: 'In die Lobby', abzeichen: 'Abzeichen', abzeichenVariante: { tafel: 'Tafel', sprache: 'Sprache' }, zurueck: 'Zurück', waehlen: 'wählen', starten: 'Start',   // TRA-01 A2
+    training: { allein: ['Training: allein', 'Niemand wird eingeladen'], titel: 'Training', art: 'TRAINING', beschreibung: 'Abzeichen-Übungen: Fliegen, Captain und mehr', oeffnen: 'Training öffnen', kopf: 'TRAINING', untertitel: 'Eine Übung je Station. Fliegen und Captain sind startklar.', folgt: 'folgt', gesperrt: 'gesperrt', eingabe: 'Eingabe', tafel: 'Befehlstafel/Tasten', sprache: 'mit Sprache', start: 'Training starten', abzeichen: 'Abzeichen', abzeichenVariante: { tafel: 'Tafel', sprache: 'Sprache' }, zurueck: 'Zurück', waehlen: 'wählen', starten: 'Start',   // TRA-01 A2
       kacheln: { fliegen: { name: 'Fliegen', zeile: 'Tempo, Ruder, Sprung, Andocken' }, captain: { name: 'Captain', zeile: 'Karte, Marker, Bots führen' }, ops: { name: 'Ops', zeile: 'Waffen und Ladung' }, technik: { name: 'Technik', zeile: 'Systeme und Reaktor' }, aussen: { name: 'Außeneinsatz', zeile: 'Boden und Anzug' } } },
     gruppen: { spielen: 'SPIELEN', fortsetzen: 'FORTSETZEN', uebung: 'ÜBUNGSPLATZ', debug: 'STERNENSCHICHT (DEBUG)' },
   };
@@ -102,6 +102,7 @@
     const abzeichenQuelle = () => (typeof opt.abzeichen === 'function' ? opt.abzeichen() : opt.abzeichen) || null;
     const LOBBY_OPT = () => (proto().C && proto().C.LOBBY_OPT) || 'lobbyOpt';
     const maxWelten = () => +(typeof opt.weltstandMax === 'function' ? opt.weltstandMax() : opt.weltstandMax) || 5;
+    const TRAINING_START = () => (proto().C && proto().C.TRAINING_START) || 'trainingStart';
     const READY = () => (proto().C && proto().C.READY) || 'ready';
 
     // ------------------------------------------------------------------ Store
@@ -285,7 +286,7 @@
     // Lobby-Nachricht der Kachel: Modus wie bei jedem Menüeintrag (kein Weltstand), beim Captain mit der Eingabewahl (der Server verarbeitet sie nach dem Modus)
     function trainingNachricht(k) {
       if (!(k && k.startbar)) return null;
-      const msg = { t: LOBBY_OPT(), startMission: k.modus, world: null };
+      const msg = { t: TRAINING_START(), startMission: k.modus };
       if (k.sprachwahl) msg.trainingSprache = store.trainingSprache === true;
       return msg;
     }
@@ -293,12 +294,12 @@
     function botSpracheEinschalten() {
       try { const S = botSpracheQuelle(); if (S && typeof S.an === 'function' && typeof S.setze === 'function' && !S.an()) { const r = S.setze(true); if (r && typeof r.catch === 'function') r.catch(() => {}); } } catch (e) { /* die Sprache bleibt aus */ }
     }
-    // Start der gewählten Kachel: Modus setzen, in die Lobby (bereit melden wie bei jedem Modus)
+    // Start der gewählten Kachel (TRA-02): Direktstart ohne Lobby – der Server setzt den Modus und startet sofort (Training.direktStart); die Unterseite bleibt stehen, bis die Partie läuft
     function trainingStarte() {
       const k = trainingGewaehlt(), msg = trainingNachricht(k); if (!msg) return { ok: false, grund: 'gesperrt' };
       if (k.sprachwahl && store.trainingSprache) botSpracheEinschalten();
       senden(msg);
-      store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null; store.auswahl = (eintragZuModus(k.modus) || {}).id || store.auswahl; aenderung();
+      store.auswahl = (eintragZuModus(k.modus) || {}).id || store.auswahl; aenderung();
       return { ok: true, kachel: k.id, modus: k.modus, sprache: k.sprachwahl ? store.trainingSprache : null };
     }
 
@@ -363,6 +364,16 @@
       return C.neuAnlegen();
     }
     // Die Runde endet und der Server holt alle zurück in die Lobby
+    // Nach einer Trainingspartie (der Server holt alle in die Lobby zurück, die noch auf dem Trainingsmodus steht): zurück in die Trainings-Unterseite statt in die Lobby (TRA-02)
+    function imTrainingMenue(lob) {
+      store.schirm = 'menue'; store.modusOffen = false; store.unterseite = 'training'; abzeichenNeuLesen();
+      const k = trainingKacheln().find((x) => x.startbar && x.modus === (lob && lob.startMission)); if (k) store.trainingAuswahl = k.id;
+      if (lob && lob.startMission === 'training_captain') store.trainingSprache = lob.trainingSprache === true;
+      aenderung(); return { ok: true, schirm: 'menue', unterseite: 'training' };
+    }
+    // TRA-02: Rückweg nach der Runde. Trainings-Unterseite nur, wenn die Lobby auf einem Trainingsmodus steht UND genau ein Mensch im Raum ist (ein zweiter Mensch ist der Partie beigetreten: dann gemeinsam in die Lobby)
+    function nachRundeZiel(lob, players) { return istTrainingLobby(lob) && proto().menschenZahl({ players: players || [] }) === 1 ? 'training' : 'raum'; }
+    function nachRunde(lob, players) { return nachRundeZiel(lob, players) === 'training' ? imTrainingMenue(lob) : imRaum(); }
     function imRaum() { store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null; aenderung(); return { ok: true }; }
     function bewegeEinladung(d) { const n = (charaktere() && charaktere().MAX) || 4; store.einladungCursor = (store.einladungCursor + (d < 0 ? -1 : 1) + n) % n; aenderung(); return { ok: true, cursor: store.einladungCursor }; }
     function setzeEinladungCursor(i) { const n = (charaktere() && charaktere().MAX) || 4; if (!(i >= 0 && i < n)) return { ok: false }; store.einladungCursor = i; aenderung(); return { ok: true, cursor: i }; }
@@ -524,7 +535,7 @@
       TEXT, GRUPPEN, ALLE, istTrainingLobby, lies, setzeVersion, ladeVersion, eintragMitId, eintragZuModus, zugeordneteModi,
       sichtbar, gruppen, modusVon, aktuellerEintrag, auswahlEintrag, synchronisiere, snapshotEingang, welten, neuesteWelt,
       bewege, waehleTaste, waehleEintragId, schalteTutorialMerker, schalteTutorialDerRunde, nachrichtFuer, bestaetige, oeffneModusWahl, schliesseModusWahl,
-      starte, weiter, zurueck, imRaum, weltstaende, weltstandGewaehlt, neuerWeltstandGewaehlt, sichtbarenModusSichern, einladungAblehnen, einladungNeuerCharakter, laborAuswahl, startOptionen, bewegeEinladung, setzeEinladungCursor, einladungAnnehmen, einladungAufGewaehlten,
+      starte, weiter, zurueck, imRaum, imTrainingMenue, nachRunde, nachRundeZiel, weltstaende, weltstandGewaehlt, neuerWeltstandGewaehlt, sichtbarenModusSichern, einladungAblehnen, einladungNeuerCharakter, laborAuswahl, startOptionen, bewegeEinladung, setzeEinladungCursor, einladungAnnehmen, einladungAufGewaehlten,
       gastgeber, zaehlung, verbunden, BOT_ROLLEN, botRollenFrei, botNaechsteRolle, botLetzter, optionenFuer, optionFuerTaste,
       TRAINING_KACHELN, abzeichenStand, abzeichenNeuLesen, trainingKacheln, trainingGewaehlt, unterseiteOffen, oeffneUnterseite, schliesseUnterseite, trainingBewege, trainingWaehleId, trainingWaehleTaste, setzeTrainingSprache, schalteTrainingSprache, trainingSprachwahl, trainingNachricht, trainingStarte,
       eintragTitel, modusTitel, bereitAnzeige, eintragAktiv, kammerKnopfText, titelUmbruch, lobbyKopf, satzZeile, lobbyChips, chipReihen, grabenAbschnitte, laborSatz, einladungBesatzung, raumcodeEingang,
