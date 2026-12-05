@@ -1114,6 +1114,14 @@
         if (msg.color != null && !W.players.some(q => q !== p && q.color === msg.color)) p.color = msg.color;
         emit({ t: 'welcome', pid: 'p1', serverVersion: 'mock-m1', debug: true });
         break;
+      case 'trainingStart': {   // TRA-02: Direktstart aus der Trainings-Unterseite, folgt server/sim/training.js direktStart (nur Lobby, nur Trainingsmodi); Start über den vorhandenen ready-Weg
+        if (W.phase !== 'lobby' || (msg.startMission !== 'training_fliegen' && msg.startMission !== 'training_captain')) break;
+        const lo = W.lobbyOpts;
+        lo.startMission = msg.startMission; lo.world = null; lo.liveSpielleiter = false;
+        lo.trainingSprache = msg.startMission === 'training_captain' && msg.trainingSprache === true;
+        onClientMessage({ t: 'ready', ready: true });
+        break;
+      }
       case 'ready': {
         const lo = W.lobbyOpts;
         // S1: neue Kampagne bei 5 Weltständen wird abgelehnt

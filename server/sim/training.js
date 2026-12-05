@@ -195,7 +195,7 @@ function szeneDurch(game) {
   const T = stand(game);
   if (T.gemeldet) return;
   T.gemeldet = true; T.erfolgAb = game.time;
-  game.oda('Training geschafft. In ' + NEUSTART_NACH_ERFOLG + ' s geht es von vorn los; Esc → „Partie beenden“ führt zurück in die Lobby.', null);
+  game.oda('Training geschafft. In ' + NEUSTART_NACH_ERFOLG + ' s geht es von vorn los; Esc → „Partie beenden“ führt zurück ins Trainingsmenü.', null);
   abzeichenVergeben(game, def(game).abzeichen);
 }
 

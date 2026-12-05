@@ -67,6 +67,34 @@ section('Grenzen', () => {
   ok(e.g.lobbyOpts.trainingSprache === false, 'Fliegen kennt keine Sprachwahl: trainingSprache bleibt false');
 });
 
+section('Verbindungsabbruch', () => {   // TRA-02: removeConnection ist unverändert (TRA-01-Verhalten): Partie läuft ohne Verbindung weiter, 'hello' mit gleicher clientId übernimmt den Spieler wieder
+  const { g, cs, run } = raum(1);
+  g.handleMessage(cs[0], { t: 'trainingStart', startMission: 'training_captain', trainingSprache: true }); run(1);
+  const kind = g.arena.kind, runId = g.runId, mensch = g.players.find((p) => !p.bot);
+  g.removeConnection(cs[0]);
+  ok(g.phase === 'play' && g.runId === runId && g.arena.kind === kind, 'a) Trennen in der Trainingspartie: Partie läuft weiter (phase ' + g.phase + ')');
+  ok(g.players.includes(mensch) && mensch.connected === false, 'a) Spieler bleibt im Raum, nur getrennt');
+  run(5);
+  ok(g.errors === 0 && g.phase === 'play', 'a) fünf Sekunden Ticks ohne Fehler (g.errors ' + g.errors + ')');
+  const c2 = { inbox: [], send(m) { this.inbox.push(m); }, sendRaw(s) { this.send(JSON.parse(s)); } };
+  g.addConnection(c2); g.handleMessage(c2, { t: 'hello', clientId: 'D0', name: 'D0', color: 0 }); run(1);
+  const wieder = g.players.find((p) => !p.bot && p.connected);
+  ok(wieder === mensch && g.players.filter((p) => !p.bot).length === 1, 'b) Wiederverbinden mit gleicher clientId: derselbe Spieler');
+  ok(g.phase === 'play' && g.runId === runId && g.arena.kind === kind, 'b) Trainingspartie unverändert (phase ' + g.phase + ', ' + g.arena.kind + ')');
+  ok(g.players.filter((p) => p.bot).length === 3, 'b) Bots unverändert 3');
+  run(3); ok(g.errors === 0, 'b) weiter fehlerfrei');
+  // c) Trennen vor dem Start (Lobby), danach neue Verbindung
+  const l = raum(1);
+  l.g.handleMessage(l.cs[0], { t: 'lobbyOpt', startMission: 'training_captain', trainingSprache: true });
+  l.g.removeConnection(l.cs[0]);
+  ok(l.g.phase === 'lobby' && l.g.lobbyOpts.trainingSprache === false, 'c) Lobby leer: trainingSprache zurückgesetzt');
+  const c3 = { inbox: [], send(m) { this.inbox.push(m); }, sendRaw(s) { this.send(JSON.parse(s)); } };
+  l.g.addConnection(c3); l.g.handleMessage(c3, { t: 'hello', clientId: 'N1', name: 'N1', color: 0 });
+  l.g.handleMessage(c3, { t: 'trainingStart', startMission: 'training_captain', trainingSprache: false }); l.run(1);
+  ok(l.g.phase === 'play' && l.g.arena.kind === 'training_captain' && l.g.arena.training.sprache === false, 'c) trainingStart der neuen Verbindung startet normal, ohne Altlast Sprache');
+  ok(l.g.errors === 0, 'c) g.errors 0');
+});
+
 section('Gegenrichtung: der Lobby-Weg bleibt', () => {
   for (const [modus, test] of [['training_fliegen', (g) => g.arena.kind === 'training_fliegen'], ['arena_space', (g) => g.arena && g.arena.kind === 'arena_space'], ['m1', (g) => !g.arena || !/^training_/.test(g.arena.kind || '')]]) {
     const { g, cs, run } = raum(1);
