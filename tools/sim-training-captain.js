@@ -22,9 +22,7 @@ function partie(seed, sprache) {
   const c = { inbox: [], send(m) { if (this.inbox.length < 20000) this.inbox.push(m); }, sendRaw(s) { this.send(JSON.parse(s)); } };
   g.addConnection(c);
   g.handleMessage(c, { t: 'hello', clientId: 'S' + seed, name: 'Sim', color: 0 });
-  g.handleMessage(c, { t: 'lobbyOpt', startMission: 'training_captain' });
-  if (sprache) g.handleMessage(c, { t: 'lobbyOpt', trainingSprache: true });
-  g.handleMessage(c, { t: 'ready', ready: true });
+  g.handleMessage(c, { t: 'trainingStart', startMission: 'training_captain', ...(sprache ? { trainingSprache: true } : {}) });   // TRA-02: Direktstart wie die Unterseite des Menüs (ohne Lobby, ohne ready)
   const odas = []; const o0 = g.oda.bind(g); g.oda = (t, x) => { odas.push(String(t)); return o0(t, x); };   // alle ODA-Zeilen seit dem Start
   const P = { g, c, h: c.player, odas };
   let jetzt = 1e12;   // die Annahme begrenzt die Rate nach Date.now: je Befehl 5 s weiter

@@ -104,8 +104,8 @@ function pruefe(api, quelleUi, laut) {
   // ---- Start Fliegen
   { const t = imTraining(neu(api, quelleUi)), F = t.F;
     t.druecke('Digit1'); t.druecke('Enter');
-    p(gleich(t.gesendet, [{ t: 'lobbyOpt', startMission: 'training_fliegen', world: null }]), 'Fliegen: sendet nur Modus und world:null (wie jeder Menüeintrag, keine Sprachwahl)');
-    p(F.lies().schirm === 'lobby' && !F.lies().unterseite && !F.lies().modusOffen && F.lies().auswahl === 'training', 'danach Lobby, Unterseite zu, Eintrag TRAINING bleibt der gewählte');
+    p(gleich(t.gesendet, [{ t: 'trainingStart', startMission: 'training_fliegen' }]), 'Fliegen: sendet nur trainingStart mit dem Modus (Direktstart, keine Sprachwahl, kein lobbyOpt)');
+    p(F.lies().schirm === 'menue' && F.lies().unterseite === 'training' && F.lies().auswahl === 'training', 'danach KEIN Wechsel in die Lobby (TRA-02): Hauptmenü und Unterseite stehen, bis die Partie läuft');
     const t2 = imTraining(neu(api, quelleUi)); t2.druecke('Digit1'); const r = t2.F.trainingStarte();
     p(r.ok && r.modus === 'training_fliegen' && r.sprache === null, 'trainingStarte (Knopf) für Fliegen: Modus training_fliegen, keine Sprache'); }
 
@@ -115,12 +115,12 @@ function pruefe(api, quelleUi, laut) {
     p(F.lies().trainingSprache === false && F.trainingSprachwahl().map((o) => o.aktiv).join() === 'true,false', 'Standard: Befehlstafel/Tasten');
     p(F.TEXT.training.tafel === 'Befehlstafel/Tasten' && F.TEXT.training.sprache === 'mit Sprache', 'Beschriftung: „Befehlstafel/Tasten“ und „mit Sprache“');
     t.druecke('Enter');
-    p(gleich(t.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: false }]) && F.lies().schirm === 'lobby', 'Captain ohne Wahl: trainingSprache false wird mitgesendet, Lobby');
+    p(gleich(t.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: false }]) && F.lies().schirm === 'menue', 'Captain ohne Wahl: trainingSprache false wird mitgesendet, keine Lobby');
     const t2 = imTraining(neu(api, quelleUi)); t2.druecke('Digit2'); t2.druecke('KeyS');
     p(t2.F.lies().trainingSprache === true && !t2.gesendet.length, 'S schaltet auf „mit Sprache“ (Merker, sendet noch nichts)');
     p(t2.F.trainingSprachwahl().map((o) => o.aktiv).join() === 'false,true', 'die Chips zeigen „mit Sprache“ aktiv');
     t2.druecke('Enter');
-    p(gleich(t2.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: true }]), 'Captain mit Sprache: trainingSprache true im lobbyOpt');
+    p(gleich(t2.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: true }]), 'Captain mit Sprache: trainingSprache true im trainingStart');
     const t3 = imTraining(neu(api, quelleUi)); t3.druecke('Digit2'); t3.F.setzeTrainingSprache(true); t3.F.setzeTrainingSprache(false); t3.F.setzeTrainingSprache(true);
     p(t3.F.lies().trainingSprache === true && t3.F.trainingStarte().sprache === true, 'Klick auf die Chips (setzeTrainingSprache) setzt die Wahl');
     const t4 = imTraining(neu(api, quelleUi)); t4.druecke('Digit1'); const r = t4.F.setzeTrainingSprache(true);
@@ -138,11 +138,11 @@ function pruefe(api, quelleUi, laut) {
       const g = new Game({ noStore: true, seed: 7, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
       const c = { inbox: [], send(x) { this.inbox.push(x); } }; g.addConnection(c); g.handleMessage(c, { t: 'hello', clientId: 'T0', name: 'T0', color: 0 });
       g.handleMessage(c, t.gesendet[0]);
-      p(g.lobbyOpts.startMission === 'training_captain' && g.lobbyOpts.trainingSprache === sprache, 'Server: Captain-Kachel ergibt training_captain, trainingSprache ' + sprache); }
+      p(g.phase === 'play' && g.arena.kind === 'training_captain' && g.arena.training.sprache === sprache && g.players.filter((x) => x.bot).length === 3, 'Server: Captain-Kachel startet direkt (phase play, training_captain, 3 Bots), Sprache ' + sprache); }
     const t = imTraining(neu(api, quelleUi)); t.druecke('Digit1'); t.druecke('Enter');
     const g = new Game({ noStore: true, seed: 7, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
     const c = { inbox: [], send(x) { this.inbox.push(x); } }; g.addConnection(c); g.handleMessage(c, { t: 'hello', clientId: 'T1', name: 'T1', color: 0 }); g.handleMessage(c, t.gesendet[0]);
-    p(g.lobbyOpts.startMission === 'training_fliegen' && g.lobbyOpts.trainingSprache === false, 'Server: Fliegen-Kachel ergibt training_fliegen ohne Sprache'); }
+    p(g.phase === 'play' && g.arena.kind === 'training_fliegen' && g.arena.training.sprache === false, 'Server: Fliegen-Kachel startet direkt (phase play, training_fliegen), ohne Sprache'); }
 
   // ---- Lobby: Option S, Moduswahl
   { const t = imMenue(neu(api, quelleUi)), F = t.F;
@@ -162,7 +162,7 @@ function pruefe(api, quelleUi, laut) {
     u.druecke('Enter'); p(u.F.unterseiteOffen() && u.F.lies().schirm === 'lobby' && !u.gesendet.length, 'Enter in der Moduswahl öffnet die Unterseite, sendet nichts');
     u.druecke('Escape'); p(!u.F.unterseiteOffen() && u.F.lies().modusOffen, 'Esc: zurück in die Moduswahl');
     u.druecke('Enter'); u.druecke('Digit2'); u.druecke('Enter');
-    p(gleich(u.gesendet, [{ t: 'lobbyOpt', startMission: 'training_captain', world: null, trainingSprache: false }]) && !u.F.lies().modusOffen && !u.F.lies().unterseite && u.F.lies().schirm === 'lobby', 'Start aus der Moduswahl: Modus gesetzt, Überlagerung und Unterseite zu'); }
+    p(gleich(u.gesendet, [{ t: 'trainingStart', startMission: 'training_captain', trainingSprache: false }]) && u.F.lies().schirm === 'lobby', 'Start aus der Moduswahl: Direktstart gesendet (die Lobby-Überlagerung bleibt, bis die Partie läuft)'); }
 
   // ---- Tasten: Modifikatoren
   { const t = imMenue(neu(api, quelleUi)), F = t.F, vorher = F.lies().auswahl;
@@ -182,6 +182,14 @@ function pruefe(api, quelleUi, laut) {
     const u = imTraining(neu(api, quelleUi)); u.F.imRaum(); p(!u.F.lies().unterseite && u.F.lies().schirm === 'lobby', 'Runde beginnt (imRaum): Unterseite zu');
     const v = imMenue(neu(api, quelleUi)); v.F.lies().unterseite = 'training'; v.F.lies().schirm = 'lobby';
     p(!v.F.unterseiteOffen(), 'eine liegen gebliebene Unterseite erscheint nicht über der Lobby'); }
+  // ---- TRA-02: nach der Trainingspartie zurück in die Unterseite (nicht in die Training-Lobby)
+  { const t = imMenue(neu(api, quelleUi)), F = t.F;
+    const lob = { startMission: 'training_captain', trainingSprache: true };
+    const r = F.imTrainingMenue(lob);
+    p(r.ok && F.lies().schirm === 'menue' && F.lies().unterseite === 'training' && F.unterseiteOffen() && F.lies().trainingAuswahl === 'captain' && F.lies().trainingSprache === true, 'nach dem Training: Trainings-Unterseite (Captain und Eingabewahl der Lobby), keine Lobby');
+    p(F.istTrainingLobby(lob) && !F.istTrainingLobby({ startMission: 'm1' }), 'istTrainingLobby unterscheidet Training und Kampagne (client.js wählt danach imTrainingMenue/imRaum)');
+    const u = imMenue(neu(api, quelleUi)); u.F.imTrainingMenue({ startMission: 'training_fliegen' }); u.druecke('Escape');
+    p(!u.F.unterseiteOffen() && u.F.lies().schirm === 'menue', 'Esc aus der Unterseite danach: Hauptmenü'); }
   return schlecht;
 }
 
@@ -204,8 +212,8 @@ section('Mutationsproben (Regeln im Quelltext zerstören)', () => {
     ['menue.js', 'Eingabewahl sendet immer true', 'msg.trainingSprache = store.trainingSprache === true;', 'msg.trainingSprache = true;'],
     ['menue.js', 'Enter öffnet die Unterseite nicht', 'if (e.unterseite) return oeffneUnterseite(e, lob);', ''],
     ['menue.js', 'Esc schließt die Unterseite nicht', 'if (unterseiteOffen()) { store.unterseite = null;', 'if (false) { store.unterseite = null;'],
-    ['menue.js', 'Start wechselt nicht in die Lobby', "store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null; store.auswahl = (eintragZuModus", "store.schirm = 'menue'; store.modusOffen = false; store.unterseite = null; store.auswahl = (eintragZuModus"],
-    ['menue.js', 'Start sendet nichts', "      senden(msg);\n      store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null;", "      store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null;"],
+    ['menue.js', 'Start geht über die Lobby statt Direktstart', "{ t: TRAINING_START(), startMission: k.modus }", "{ t: LOBBY_OPT(), startMission: k.modus, world: null }"],
+    ['menue.js', 'Start sendet nichts', "      senden(msg);\n      store.auswahl = (eintragZuModus", "      store.auswahl = (eintragZuModus"],
     ['menue.js', 'Eingabewahl schaltet nicht um', 'function schalteTrainingSprache() { return setzeTrainingSprache(!store.trainingSprache); }', 'function schalteTrainingSprache() { return setzeTrainingSprache(store.trainingSprache); }'],
     ['menue.js', 'Eingabewahl auch bei Fliegen', 'if (!(g && g.sprachwahl)) return { ok: false, grund: \'keine-sprachwahl\' };', ''],
     ['menue.js', 'Lobby-Option S fehlt im Captain-Training', "if (modus === 'training_captain') o.push(", "if (modus === 'training_captain_x') o.push("],

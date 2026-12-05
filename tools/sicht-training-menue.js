@@ -1,7 +1,7 @@
 'use strict';
 // TRA-01 A2: Sichtbeleg des Trainingsmenüs (Echter Server im selben Prozess, echter Chromium-Client via Playwright, Software-GL, langsam).
 // Ablauf: Hauptmenü mit Eintrag TRAINING (T) → Unterseite mit fünf Kacheln → Captain-Wahl (Befehlstafel/Tasten, mit Sprache) → gesperrte Kacheln per Klick und Taste ohne Wirkung → Esc zurück
-//         → Start Captain mit Sprache (Klick auf den Knopf) → Lobby; Start Fliegen (Enter) → Lobby. Geprüft wird am Server-Lobbyzustand (lobby.startMission, lobby.trainingSprache).
+//         → Start Captain mit Sprache (Klick auf den Knopf) → DIREKT im Spiel, ohne Lobby (TRA-02); Partie beenden → zurück in der Unterseite; Start Fliegen (Enter) → direkt im Spiel; Gegenprobe: normaler Eintrag → Lobby.
 // Aufruf: node tools/sicht-training-menue.js [--port 3571] [--shots <Ordner>] [--w 1280 --h 720]   Exit 1 bei Fehlern, 2 ohne Playwright.   Bilder nicht im Repo.
 const path = require('path');
 const fs = require('fs');
@@ -46,7 +46,15 @@ async function bild(page, name) {
   log('Bild ' + f);
 }
 const taste = async (page, k) => { await page.keyboard.press(k); await page.waitForTimeout(120); };
-const zustand = (page) => page.evaluate(() => { const s = MenueFluss.lies(), l = __game.state.lobby || {}; return { schirm: s.schirm, unterseite: s.unterseite, auswahl: s.auswahl, kachel: s.trainingAuswahl, sprache: s.trainingSprache, start: l.startMission, srvSprache: l.trainingSprache }; });
+const zustand = (page) => page.evaluate(() => { const s = MenueFluss.lies(), l = __game.state.lobby || {}; return { phase: __game.state.phase, schirm: s.schirm, unterseite: s.unterseite, auswahl: s.auswahl, kachel: s.trainingAuswahl, sprache: s.trainingSprache, start: l.startMission, srvSprache: l.trainingSprache }; });
+// TRA-02: Zustand der laufenden Partie (Modus vom Server, Bots zählen) und Partie beenden über das echte Pausenmenü (Esc, Beenden, Bestätigen)
+let SRV = null;
+const spiel = async (page) => ({ ...(await page.evaluate(() => ({ phase: __game.state.phase, bots: (__game.state.players || []).filter((p) => p.bot).length }))), start: SRV.game.lobbyOpts.startMission, srvSprache: SRV.game.lobbyOpts.trainingSprache });
+async function partieBeenden(page) {   // wie der Spieler: Pausenmenü → Beenden → Bestätigen (über die Aktionen des Clients, die die Menüknöpfe aufrufen)
+  await page.evaluate(() => { Client.actions.uiActivate('menu', 'end'); Client.actions.uiActivate('confirmEnd', 'end'); });
+  await page.waitForFunction(() => __game.state && __game.state.phase === 'lobby', null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(400);
+}
 // Klick auf Spielraster-Koordinaten (640×360) → Seite
 async function klickRaster(page, x, y) {
   const r = await page.evaluate(() => { const b = document.getElementById('game').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
@@ -57,7 +65,7 @@ const kachelMitte = (i) => [KACHEL.x + i * (KACHEL.w + KACHEL.fuge) + KACHEL.w /
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const srv = await startServer({ port: PORT, debug: false, ruestphase: false, roomCode: CODE, quiet: true, worlds: false, noStore: true });
+  const srv = await startServer({ port: PORT, debug: false, ruestphase: false, roomCode: CODE, quiet: true, worlds: false, noStore: true }); SRV = srv;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   try {
     log('\n== 1 Hauptmenü mit Eintrag TRAINING ==');
@@ -88,27 +96,35 @@ const kachelMitte = (i) => [KACHEL.x + i * (KACHEL.w + KACHEL.fuge) + KACHEL.w /
     ok(await page.evaluate(() => !MenueFluss.trainingKacheln().some((k) => k.gesperrt && k.startbar)), 'gesperrte Kacheln sind nirgends startbar');
     await bild(page, '05-gesperrte-kacheln-nach-klicks');
 
-    log('\n== 4 Esc zurück, wieder öffnen, Captain mit Sprache per Klick auf den Knopf ==');
+    log('\n== 4 Esc zurück, wieder öffnen, Captain mit Sprache per Klick auf den Knopf: Direktstart (TRA-02) ==');
     await taste(page, 'Escape'); z = await zustand(page); ok(!z.unterseite && z.schirm === 'menue', 'Esc schließt die Unterseite, Hauptmenü');
     await taste(page, 'Enter'); await taste(page, '2');   // Auswahl TRAINING steht noch
     z = await zustand(page); ok(z.unterseite === 'training' && z.kachel === 'captain', 'wieder geöffnet, Captain gewählt');
-    await klickRaster(page, 32 + 576 - 190 + 90, 204 + 116 - 32 + 10);   // goldener Knopf „In die Lobby“ der Detailkachel
-    await page.waitForFunction(() => __game.state.lobby && __game.state.lobby.startMission === 'training_captain', null, { timeout: 8000 }).catch(() => {});
-    z = await zustand(page);
-    ok(z.schirm === 'lobby' && z.start === 'training_captain' && z.srvSprache === true, 'Klick auf den Knopf: Lobby, Server-Modus training_captain, trainingSprache true');
-    await bild(page, '06-lobby-captain');
-    await taste(page, 's'); await page.waitForTimeout(400); z = await zustand(page);
-    ok(z.srvSprache === false, 'Lobby: S schaltet die Eingabe am Server zurück (Befehlstafel/Tasten)');
-    await bild(page, '07-lobby-captain-tafel');
+    await klickRaster(page, 32 + 576 - 190 + 90, 204 + 116 - 32 + 10);   // goldener Knopf „Start“ der Detailkachel
+    await page.waitForFunction(() => __game.state && __game.state.phase === 'play', null, { timeout: 15000 }).catch(() => {});
+    z = await spiel(page);
+    ok(z.phase === 'play' && z.start === 'training_captain' && z.srvSprache === true && z.bots === 3, 'Klick auf den Knopf: direkt im Spiel (phase play, ohne Lobby), Modus training_captain, trainingSprache true, 3 Bots (' + JSON.stringify(z) + ')');
+    await page.waitForTimeout(1500); await bild(page, '06-direkt-im-spiel-captain');
 
-    log('\n== 5 Moduswahl der Lobby → Unterseite → Fliegen ==');
-    await taste(page, 'm'); await taste(page, 'Enter'); z = await zustand(page);
-    ok(z.unterseite === 'training' && z.schirm === 'lobby', 'M, Enter auf TRAINING (aktiv): dieselbe Unterseite über der Lobby');
-    await bild(page, '08-unterseite-aus-der-lobby');
+    log('\n== 5 Zurück: Partie beenden führt in die Trainings-Unterseite, Fliegen per Enter ==');
+    await partieBeenden(page);
+    z = await zustand(page);
+    ok(z.phase === 'lobby' && z.schirm === 'menue' && z.unterseite === 'training' && z.kachel === 'captain', 'nach „Partie beenden“: Trainings-Unterseite (keine Lobby), Captain gewählt (' + JSON.stringify(z) + ')');
+    await bild(page, '07-zurueck-in-der-unterseite');
     await taste(page, '1'); await taste(page, 'Enter');
-    await page.waitForFunction(() => __game.state.lobby && __game.state.lobby.startMission === 'training_fliegen', null, { timeout: 8000 }).catch(() => {});
-    z = await zustand(page); ok(z.schirm === 'lobby' && !z.unterseite && z.start === 'training_fliegen', 'Fliegen: Lobby im Modus training_fliegen');
-    await bild(page, '09-lobby-fliegen');
+    await page.waitForFunction(() => __game.state && __game.state.phase === 'play', null, { timeout: 15000 }).catch(() => {});
+    z = await spiel(page); ok(z.phase === 'play' && z.start === 'training_fliegen' && z.bots === 0, 'Fliegen (Enter): direkt im Spiel, Modus training_fliegen, keine Bots (' + JSON.stringify(z) + ')');
+    await page.waitForTimeout(1500); await bild(page, '08-direkt-im-spiel-fliegen');
+    await partieBeenden(page);
+    z = await zustand(page); ok(z.schirm === 'menue' && z.unterseite === 'training', 'wieder in der Unterseite');
+    await taste(page, 'Escape'); z = await zustand(page); ok(z.schirm === 'menue' && !z.unterseite, 'Esc: Hauptmenü');
+    await bild(page, '09-hauptmenue-danach');
+
+    log('\n== 6 Gegenrichtung: ein normaler Eintrag geht weiter über die Lobby ==');
+    await taste(page, '6');   // Eintrag ÜBUNGSPLATZ Raumkampf (arena_space)
+    await taste(page, 'Enter'); await page.waitForTimeout(600); z = await zustand(page);
+    ok(z.phase === 'lobby' && z.schirm === 'lobby' && z.start === 'arena_space', 'Übungsplatz-Eintrag (6, Enter): Lobby, kein Direktstart (Modus ' + z.start + ', Schirm ' + z.schirm + ')');
+    await bild(page, '10-normaler-eintrag-lobby');
     await ctx.close();
   } catch (e) {
     fehler.push('Abbruch: ' + (e && e.stack || e));
