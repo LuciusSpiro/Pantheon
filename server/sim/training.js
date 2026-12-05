@@ -98,18 +98,31 @@ function botsVorStart(game) {
   if (TRAININGSMODI[kind].bots) Captain().botsAnlegen(game, TRAININGSMODI[kind].bots);
   return true;
 }
+const EINSPIELER_HINWEIS_S = 6;   // TRA-04 B O2: der Hinweis steht im Hauptmenü (Hud.drawNotices achtet auf dur) länger als die üblichen 3 s: er erklärt, warum nichts passiert
 // TRA-02: Direktstart aus der Trainings-Unterseite (Nachricht trainingStart): Modus und Sprachwahl setzen, den Menschen bereit melden, der normale Lobbystart (checkLobbyStart -> startGame -> botsVorStart) läuft sofort.
 // Nur in der Lobby-Phase und nur für Trainingsmodi; mehrere Menschen im Raum: Start abgelehnt (Hinweis nur an den Absender, Bereitschaft und Raum unverändert). Rückgabe: true, wenn der Start angestoßen wurde
 function direktStart(game, p, msg) {
   const kind = msg && msg.startMission;
   if (game.phase !== 'lobby' || !istTraining(kind)) return false;
-  if (Crew.menschen(game) > 1) { game.notice(p, 'Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.'); game.log(`${p.name}: Training-Direktstart abgelehnt (mehrere Menschen im Raum).`); return false; }   // TRA-02: nur dem Absender, Bereitschaft der anderen bleibt
+  if (Crew.menschen(game) > 1) { game.notice(p, 'Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.', EINSPIELER_HINWEIS_S); game.log(`${p.name}: Training-Direktstart abgelehnt (mehrere Menschen im Raum).`); return false; }   // TRA-02: nur dem Absender, Bereitschaft der anderen bleibt
   const o = game.lobbyOpts;
   o.startMission = kind; o.world = null; o.liveSpielleiter = false;
   o.trainingSprache = hatSprachwahl(kind) && msg.trainingSprache === true;
   game.log(`${p.name}: Training ${kind === 'training_captain' ? 'Captain' : 'Fliegen'} startet direkt${o.trainingSprache ? ' (mit Sprache)' : ''}.`);
   p.ready = true; game.checkLobbyStart();
   return true;
+}
+// TRA-04 B O7: Debug-Befehl "flag <name> <wert>" (Handtests, z. B. "flag trainingFertig true"): setzt ein Missionsflag der laufenden Partie. Werte: true/false, Zahl, sonst Text (Rest der Zeile).
+// game.js ruft das nur hinter dem Debug-Schalter und nicht in der Lobby-Phase auf (onDebug). Rückgabe: Fehlertext | null; bei Erfolg geht ein Hinweis an den Absender
+function debugFlagSetzen(game, p, args) {
+  const a = Array.isArray(args) ? args.map(String) : [];
+  const name = a[0] || '';
+  if (!/^[A-Za-z][A-Za-z0-9_.:]*$/.test(name) || a.length < 2) return 'flag <name> <wert>: Name und Wert nötig (Wert true, false, Zahl oder Text).';
+  const roh = a.slice(1).join(' ');
+  const wert = roh === 'true' ? true : roh === 'false' ? false : /^-?\d+(\.\d+)?$/.test(roh) ? Number(roh) : roh;
+  game.mission.flags[name] = wert;
+  game.notice(p, 'Flag ' + name + ' = ' + JSON.stringify(wert));
+  return null;
 }
 // Weg in die Lobby: nur Trainings-Bots (Markierung trainingBot) gehen; ohne solche Bots wird training-captain.js nicht geladen
 function botsNachTrainingRaeumen(game) {
@@ -251,4 +264,4 @@ function update(game) {
   if (m.activeId === buch && m.flags[FERTIG_FLAG] === true) { m.completeMission('erfolg'); szeneDurch(game); }
 }
 
-module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };
+module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, debugFlagSetzen, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };

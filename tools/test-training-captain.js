@@ -216,6 +216,19 @@ section('Reparatur: Befehlswirkung und Erkennung', () => {
   ok(a.P.hat('repariert') && a.P.hat('repariert:menu') && a.P.g.mission.step.id === 'sprung', 'mit Befehl: repariert, repariert:menu, Ziel erledigt (Schritt sprung folgt)');
   ok(!b.P.hat('repariert') && b.P.objektiv('reparieren') === false, 'ohne Befehl (Eigenreparatur von Titus): kein "repariert", Ziel offen');
   ok(a.P.g.errors === 0 && b.P.g.errors === 0, 'g.errors 0');
+  // TRA-04 B R11: Verhalten, nicht nur Struktur: das befohlene System wird repariert (vor den anderen), das Ziel "reparieren" zählt
+  ok(a.P.g.mission.step.id === 'sprung' && b.P.g.mission.step.id === 'reparatur' && b.P.objektiv('reparieren') === false, 'Pflichtziel "reparieren" der Mission: mit Befehl erledigt (Schritt sprung), ohne Befehl offen (Schritt reparatur)');
+  for (const system of ['engines', 'shields']) {
+    const R = bereit(3); const gr = R.g; bis(R, 'reparatur'); R.run(0.5);
+    const vorher = Object.keys(gr.ship.systems).filter((s) => gr.ship.systems[s] !== 'ok');
+    const tR = gr.time;
+    Sim.befehlen(R, 'technik', 'tech.reparieren', 'menu', { system });
+    R.run(120, () => gr.ship.systems[system] === 'ok');
+    const rest = vorher.filter((s) => s !== system && gr.ship.systems[s] !== 'ok');
+    ok(vorher.includes(system) && gr.ship.systems[system] === 'ok' && rest.length >= 1, 'tech.reparieren ' + system + ': genau dieses System ist nach ' + (gr.time - tR).toFixed(1) + ' s heil, davon unabhängig noch offen: ' + rest.join(','));
+    R.run(1);
+    ok(R.hat('repariert') && gr.mission.step.id === 'sprung', 'tech.reparieren ' + system + ': Trainingsziel erfüllt, Schritt sprung folgt');
+  }
   // ein schon heiles System befohlen zählt nicht
   const P = bereit(3); bis(P, 'reparatur'); P.run(0.5);
   P.g.ship.systems.shields = 'ok'; Sim.befehlen(P, 'technik', 'tech.reparieren', 'menu', { system: 'shields' }); P.run(2);
@@ -239,6 +252,17 @@ section('Sprünge: normal, Schnellsprung, vorerkunden, keine Zufallsbegegnung', 
   ok(P.hat('sprung') && P.hat('bot_befehl:nav.sprung:taste') && P.hat('schnellsprung'), 'normaler Sprung: Ziel sprung, nav.sprung über taste');
   P.run(8);
   ok(g.errors === 0, 'g.errors 0');
+  // TRA-04 B R11: durch den echten Missionsfluss (Faltsprung hafen -> vaelen der Übung; ein Ziel b7/splitter überschriebe die Sprungwahl unterwegs an der Boje von vaelen): Reparaturbefehl öffnet den Schritt sprung, der Sprung erfüllt das Missionsziel "normal"
+  { const F = bereit(3); const gf = F.g; bis(F, 'reparatur'); F.run(0.5);
+    Sim.befehlen(F, 'technik', 'tech.reparieren', 'menu', { system: 'transfer' });
+    F.run(150, () => gf.mission.step && gf.mission.step.id === 'sprung');
+    ok(gf.mission.step.id === 'sprung' && F.objektiv('schnell') === false && F.objektiv('normal') === false, 'Fluss: nach dem Reparaturbefehl steht der Schritt sprung, beide Sprungziele offen');
+    for (const k of Object.keys(gf.ship.systems)) gf.ship.systems[k] = 'ok';   // Titus braucht noch Zeit für die anderen Schäden; ein beschädigter Antrieb flöge den Sprungpunkt nicht an
+    F.cmd({ c: 'captain.selectDest', dest: 'vaelen' }); F.run(1); gf.rng.chance = (pp) => pp > 0;   // wie oben: keine Zufallsbegegnung
+    Sim.befehlen(F, 'navigation', 'nav.sprung', 'taste', { ziel: 'marke' });
+    Sim.warten(F, 'normaler Sprung', 150, () => gf.ship.scene === 'vaelen'); F.run(3);
+    ok(F.objektiv('normal') === true && F.objektiv('schnell') === false && !gf.mission.flags.trainingFertig, 'Fluss: nach dem normalen Sprung (nav.sprung über taste, Sektor vaelen) zählt das Ziel "normal", "schnell" und das Ende stehen noch aus');
+    ok(gf.errors === 0, 'Fluss: g.errors 0'); }
   // ohne Vorerkundung gibt es keine Route (nur Zeile in der Tabelle, die die Probe entfernt)
   const Q = bereit(3); const ex = Q.g.explore;
   ex.erkundet.clear();

@@ -1696,6 +1696,7 @@ class Game {
       case 'szene': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : SimSzene.debug(this, argList(msg)); break;   // SUND-02a: szene [staerke] [ger|pirat] [belagerung] – Flotte der Sim im Hex der Lerche, löst die Szene aus
       case 'abspann': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : Abspann.debug(this, argList(msg)); break;   // SUND-04a-3: abspann palatina|sieg – zeigt den Abspann (ohne Marker, nur Freie Fahrt Sund)
       case 'ruf': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : Ruf.debug(this, argList(msg)); break;   // SUND-02b B: ruf [rom|ger|kon] [wert] – Ruf setzen/anzeigen (nur Freie Fahrt Sund)
+      case 'flag': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : Training.debugFlagSetzen(this, p, argList(msg)); break;   // TRA-04 B O7: flag <name> <wert> setzt ein Missionsflag (Handtests)
       case 'lage': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : this.onDebugLage(p, argList(msg)); break;   // SUND-03 A2: lage [status | plan | fail] (nur Freie Fahrt Sund mit LAGE_SPIELLEITER=1)
       case 'absicht': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : Absicht.debug(this, argList(msg)); break;   // SUND-02b D: absicht [status | angebot | wahl <id> | ende | reset] (nur Freie Fahrt Sund)
       case 'finale': err = this.phase === 'lobby' ? 'Erst das Spiel starten.' : Finale.debug(this, argList(msg)); break;   // SUND-04a-3: finale [status | angebot | start | orbit <ausgang> | boden <ausgang> | reset] (nur Freie Fahrt Sund)

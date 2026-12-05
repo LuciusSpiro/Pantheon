@@ -36,8 +36,8 @@ const zieleVon = (() => {
 })();
 
 // Fake-Render: feste Zeichenbreite 5 px, wrap wie render.js, Aufzeichnung aller Zeichenaufrufe
-function fakeR() {
-  const measure = (t) => String(t).length * 5;
+function fakeR(zb) {
+  const measure = (t) => String(t).length * (zb || 5);
   const wrap = (str, maxW) => { const lines = []; let line = ''; for (const w of String(str || '').split(/\s+/)) { const t = line ? line + ' ' + w : w; if (measure(t) > maxW && line) { lines.push(line); line = w; } else line = t; } if (line) lines.push(line); return lines; };
   const calls = { texte: [], rects: [], fills: [], strokes: [] };
   const R = { PAL: { brass: '#B', amber: '#A', star: '#S', moss: '#M', mint: '#MI', panelLight: '#PL' }, measure, wrap,
@@ -55,7 +55,7 @@ const mission = (id, objs, titel) => ({ active: id ? { id, title: titel || 'Trai
 // zeit: Sekunden (steuerbar), oda: { text } | null, sitz: { station, blick } | null
 function bau(Mod, o) {
   o = o || {};
-  const f = fakeR();
+  const f = fakeR(o.zb);
   const H = { oda: { cur: o.oda || null }, zieleVon };
   const sitz = o.sitz || null;
   const zeit = { t: 100 };
@@ -99,7 +99,7 @@ function kern(Mod) {
       const b = bau(Mod, { konsole: 'captain', buch: 'tra_captain', S: 258, tab: 1 }); const pk = b.api.platz(b.view(), 90); p(pk && pk.kompakt === true && pk.x === 69 && pk.y === 14);   // S6: Streifen der Sternkarte oben links auf der Karte, nicht über der Kanten-Legende
       const c = bau(Mod, { konsole: 'captain', buch: 'tra_fliegen', S: 258, tab: 0 }); p(c.api.platz(c.view(), 90) === null);   // auch an der fremden Konsole (Captain im Fliegen-Training): der Funk-Reiter zeigt die Liste selbst
       c.api.zeichne(c.f.ctx, c.view()); p(c.f.calls.texte.length === 0);
-      const c2 = bau(Mod, { konsole: 'captain', buch: 'tra_captain', S: 258, tab: 0 }); p(c2.api.platz(c2.view(), 90) === null); c.api.zeichne(c.f.ctx, c.view()); p(c.f.calls.texte.length === 0); }   // S5: Funk-Reiter zeigt die volle Liste selbst: kein Streifen
+      const c2 = bau(Mod, { konsole: 'captain', buch: 'tra_captain', S: 258, tab: 0 }); p(c2.api.platz(c2.view(), 90) === null); c2.api.zeichne(c2.f.ctx, c2.view()); p(c2.f.calls.texte.length === 0); }   // S5: Funk-Reiter zeigt die volle Liste selbst: kein Streifen
     { const a = bau(Mod, { konsole: 'captain', buch: 'tra_captain', S: 258, tab: 2, objs: [{ text: 'Marker setzen (Reiter 3, Lagekarte anklicken)', done: false }] }); a.api.zeichne(a.f.ctx, a.view());   // S2: umbrechen statt kürzen
       const z = a.f.calls.texte.map((t) => t.s).join(' '); p(/anklicken\)/.test(z) && !/…/.test(z) && a.f.calls.texte.filter((t) => /Marker|Reiter|Lagekarte|anklicken/.test(t.s)).length >= 2); }
     { const a = bau(Mod, { konsole: 'weapons', S: 197, buch: 'tra_fliegen' }); a.api.zeichne(a.f.ctx, a.view()); const r = a.f.calls.rects[0];   // S7: an der Ops-Konsole kein Steuer-Tastenhinweis, nur der Streifen
@@ -116,6 +116,16 @@ function kern(Mod) {
     { const a = bau(Mod, {}); a.api.ziele({ mission: mission('tra_fliegen', ZIELE7) }, { title: 'T', objs: ZIELE7 }); a.api.abschluss({ id: 'tra_fliegen', ausgang: 'erfolg' });
       a.api.ziele({ mission: mission('tra_fliegen', ZIELE7) }, { title: 'T', objs: ZIELE7 }); p(a.api.eingefroren({ mission: mission(null, []) }) !== null);   // Snapshot des Abschlusses (Ziele noch offen) beendet ihn nicht sofort
       a.zeit.t += 3; a.api.ziele({ mission: mission('tra_fliegen', ZIELE7) }, { title: 'T', objs: ZIELE7 }); p(a.api.eingefroren({ mission: mission(null, []) }) === null); }   // neuer Versuch (Pflichtziele wieder offen) beendet den Abschluss
+    { const abschlussLage = (state) => { const a = bau(Mod, {}); a.api.ziele({ mission: mission('tra_fliegen', ZIELE7) }, { title: 'T', objs: ZIELE7 }); a.api.abschluss({ id: 'tra_fliegen', ausgang: 'erfolg' }); return a; };   // R6: Abschluss gilt nur in der Partie
+      const leer = (extra) => Object.assign({ mission: mission(null, []) }, extra);
+      let a = abschlussLage(); p(a.api.eingefroren(leer({ phase: 'play', tick: 500 })) !== null);
+      a = abschlussLage(); p(a.api.eingefroren(leer({ phase: 'lobby' })) === null && a.api.eingefroren(leer({ phase: 'play' })) === null);   // Lobby: weg, und kommt nicht wieder
+      a = abschlussLage(); a.api.eingefroren(leer({ phase: 'play', tick: 500 })); p(a.api.eingefroren(leer({ phase: 'play', tick: 3 })) === null);   // Zähler springt zurück: neue Partie
+      a = abschlussLage(); a.api.ziele({ mission: mission('tra_captain', ZIELE7) }, { title: 'C', objs: ZIELE7 }); p(a.api.eingefroren(leer({ phase: 'play' })) === null); }   // anderes Buch
+    { const alle = [{ text: 'A (S)', done: true }, { text: 'B', done: true }];   // R9: fremde Konsole, nichts Pflichtiges offen: kein Streifen; offen: Streifen mit Ziel
+      const a = bau(Mod, { konsole: 'weapons', S: 197, buch: 'tra_fliegen', objs: alle }); a.api.zeichne(a.f.ctx, a.view()); p(a.f.calls.texte.length === 0 && a.f.calls.rects.length === 0);
+      const b = bau(Mod, { konsole: 'weapons', S: 197, buch: 'tra_fliegen', zb: 1, objs: [{ text: 'A (S)', done: true }, { text: 'Offen (Reiter 2, Sternkarte)', done: false }] }); b.api.zeichne(b.f.ctx, b.view());
+      p(b.f.calls.texte.some((t) => t.s === 'am Steuer: Offen (Reiter 2, Sternkarte)')); }
     { const a = bau(Mod, { oda: { text: 'S nimmt eine Stufe zurück. Die Stufe steht am Temporegler.' } }); a.api.zeichne(a.f.ctx, a.view());
       p(a.f.calls.fills.filter((r) => r.c === '#M' && r.w === 3 && r.h === 3).length === 2);   // zwei Haken
       p(a.f.calls.texte.some((t) => /\(opt\.\)$/.test(t.s)));
@@ -205,6 +215,44 @@ section('Modell, Hinweis, Platz, Zeichnen, Abschluss (Kernprüfung gegen das ech
   ok(Modul.erzeuge({ R: fakeR().R, H: {}, jetzt: () => 0 }).abschlussSchonGemeldet(null) === false, 'ohne Ereignis: false, keine Ausnahme');
 });
 
+section('R9: Eingabehinweise fallen weg, Ortsangaben bleiben (alle Ziel-Texte der drei Bücher)', () => {
+  // erwartet je Ziel-Text (texte.ziel der Regiebücher), wie ihn der Streifen an einer fremden Konsole zeigt; Texte ohne Klammer bleiben gleich
+  const ERWARTET = {
+    'Ablegen, Schub hoch (W)': 'Ablegen, Schub hoch', 'Temporegler runter (S)': 'Temporegler runter', 'Ruder legen (A / D)': 'Ruder legen', 'Allstopp (X)': 'Allstopp',
+    'Ausweichrolle (Shift+A / D)': 'Ausweichrolle', 'Wieder ablegen (W)': 'Wieder ablegen',
+    'Sprungziel wählen (Reiter 2, Sternkarte)': 'Sprungziel wählen (Reiter 2, Sternkarte)', 'Marker setzen (Reiter 3, Lagekarte anklicken)': 'Marker setzen (Reiter 3, Lagekarte anklicken)',
+    'Livia: Kurs auf die Markierung (Tafel oder Taste)': 'Livia: Kurs auf die Markierung', 'Livia: Kurs auf die Markierung (Text oder Sprache)': 'Livia: Kurs auf die Markierung',
+    'Livia: Alle Maschinen stopp (Shift+X oder Tafel)': 'Livia: Alle Maschinen stopp', 'Livia: Alle Maschinen stopp (Text oder Sprache)': 'Livia: Alle Maschinen stopp',
+    'Cassius: ein Störrelais anvisieren („Ziel markieren“)': 'Cassius: ein Störrelais anvisieren („Ziel markieren“)',
+    'Cassius: Scan befehlen (das Ziel muss in Reichweite sein)': 'Cassius: Scan befehlen (das Ziel muss in Reichweite sein)',
+    'Cassius: Feuer frei (Shift+F oder Tafel)': 'Cassius: Feuer frei', 'Cassius: Feuer frei (Text oder Sprache)': 'Cassius: Feuer frei',
+    'Cassius: Feuer einstellen (Shift+G oder Tafel)': 'Cassius: Feuer einstellen', 'Cassius: Feuer einstellen (Text oder Sprache)': 'Cassius: Feuer einstellen',
+    'Titus: ein beschädigtes System reparieren (bis es heil ist)': 'Titus: ein beschädigtes System reparieren (bis es heil ist)',
+    'Schnellsprung: Route über mehrere Sektoren, Livia: Sprung (Tafel/Taste)': 'Schnellsprung: Route über mehrere Sektoren, Livia: Sprung',
+    'Normaler Sprung in einen Nachbarsektor, Livia: Sprung (Tafel/Taste)': 'Normaler Sprung in einen Nachbarsektor, Livia: Sprung',
+    'Tab zum Steuer und zurück (vorher Allstopp)': 'Tab zum Steuer und zurück (vorher Allstopp)',
+    'Einen Bot mit Namen ansprechen („Livia, …“)': 'Einen Bot mit Namen ansprechen („Livia, …“)',
+    'Livia: Abstand zum Ziel befehlen (für den Schussbogen)': 'Livia: Abstand zum Ziel befehlen (für den Schussbogen)',
+  };
+  let anzahl = 0; const fehlend = [], falsch = [];
+  for (const buch of ['tra_fliegen', 'tra_captain', 'tra_captain_sprache']) {
+    const j = JSON.parse(lies('content', 'regiebuecher', buch + '.regiebuch.json'));
+    for (const text of Object.entries(j.texte || {}).filter(([k]) => k.startsWith('ziel.')).map(([, v]) => v)) {
+      if (typeof text !== 'string') continue;
+      anzahl++;
+      const hat = Object.prototype.hasOwnProperty.call(ERWARTET, text);
+      if (!hat && /\([^)]*\)\s*$/.test(text)) { fehlend.push(text); continue; }   // mit Klammer MUSS der Text in der Tabelle stehen
+      const soll = 'am ' + (buch === 'tra_fliegen' ? 'Steuer' : 'Captain') + ': ' + (hat ? ERWARTET[text] : text);
+      const a = bau(Modul, { konsole: 'weapons', S: 197, buch: buch === 'tra_fliegen' ? 'tra_fliegen' : 'tra_captain', zb: 1, objs: [{ text, done: false }] });   // Ops-Konsole ist für beide Bücher fremd; zb 1: Zeilen nicht gekürzt
+      a.api.zeichne(a.f.ctx, a.view());
+      if (!a.f.calls.texte.some((t) => t.s === soll)) falsch.push(text + ' -> ' + JSON.stringify(a.f.calls.texte.map((t) => t.s)));
+    }
+  }
+  ok(anzahl >= 25, anzahl + ' Ziel-Texte der drei Bücher gelesen');
+  ok(fehlend.length === 0, 'jeder Ziel-Text mit Klammer hat eine ausdrückliche Erwartung' + (fehlend.length ? ': ' + fehlend.join(' | ') : ''));
+  ok(falsch.length === 0, 'Streifen an der fremden Konsole zeigt jeden Text wie erwartet' + (falsch.length ? ': ' + falsch.join(' | ') : ''));
+});
+
 section('Verdrahtung (Quelltext)', () => {
   ok(/TrainingHud\.zeichne\(ctx, v\)/.test(Q_CLIENT), 'client.js ruft TrainingHud.zeichne auf');
   const iKonsole = Q_CLIENT.indexOf('K.draw(ctx, v)'), iZeichne = Q_CLIENT.indexOf('TrainingHud.zeichne(ctx, v)');
@@ -258,6 +306,11 @@ section('Mutationen: Regeln im Quelltext zerstören, die Kernprüfung muss rot w
   mut('Abzeichen und Auftrag erledigt zugleich', `ev.ausgang === 'erfolg'`, `ev.ausgang === 'x'`);
   mut('Streifen wird nie kompakt', `const kompakt = fremd(view) || !!(s.kompakt && s.kompakt.includes(tab));`, `const kompakt = false;`);
   mut('S6: Streifen der Sternkarte bleibt unten rechts', `const ort = kompakt && s.kompaktOrt ? s.kompaktOrt[tab] : null;`, `const ort = null;`);
+  mut('R6: Phase beendet den Abschluss nicht', `(state && state.phase !== undefined && state.phase !== 'play')`, `false`);
+  mut('R6: neue Partie (Zähler zurück) beendet den Abschluss nicht', `const neuePartie = tick != null && letzterTick != null && tick < letzterTick;`, `const neuePartie = false;`);
+  mut('R6: anderes Buch beendet den Abschluss nicht', `m.active.id !== letzte.id`, `false`);
+  mut('R9: Streifen ohne offenes Ziel', `if (p0.kompakt && m.fremd && m.erledigt >= m.gesamt) return;`, ``);
+  mut('R9: Ortsangabe wird abgeschnitten', `(EINGABE_HINWEIS.test(innen) ? '' : ganz)`, `''`);
   mut('Sitz vorn nicht erkannt', `S.blick !== 'pult');`, `S.blick === 'pult');`);
 });
 

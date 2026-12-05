@@ -182,6 +182,17 @@ function pruefe(api, quelleUi, laut) {
     const u = imTraining(neu(api, quelleUi)); u.F.imRaum(); p(!u.F.lies().unterseite && u.F.lies().schirm === 'lobby', 'Runde beginnt (imRaum): Unterseite zu');
     const v = imMenue(neu(api, quelleUi)); v.F.lies().unterseite = 'training'; v.F.lies().schirm = 'lobby';
     p(!v.F.unterseiteOffen(), 'eine liegen gebliebene Unterseite erscheint nicht über der Lobby'); }
+  // ---- TRA-04 B R8: in der Training-Lobby reagieren P (Bot hinzufügen), Umschalt+P (Bot entfernen) und L (Einladungslink) nicht; in anderen Lobbys unverändert
+  { const lobby = (modus) => { const t = neu(api, quelleUi); t.lob.startMission = modus; t.view.state.lobby = t.lob;
+      for (const a of ['copyInvite', 'botPlatzFuellen', 'botLetztenEntfernen']) t.view.actions[a] = () => { t.log.push(a); };
+      t.F.starte({}); t.F.weiter(); t.F.synchronisiere(t.lob); t.F.imRaum(); t.log.length = 0; return t; };
+    const tr = lobby('training_captain');
+    p(tr.F.lies().schirm === 'lobby' && tr.F.istTrainingLobby(tr.lob), 'Training-Lobby steht (Schirm lobby, Modus training_captain)');
+    tr.druecke('KeyP'); tr.druecke('KeyP', { shiftKey: true }); tr.druecke('KeyL');
+    p(!tr.log.some((x) => /^(copyInvite|botPlatzFuellen|botLetztenEntfernen)$/.test(x)), 'Training-Lobby: P, Umschalt+P und L tun nichts (' + tr.log.join() + ')');
+    const ka = lobby('m1');
+    ka.druecke('KeyP'); ka.druecke('KeyP', { shiftKey: true }); ka.druecke('KeyL');
+    p(gleich(ka.log, ['botPlatzFuellen', 'botLetztenEntfernen', 'copyInvite']), 'Kampagnen-Lobby unverändert: P fügt einen Bot hinzu, Umschalt+P entfernt, L kopiert den Link (' + ka.log.join() + ')'); }
   // ---- TRA-02: nach der Trainingspartie zurück in die Unterseite (nicht in die Training-Lobby)
   { const t = imMenue(neu(api, quelleUi)), F = t.F;
     const lob = { startMission: 'training_captain', trainingSprache: true };
@@ -234,6 +245,8 @@ section('Mutationsproben (Regeln im Quelltext zerstören)', () => {
     ['menue.js', 'Rückweg ignoriert die Menschenzahl (zwei Menschen landen in der Unterseite)', 'return istTrainingLobby(lob) && proto().menschenZahl({ players: players || [] }) === 1 ?', 'return istTrainingLobby(lob) ?'],
     ['menue.js', 'Training hat die Taste U', "{ id: 'training', taste: 'T',", "{ id: 'training', taste: 'U',"],
     ['menue-ui.js', 'Strg+Taste wird auf der Unterseite verbraucht', 'if (e.ctrlKey || e.altKey || e.metaKey) return false;\n    if (code === \'KeyS\') { tue(\'trainingSprache\'', 'if (code === \'KeyS\') { tue(\'trainingSprache\''],
+    ['menue-ui.js', 'R8: P wirkt in der Training-Lobby', "if (ich && !rep && !F.istTrainingLobby(lob)) {", "if (ich && !rep) {"],
+    ['menue-ui.js', 'R8: L wirkt in der Training-Lobby', "if (!rep && !F.istTrainingLobby(lob)) tue('link', view);", "if (!rep) tue('link', view);"],
     ['menue-ui.js', 'Unterseite hat keine eigene Tastenbehandlung', 'if (F.unterseiteOffen()) return trainingTaste(e, view, gemeinsam);', ''],
   ];
   for (const [datei, name, von, nach] of muta) {
