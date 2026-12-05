@@ -35,7 +35,7 @@ function sttZiel(url) {
 }
 
 // TRA-04 A: Probe vor dem Training mit Sprache. GET auf die Basis von STT_URL (ohne /v1/audio/transcriptions); jede HTTP-Antwort (auch 404/405) heisst erreichbar,
-// Verbindungsfehler und Timeout nicht. Aendert keine Route, sendet kein Audio. Rueckgabe { ok: true } | { ok: false, grund: 'fehlt' | 'unerreichbar' }
+// Verbindungsfehler, Timeout und 502/503/504 (Proxy ohne Dienst dahinter) nicht. Aendert keine Route, sendet kein Audio. Rueckgabe { ok: true } | { ok: false, grund: 'fehlt' | 'unerreichbar' }
 const PROBE_TIMEOUT_MS = 1500;
 async function sttBereit(env, holen) {
   const url = String((env || {}).STT_URL || '').trim();
@@ -44,6 +44,8 @@ async function sttBereit(env, holen) {
   try {
     const r = await (holen || ((...a) => fetch(...a)))(basis, { method: 'GET', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     try { if (r && r.body && typeof r.body.cancel === 'function') await r.body.cancel(); } catch (e) { /* egal */ }
+    // 502/503/504: ein Proxy antwortet, der Dienst dahinter ist tot (Tunnel ohne Gegenstelle)
+    if (r && (r.status === 502 || r.status === 503 || r.status === 504)) return { ok: false, grund: 'unerreichbar' };
     return { ok: true };
   } catch (e) { return { ok: false, grund: 'unerreichbar' }; }
 }

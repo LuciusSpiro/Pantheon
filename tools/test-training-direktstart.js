@@ -135,6 +135,8 @@ section('Debug-Befehl flag (nur mit Debug, nicht in der Lobby)', () => {
     ok(r.g.mission.flags.zaehler === 7 && r.g.mission.flags.minus === -2.5 && r.g.mission.flags.text === 'Hallo Welt', 'Zahl, negative Kommazahl und Text (Rest der Zeile) als Wert');
     const vorher = JSON.stringify(r.g.mission.flags);
     sende(r, 'nurName'); sende(r, ''); sende(r, '__proto__.x 1'); sende(r, 'a-b 1');
+    for (const nm of ['constructor', 'hasOwnProperty', 'toString', 'valueOf', '__proto__', 'isPrototypeOf']) sende(r, nm + ' 1');
+    ok(Object.getPrototypeOf(r.g.mission.flags) === Object.prototype && Object.keys(r.g.mission.flags).join() === Object.keys(JSON.parse(vorher)).join() && typeof r.g.mission.flags.constructor === 'function', 'Namen aus Object.prototype (constructor, hasOwnProperty, toString, __proto__ …) werden abgelehnt, nichts überschrieben');
     ok(JSON.stringify(r.g.mission.flags) === vorher && hinweis(r, /flag <name> <wert>/), 'fehlender Wert oder ungültiger Name: Hinweis zur Syntax, Flags unverändert');
     r.run(3); ok(r.g.errors === 0, 'g.errors 0 (' + r.g.errors + ')'); }
   { const gsrc = fs.readFileSync(path.join(__dirname, '../server/game.js'), 'utf8');

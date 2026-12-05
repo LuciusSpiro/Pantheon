@@ -297,9 +297,16 @@
     }
     // TRA-04 A (O1): Die Bot-Sprache geht erst an, wenn die Partie Captain mit Sprache tatsächlich läuft (Snapshot: phase play, Buch tra_captain_sprache), einmal je Partie.
     // Ein abgelehnter Start (zwei Menschen im Raum) schaltet sie nie ein; war sie aus und der Spieler schaltet sie mitten in der Partie wieder aus, bleibt sie aus.
+    // Der Merker gilt bis zum Ende der Partie, nicht bis zum Ende des Buchs: nach dem Erfolg ist mission.active bis zum Neustart (gleiche Partie, Phase play) leer, ein Neustart schaltet nichts neu ein.
+    // Partieende = Phase nicht play (Lobby) oder Zähler springt zurück (neue Partie), wie in training-hud.js abschlussVerlassen.
+    let spracheLetzterTick = null;
     function trainingSpracheNachStart(st) {
+      const tick = st && typeof st.tick === 'number' ? st.tick : null;
+      const neuePartie = tick != null && spracheLetzterTick != null && tick < spracheLetzterTick;
+      if (tick != null) spracheLetzterTick = tick;
+      if (neuePartie || (st && st.phase !== undefined && st.phase !== 'play')) store.spracheEingeschaltet = false;
       const m = st && st.mission, laeuft = !!(st && st.phase === 'play' && m && m.active && m.active.id === SPRACH_BUCH);
-      if (!laeuft) { store.spracheEingeschaltet = false; return { ok: true, eingeschaltet: false }; }
+      if (!laeuft) return { ok: true, eingeschaltet: false };
       if (store.spracheEingeschaltet) return { ok: true, eingeschaltet: false };
       store.spracheEingeschaltet = true; botSpracheEinschalten();
       return { ok: true, eingeschaltet: true };

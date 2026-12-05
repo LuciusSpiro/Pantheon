@@ -32,7 +32,8 @@ const zu = (s) => new Promise((r) => { s.closeAllConnections && s.closeAllConnec
 const TOT = 'http://127.0.0.1:1';
 
 const TEXT_FEHLT = 'Sprache ist auf diesem Server nicht eingerichtet (STT_URL fehlt). Befehle per Textzeile #.';
-const TEXT_TOT = 'Sprachdienst nicht erreichbar (Tunnel zu Sleipnir, Port 8300?). Befehle per Textzeile #.';
+const TEXT_TOT = 'Sprachdienst nicht erreichbar (127.0.0.1:1, Tunnel zu Sleipnir?). Befehle per Textzeile #.';
+const TEXT_OHNE_ADRESSE = 'Sprachdienst nicht erreichbar (Tunnel zu Sleipnir?). Befehle per Textzeile #.';
 
 function raum(env, np) {
   const g = new Game({ noStore: true, worlds: false, seed: 31, debug: true, env: Object.assign({ MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, env), log: () => {} });
@@ -70,6 +71,18 @@ const starte = (r, modus, sprache) => r.g.handleMessage(r.cs[0], { t: 'trainingS
     let signal = null;
     await Stt.sttBereit({ STT_URL: 'http://x' }, (u, o) => { signal = o && o.signal; return Promise.resolve({}); });
     ok(signal && typeof signal.aborted === 'boolean', 'Probe trägt ein Abbruchsignal (Timeout)');
+    for (const code of [502, 503, 504]) {
+      r = await Stt.sttBereit({ STT_URL: 'http://127.0.0.1:8300' }, () => Promise.resolve({ status: code }));
+      ok(r.ok === false && r.grund === 'unerreichbar', 'HTTP ' + code + ' (Proxy ohne Dienst dahinter): unerreichbar');
+    }
+    for (const code of [200, 400, 404, 500]) {
+      r = await Stt.sttBereit({ STT_URL: 'http://127.0.0.1:8300' }, () => Promise.resolve({ status: code }));
+      ok(r.ok === true, 'HTTP ' + code + ': erreichbar');
+    }
+    { const s502 = await stub((req, res) => { res.writeHead(502); res.end('bad gateway'); });
+      r = await Stt.sttBereit({ STT_URL: 'http://127.0.0.1:' + s502.address().port });
+      ok(r.ok === false && r.grund === 'unerreichbar', 'echter Stub mit 502: unerreichbar');
+      await zu(s502); }
     await zu(dienst);
     const haengt = await stub(() => { /* antwortet nie */ });
     const t0 = Date.now();
@@ -146,6 +159,15 @@ const starte = (r, modus, sprache) => r.g.handleMessage(r.cs[0], { t: 'trainingS
       ok(await Training.spracheVorStartPruefen(y.g, { env: {} }) === null, 'Training ohne Sprache: nichts (null)');
     }
     {
+      const x = raum({ STT_URL: 'http://127.0.0.1:8300' }); starte(x, 'training_captain', true); await sleep(5);
+      const vor = x.cs[0].inbox.length;
+      await Training.spracheVorStartPruefen(x.g, { env: { STT_URL: 'http://stt.example.test:9' }, fetch: () => Promise.reject(new Error('x')) });
+      await Training.spracheVorStartPruefen(x.g, { env: { STT_URL: 'kein url' }, fetch: () => Promise.reject(new Error('x')) });
+      const neu = x.cs[0].inbox.slice(vor).filter((m) => m.kind === 'notice').map((m) => m.text);
+      ok(neu[0] === 'Sprachdienst nicht erreichbar (stt.example.test:9, Tunnel zu Sleipnir?). Befehle per Textzeile #.', 'Meldung nennt Host:Port aus STT_URL (' + neu[0] + ')');
+      ok(neu[1] === TEXT_OHNE_ADRESSE, 'unlesbare STT_URL: Meldung ohne Adresse (' + neu[1] + ')');
+    }
+    {
       // verspätete Antwort: die Partie ist inzwischen eine andere
       const x = raum({ STT_URL: 'http://127.0.0.1:1' });
       starte(x, 'training_captain', true);
@@ -203,6 +225,22 @@ const starte = (r, modus, sprache) => r.g.handleMessage(r.cs[0], { t: 'trainingS
       ok(sp.aufrufe.length === 1, 'weitere Snapshots derselben Partie schalten nicht erneut (Spieler darf sie wieder ausschalten)');
       m.F.trainingSpracheNachStart(snap(null, 'lobby')); m.F.trainingSpracheNachStart(snap('tra_captain_sprache', 'play'));
       ok(sp.aufrufe.length === 2, 'nächste Partie nach der Lobby: wieder eingeschaltet');
+    }
+    {
+      // Nacharbeit 1: Erfolg -> mission.active leer bis zum Neustart (gleiche Partie, Phase play) -> Neustart; der Spieler hat die Sprache in der Partie ausgeschaltet
+      const sp = schalter(false), m = menue(sp); m.F.trainingWaehleId('captain'); m.F.setzeTrainingSprache(true); m.F.trainingStarte();
+      const mitTick = (id, phase, tick) => Object.assign(snap(id, phase), { tick });
+      m.F.trainingSpracheNachStart(mitTick('tra_captain_sprache', 'play', 100));
+      ok(sp.aufrufe.length === 1, 'Partie läuft: eingeschaltet');
+      sp.an = () => false;   // der Spieler schaltet in der Partie aus
+      m.F.trainingSpracheNachStart(mitTick(null, 'play', 400));
+      m.F.trainingSpracheNachStart(mitTick('tra_captain_sprache', 'play', 560));
+      ok(sp.aufrufe.length === 1, 'Neustart nach Erfolg (active war leer, gleiche Partie): bleibt aus, schaltet nicht erneut ein');
+      m.F.trainingSpracheNachStart(mitTick('tra_captain_sprache', 'play', 20));
+      ok(sp.aufrufe.length === 2, 'neue Partie erkennbar am Rücksprung des Tickzählers: wieder eingeschaltet');
+      sp.an = () => false;
+      m.F.trainingSpracheNachStart(mitTick(null, 'lobby', 50)); m.F.trainingSpracheNachStart(mitTick('tra_captain_sprache', 'play', 60));
+      ok(sp.aufrufe.length === 3, 'Lobby dazwischen: neue Partie schaltet wieder ein');
     }
     for (const [label, id] of [['Captain mit Befehlstafel', 'tra_captain'], ['Fliegen', 'tra_fliegen'], ['Kampagne', 'm1']]) {
       const sp = schalter(false), m = menue(sp); m.F.trainingSpracheNachStart(snap(id));

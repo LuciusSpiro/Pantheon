@@ -117,7 +117,7 @@ function direktStart(game, p, msg) {
 function debugFlagSetzen(game, p, args) {
   const a = Array.isArray(args) ? args.map(String) : [];
   const name = a[0] || '';
-  if (!/^[A-Za-z][A-Za-z0-9_.:]*$/.test(name) || a.length < 2) return 'flag <name> <wert>: Name und Wert nötig (Wert true, false, Zahl oder Text).';
+  if (!/^[A-Za-z][A-Za-z0-9_.:]*$/.test(name) || a.length < 2 || name in Object.prototype) return 'flag <name> <wert>: Name und Wert nötig (Wert true, false, Zahl oder Text).';
   const roh = a.slice(1).join(' ');
   const wert = roh === 'true' ? true : roh === 'false' ? false : /^-?\d+(\.\d+)?$/.test(roh) ? Number(roh) : roh;
   game.mission.flags[name] = wert;
@@ -163,15 +163,24 @@ function buchStarten(game) {
 // dieselbe Trainingspartie ist (kein Neuaufbau der Arena in der Zwischenzeit). Env kommt aus game.env, opt = { env, fetch } nur für Tests. Rückgabe: Promise (nie abgelehnt) mit dem Ergebnis von sttBereit
 const SPRACHE_MELDUNG = {
   fehlt: 'Sprache ist auf diesem Server nicht eingerichtet (STT_URL fehlt). Befehle per Textzeile #.',
-  unerreichbar: 'Sprachdienst nicht erreichbar (Tunnel zu Sleipnir, Port 8300?). Befehle per Textzeile #.',
 };
+// Adresse (Host:Port) aus STT_URL für die Meldung; bei unlesbarer URL leer
+function sttAdresse(env) {
+  try { return new URL(String((env || {}).STT_URL || '').trim()).host; } catch (e) { return ''; }
+}
+function spracheMeldungText(grund, env) {
+  if (grund !== 'unerreichbar') return SPRACHE_MELDUNG[grund];
+  const a = sttAdresse(env);
+  return 'Sprachdienst nicht erreichbar (' + (a ? a + ', ' : '') + 'Tunnel zu Sleipnir?). Befehle per Textzeile #.';
+}
 const SPRACHE_MELDUNG_SEKUNDEN = 12;
 function spracheVorStartPruefen(game, opt) {
   const T = stand(game), o = opt || {};
   if (!(T && T.sprache)) return Promise.resolve(null);
-  return require('../stt.js').sttBereit(o.env || game.env, o.fetch).then((r) => {
+  const env = o.env || game.env;
+  return require('../stt.js').sttBereit(env, o.fetch).then((r) => {
     if (r.ok || stand(game) !== T) return r;
-    const text = SPRACHE_MELDUNG[r.grund];
+    const text = spracheMeldungText(r.grund, env);
     for (const p of game.players) if (!p.bot) game.notice(p, text, SPRACHE_MELDUNG_SEKUNDEN);
     game.log('Training mit Sprache: ' + text);
     return r;

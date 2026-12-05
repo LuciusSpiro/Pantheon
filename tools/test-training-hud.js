@@ -314,5 +314,30 @@ section('Mutationen: Regeln im Quelltext zerstören, die Kernprüfung muss rot w
   mut('Sitz vorn nicht erkannt', `S.blick !== 'pult');`, `S.blick === 'pult');`);
 });
 
+// TRA-04 Nacharbeit 5: ODA-Zeilen und Hinweise der alten Partie erscheinen nicht in der nächsten (Ursache: Hud.oda.queue/Hud.notices wurden beim Partiewechsel nie geleert)
+section('Partiewechsel leert ODA und Hinweise', () => {
+  const vm = require('vm');
+  const win = { performance, Render: { PAL: new Proxy({}, { get: (t0, k) => '#' + String(k) }) }, Shared_Config: CONFIG, Shared_Protocol: require('../shared/protocol.js'), Net: { guard: (nm, f) => f(), on() {} } };
+  win.window = win; vm.createContext(win);
+  vm.runInContext(Q_HUD, win, { filename: 'hud.js' });
+  const H = win.Hud;
+  H.oda.queue = []; H.oda.cur = null; H.notices = [];
+  H.pushOda('Training geschafft. In 8 s geht es von vorn los.'); H.update(0.1); H.pushOda('zweite Zeile'); H.pushNotice('Abzeichen erreicht: Captain (Befehlstafel)', '#x', 6);
+  ok(H.oda.cur && H.oda.queue.length === 1 && H.notices.length === 1, 'Vorbedingung: laufende ODA-Zeile, eine wartende, ein Hinweis');
+  H.partieVerlassen();
+  ok(H.oda.cur === null && H.oda.queue.length === 0 && H.notices.length === 0, 'partieVerlassen leert laufende und wartende ODA-Zeilen und die Hinweise');
+  H.pushOda('Neue Partie'); H.update(0.1);
+  ok(H.oda.cur && H.oda.cur.text === 'Neue Partie', 'danach läuft die ODA der neuen Partie normal');
+  const m = /function onPhaseS1\(prev, s\) \{[\s\S]*?\n  \}/.exec(Q_CLIENT);
+  const bed = m && /if \((prev && \(\(!wasLobby[^\n]*?\))\) H\.partieVerlassen\(\);/.exec(m[0]);
+  ok(!!bed, 'client.js onPhaseS1: Bedingung vor Hud.partieVerlassen im Quelltext gefunden');
+  const f = bed && new Function('prev', 's', 'wasLobby', 'isLobby', 'return !!(' + bed[1] + ');');
+  const P = (phase, tick) => ({ phase, tick });
+  ok(f && f(P('play', 100), P('play', 101), false, false) === false, 'gleiche Partie, Tick läuft weiter (auch Training-Neustart nach 8 s): nichts leeren');
+  ok(f && f(P('play', 100), P('lobby', 101), false, true) === true, 'play -> lobby: leeren');
+  ok(f && f(P('play', 900), P('play', 3), false, false) === true, 'Tick springt zurück (neue Partie ohne sichtbare Lobby): leeren');
+  ok(f && f(P('lobby', 5), P('lobby', 6), true, true) === false && f(P('lobby', 5), P('play', 6), true, false) === false, 'in der Lobby und beim Start aus der Lobby: nichts leeren (Lobby-Hinweise bleiben)');
+});
+
 console.log('\n' + (n - fails) + '/' + n + ' Prüfungen grün' + (fails ? ', ' + fails + ' FEHLER' : ''));
 process.exit(fails ? 1 : 0);
