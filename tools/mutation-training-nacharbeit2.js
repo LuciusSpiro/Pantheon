@@ -20,7 +20,7 @@ const ER = 'server/sim/training-erkennung.js', GEN = 'tools/gen-tra-captain.js',
 const TEST = 'tools/test-training-nacharbeit2.js';
 // [Datei, alter Text (genau einmal), neuer Text, Beschreibung]
 const MUTATIONEN = [
-  [ER, "if (!T.kursFahrt || dist(game.ship.x", "if (dist(game.ship.x", 'P1a: die Marke zählt auch ohne Fahrt nach dem Kursbefehl'],
+  [ER, "Math.max(0, Math.min(KURS_MIN_STRECKE, dist(start.x, start.y, marker.x, marker.y) - ANFLUG_R))", "KURS_MIN_STRECKE", 'P1a: feste Mindeststrecke statt Radius-Abstand (Hard Lock bei naher Marke)'],
   [ER, "  if (!erreicht(game, 'marke_erreicht')) vergessen(game, 'bot_befehl:nav.stopp');\n", '', 'P1b: ein Stopp unterwegs zählt für das Ziel stopp'],
   [GEN, "    enter: vergessen('bot_befehl:nav.kurs', 'bot_befehl:nav.stopp', 'marke_erreicht', 'bot_name'),", '', 'P1c: Schritt kurs vergisst die Befehle von vorher nicht'],
   [GEN, ".concat(vergessen('bot_befehl:tech.reparieren', 'repariert', 'bot_befehl:bot.status', 'bot_befehl:bot.automatik')),", ',', 'P1d: Schritt reparatur vergisst die Befehle von vorher nicht'],
