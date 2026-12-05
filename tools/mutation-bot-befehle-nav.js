@@ -29,8 +29,8 @@ const trocken = process.argv.includes('--trocken');
 const namen = process.argv.slice(2).filter((x) => x !== '--trocken');
 const gewaehlt = namen.length ? namen : alle.concat(RF);
 if (trocken) {   // Angriffspunkte: die Funktionen, die test-bot-rueckfrage.js ersetzt, muessen existieren; jede gewaehlte Mutation muss bekannt sein
-  const Rf = require('../server/bots/rueckfrage.js'), Nav = require('../server/bots/befehle/navigation.js');
-  const da = ['oeffnen', 'bestaetigen', 'verwerfen', 'setzeUhr', 'offen'].every((k) => typeof Rf[k] === 'function') && typeof Nav.sprungPruefen === 'function' && typeof Nav['nav.sprung'] === 'function';
+  const Rf = require('../server/bots/rueckfrage.js'), Nav = require('../server/bots/befehle/navigation.js'), Bf = require('../server/bots/befehle/index.js');
+  const da = ['oeffnen', 'bestaetigen', 'verwerfen', 'setzeUhr', 'offen'].every((k) => typeof Rf[k] === 'function') && typeof Bf.sprungPruefen === 'function' && typeof Nav['nav.sprung'] === 'function';
   const bekannt = gewaehlt.every((x) => alle.includes(x) || RF.includes(x));
   console.log(da && bekannt ? 'trocken: alle Angriffspunkte vorhanden (' + gewaehlt.length + ' Mutationen)' : 'trocken: FEHLER (Angriffspunkt fehlt oder Mutation unbekannt)');
   process.exit(da && bekannt ? 0 : 2);

@@ -186,12 +186,12 @@ function fuerBot(game, bot, name, args, herkunft) {
 // ---------- Rueckfrage (BOT-06 A) ----------
 const SPRUNG = 'nav.sprung';
 const RUECKFRAGE_QUELLE = (q) => q === 'sprache' || q === 'text';
-// nav.sprung per Sprache/Text: Vorpruefung ohne Wirkung (navigation.js sprungPruefen), bei ok eine Rueckfrage oeffnen statt auszufuehren. Kein botBefehl-Ereignis (das kommt erst mit der Ausfuehrung).
+// nav.sprung per Sprache/Text: Vorpruefung ohne Wirkung (befehle/sprung.js sprungPruefen), bei ok eine Rueckfrage oeffnen statt auszufuehren. Kein botBefehl-Ereignis (das kommt erst mit der Ausfuehrung).
 function sprungFragen(game, spieler, bot, args, herkunft) {
   const vor = vorRegistry(game, bot, SPRUNG);
   if (vor) return vor;
   let r, ursache = null;
-  try { r = Befehle.REGISTER.navigation.sprungPruefen(game, bot, Object.assign({}, args)); } catch (e) { ursache = 'ausnahme: ' + (e && e.message); }
+  try { r = Befehle.sprungPruefen(game, bot, Object.assign({}, args)); } catch (e) { ursache = 'ausnahme: ' + (e && e.message); }
   if (ursache || !r || r.ok !== true) return ablehnung(game, bot, SPRUNG, r, ursache);
   const f = Rueckfrage.oeffnen(game, spieler, bot, SPRUNG, args, herkunft.quelle, { an: herkunft.an, dest: r.dest, schnell: r.schnell });
   const msg = antwort(game, bot.botId, SPRUNG, 'rueckfrage');
@@ -205,7 +205,7 @@ function rueckfrageBestaetigen(game, spieler, bot) {
   if (!f) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'keine_rueckfrage');
   const b = game.players.find((p) => p && p.bot && p.botId === f.botId);
   let r = null;
-  try { r = b ? Befehle.REGISTER.navigation.sprungPruefen(game, b, Object.assign({}, f.args)) : null; } catch (e) { r = null; }
+  try { r = b ? Befehle.sprungPruefen(game, b, Object.assign({}, f.args)) : null; } catch (e) { r = null; }
   const gleich = r && r.ok === true && r.dest === f.dest && (r.schnell ? r.schnell.ziel : null) === (f.schnell ? f.schnell.ziel : null);
   if (!b || b !== bot || (r && r.ok === true && !gleich)) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'veraltet');
   return fuerBot(game, b, f.befehl, f.args, { an: f.an, quelle: f.quelle });

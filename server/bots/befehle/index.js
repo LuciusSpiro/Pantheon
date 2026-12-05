@@ -9,6 +9,8 @@ const REGISTER = {
   bot: require('./bot.js'),
 };
 
+const { sprungPruefen } = require('./sprung.js');   // kein Befehl der Registry: die Vorpruefung fuer die Rueckfrage (annahme.js)
+
 const hat = (reg, name) => Object.prototype.hasOwnProperty.call(reg, name) && typeof reg[name] === 'function';
 
 function befehl(game, bot, name, args) {
@@ -20,4 +22,4 @@ function befehl(game, bot, name, args) {
   return { ok: false, code: 'unbekannt', text: 'Diesen Befehl kenne ich nicht.' };
 }
 
-module.exports = { befehl, REGISTER };
+module.exports = { befehl, REGISTER, sprungPruefen };

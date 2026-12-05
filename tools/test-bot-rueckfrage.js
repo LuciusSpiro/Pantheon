@@ -166,6 +166,23 @@ section('3 veraltet (Sprungziel geaendert), Schnellsprung');
   lauf(P, 150, () => g.ship.scene !== 'hafen'); lauf(P, 12);
   ok(g.ship.scene === 'b7' && g.errors === 0, 'Schnellsprung laeuft ueber alle Hops (Szene ' + g.ship.scene + ')');
 }
+{
+  // Route gewaehlt, die Lerche steht an einer anderen Boje (Sprungpunkt-Automatik setzt dest auf die Boje, reisePlan bleibt): gesprungen wird dorthin (helm.jump), nie helm.schnellsprung (haengt)
+  for (const quelle of ['sprache', 'taste']) {
+    const P = partie(11); const { g } = P; fern(P);
+    Sprung.selectDest(g, '0406'); lauf(P, 1);
+    const bp = Sprung.sprungpunkt(g, '0205'); setze(P, bp.x - 60, bp.y + 30); lauf(P, 1);
+    const dest = g.ship.jump.dest;
+    ok(!!g.reisePlan && dest === ortHex('0205') && dest !== ortHex(g.reisePlan.hops[0]), quelle + ': Vorbereitung: Route 0306,0406 steht, Sprungziel ist die Boje 0205 (' + dest + ')');
+    const a = sprung(P, quelle);
+    if (quelle === 'sprache') { ok(a.status === 'rueckfrage' && a.text === `Sprung nach ${name(dest)}, bestätigen?`, 'Rueckfrage nennt die Boje, keinen Schnellsprung (' + a.text + ')'); ok(ja(P, quelle).status === 'ok', 'ja: ok'); }
+    else ok(a.status === 'ok' && a.textId === 'nav.sprung.ok', 'taste: sofort ok');
+    const befehle = []; const cmd0 = agent(P).cmd.bind(agent(P)); agent(P).cmd = (c, x) => { befehle.push(c); return cmd0(c, x); };
+    lauf(P, 90, () => g.ship.scene !== 'hafen');
+    ok(g.ship.scene === dest && !g.reise && g.errors === 0, quelle + ': der Bot springt in den Boje-Sektor (' + g.ship.scene + ')');
+    ok(befehle.includes('helm.jump') && !befehle.includes('helm.schnellsprung'), quelle + ': ausgefuehrt als helm.jump (' + [...new Set(befehle)].join(',') + ')');
+  }
+}
 
 // ---------- 4 kein Ziel, Boje ----------
 section('4 kein Ziel / Sprungboje in Reichweite / Wahl des Captains an der Boje');

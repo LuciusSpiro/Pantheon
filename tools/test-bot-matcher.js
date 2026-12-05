@@ -185,6 +185,19 @@ for (const t of ['Sprung nach Hex fünf', 'Sprung Hex 12', 'Kurs auf Objekt drei
   for (const [t, e] of [['Alle Maschinen stopp', b('nav.stopp')], ['Sprung', b('nav.sprung', { ziel: 'marke' })], ['Livia, Sprung', b('nav.sprung', { ziel: 'marke' }, 'b0')], ['Feuer frei', b('ops.feuer_frei', {})], ['Statusbericht', b('bot.status', {})]]) pruefe(t, e, RF);   // normale Befehle gehen mit Option weiter (und neue Fragen offen)
   pruefe('Ja', null, { rueckfrage: false }); pruefe('Ja', null, {}); pruefe('Nein', null, { schwelle: 0.85 });   // ohne Option bleibt es bei null
   assert.strictEqual(JSON.stringify(M.match('Alle Maschinen stopp', RF)), JSON.stringify(M.match('Alle Maschinen stopp')), 'Option aendert normale Treffer nicht'); n++;
+  // BOT-06 B (Nacharbeit): bot.bestaetigen/bot.verwerfen nur aus dem GANZEN Text; eine mehrteilige Aeusserung mit Ja/Nein-Teil ist nie eine Antwort (und auch kein anderer Befehl)
+  const MEHRTEILIG = ['Ja, Sprung verwerfen', 'Ja, Sprung abbrechen', 'Ja, Sprung lassen', 'Ja, falsch verstanden', 'Ja, Moment', 'Ja, warte', 'Ja, warte mal kurz', 'Ja, später', 'Ja, gleich', 'Ja, einen Moment', 'Ja, Sekunde', 'Ja, äh, warte', 'Ja, aber warte', 'Bestätigt, aber erst später', 'Ja, Quatsch', 'Ja, X',
+    'Nein, Moment', 'Abbrechen, aber später', 'Ja, nein', 'Ja, Sprung, nein', 'Ja und warte'];
+  for (const t of MEHRTEILIG) pruefe(t, null, RF);
+  pruefe('Navigation, alle Maschinen stopp', b('nav.stopp'), RF); pruefe('Navigation, alle Maschinen stopp', b('nav.stopp'));
+  // Rueckfrage-Eval: Falsch-Positiv-Ziel 0 (kein bestaetigen/verwerfen aus einem Satz, der keine reine Antwort ist), alle reinen Antworten erkannt
+  const EVAL_POS = [['Ja', ja], ['Ja!', ja], ['Ja bitte', ja], ['Ja, bitte', ja], ['Livia, ja', b('bot.bestaetigen', {}, 'b0')], ['Jawohl', ja], ['Bestätigt', ja], ['Sprung bestätigt', ja], ['Nein', nein], ['Nein danke', nein], ['Abbrechen', nein], ['Verwerfen', nein], ['Livia, nein', b('bot.verwerfen', {}, 'b0')]];
+  const EVAL_NEG = MEHRTEILIG.concat(['Ja?', 'Warum ja', 'Nicht abbrechen', 'Ja ja ja ja ja', 'Ja ich glaube schon aber nicht jetzt', 'Ja das Wetter ist schön', 'Nein, Schilde Steuerbord', 'Ja und nein', 'Yes', 'Hallo Livia wie geht es dir', 'Livia, ja, Sprung', 'Technik, ja', 'Ops, nein', 'Abbrechen Sie das Feuer', 'Ja, ja']);
+  const fp = EVAL_NEG.filter((t) => { const r = M.match(t, RF); return r && /^bot.(bestaetigen|verwerfen)$/.test(r.befehl); });
+  const tp = EVAL_POS.filter(([t, e]) => { const r = M.match(t, RF); return r && r.befehl === e.befehl && (!e.an || r.an === e.an); });
+  assert.strictEqual(fp.length, 0, 'Rueckfrage-Eval: Falsch-Positive ' + fp.join(' | ')); n++;
+  assert.strictEqual(tp.length, EVAL_POS.length, 'Rueckfrage-Eval: erkannt ' + tp.length + '/' + EVAL_POS.length); n++;
+  console.log('Rueckfrage-Eval: ' + tp.length + '/' + EVAL_POS.length + ' Antworten erkannt, ' + fp.length + ' Falsch-Positive bei ' + EVAL_NEG.length + ' Gegenbeispielen');
 }
 
 // ---- Negativfaelle: Plaudern, Beinahe-Treffer, Negation, Fragen ----

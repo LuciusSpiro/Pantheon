@@ -535,16 +535,21 @@
     for (const t of tokens(roh)) if (g.neg.has(t) || g.frage.has(t) || g.fremd.has(t)) return null;
     const teile = roh.split(/\s*(?:[,;.!?]+|\bund\b)\s*/i).filter((p) => norm(p));
     if (teile.length < 2 || teile.length > 3) return null;
+    // BOT-06 B: im Rueckfrage-Modus entsteht bot.bestaetigen/bot.verwerfen nur aus dem GANZEN Text (matchGanz oben). Die Teile werden ohne Antwortformen abgeglichen, und ein Teil, der selbst
+    // eine Antwortform ist ("Ja, Sprung verwerfen", "Ja, warte", "Okay, ja"), macht den mehrteiligen Treffer ungueltig: der Rest wuerde still ignoriert, ein Sprung ohne Bestaetigung.
+    const rf = !!(opts && opts.rueckfrage), teilOpts = rf ? Object.assign({}, opts, { rueckfrage: false }) : opts;
+    const schw = opts && typeof opts.schwelle === 'number' ? opts.schwelle : SCHWELLE;
     let erg = null, kmin = 1, rolle = null, nameAn = null; const unklar = [];
     for (const teil of teile) {
       const tt = tokens(teil);
+      if (rf && tt.length && matchRueckfrage(teil, tt, g, schw)) return null;
       if (tt.length === 1) {   // reines Rollenwort ("Technik, ..."): gilt fuer den ganzen Text
         const a = g.adressen.find((x) => !x.name && wortSim(tt[0], x.w) >= 0.85);
         if (a) { rolle = a.an; continue; }
         const nm = g.adressen.find((x) => x.name && wortSim(tt[0], x.w) >= 0.85);   // BOT-05 A2: ein Name allein als Teil ("Livia, bitte, Schilde Steuerbord") adressiert wie vorn: die Figur, nie still eine Rolle
         if (nm) { if (nameAn && nameAn !== nm.an) return null; nameAn = nm.an; continue; }
       }
-      const x = matchGanz(teil, opts);
+      const x = matchGanz(teil, teilOpts);
       if (x) {
         if (erg && (erg.befehl !== x.befehl || JSON.stringify(sortiert(erg.args)) !== JSON.stringify(sortiert(x.args)))) return null;
         if (!erg || (x.an !== 'alle' && erg.an === 'alle')) erg = x;

@@ -422,6 +422,20 @@ for (const e of KANON.befehle) {
     await P2.k.sendeText('Schilde Steuerbord'); P2.net.ein(frage()); await P2.k.sendeText('Ja');
     ok(calls.length === 2 && calls[0] === undefined && calls[1] && calls[1].rueckfrage === true, 'Matcher: ohne Rückfrage match(text) ohne Option, mit offener Rückfrage { rueckfrage: true }');
   }
+  {
+    // 14. Ja/Nein an eine andere Figur als die fragende ("Titus, ja"): unklar, nichts gesendet, Frage bleibt offen; Adresse der fragenden Figur oder keine Adresse: an sie
+    const offen = async (B) => { await B.kern.sendeText('Livia, Sprung'); B.net.ein(antwort('nav.sprung', 'rueckfrage', { textId: 'nav.sprung.rueckfrage', text: 'Sprung nach Mars, bestätigen?' })); };
+    const letzte = (B) => B.net.gesendet[B.net.gesendet.length - 1];
+    const F = bauen({ fakeTimer: true }); await offen(F);
+    const n0 = F.net.gesendet.length;
+    const r1 = await F.kern.sendeText('Titus, ja'); const r2 = await F.kern.sendeText('Ja, Titus'); const r3 = await F.kern.sendeText('Titus, nein');
+    ok(F.net.gesendet.length === n0 && F.kern.rueckfrage() !== null && r1 !== true && r2 !== true && r3 !== true, '„Titus, ja“ / „Ja, Titus“ / „Titus, nein“ bei Frage von b0: nichts gesendet (unklar), Frage bleibt offen');
+    ok(await F.kern.sendeText('Livia, ja') === true && eq(letzte(F), { t: 'bot.befehl', an: 'b0', befehl: 'bot.bestaetigen', quelle: 'text', args: {} }), '„Livia, ja“: an die fragende Figur b0');
+    const G = bauen({ fakeTimer: true }); await offen(G);
+    ok(await G.kern.sendeText('Navigation, ja') === true && letzte(G).an === 'b0' && letzte(G).befehl === 'bot.bestaetigen', '„Navigation, ja“ (Rolle der Figur): an b0');
+    const H = bauen({ fakeTimer: true }); await offen(H);
+    ok(await H.kern.sendeText('Nein') === true && letzte(H).an === 'b0' && letzte(H).befehl === 'bot.verwerfen', '„Nein“ ohne Adresse: an b0');
+  }
 
   console.log('\n' + (fails ? 'FEHLER: ' + fails + ' von ' + n : 'test-bot-sprache-net: ' + n + ' Pruefungen gruen'));
   process.exit(fails ? 1 : 0);

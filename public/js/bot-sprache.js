@@ -49,6 +49,7 @@
   };
   const TON_MAX_MS = 30000;          // BOT-05 B2: Sicherung der Tonbahn (ein Satz dauert nie so lang)
   const CLIP_WARTE_MAX_MS = 8000;    // so lange wartet ein Statuston höchstens auf den Bestätigungs-Clip
+  const RUECKFRAGE_ROLLE = 'navigation';   // BOT-06 B: die Rolle der fragenden Figur (nur nav.sprung fragt); ohne Adresse nennt der Matcher sie fuer Ja/Nein
   const RUECKFRAGE_S = 12;                                                       // BOT-06 B: so lange gilt die Rückfrage des Servers (rueckfrage.js FRIST_MS), im Client wie dort
   const UNKLAR_DAUER_S = 2.5;                                                   // „Bitte wiederholen“ im Untertitel
   const STIMMEN = { b0: 'b0', b1: 'b1', b2: 'b2' };   // Ordnername im Clip-Vorrat je botId (drei Figuren b0 bis b2, Stimme = botId, erzwingt shared/bot-figuren.js); eine botId ohne Eintrag hat keine Stimme: kein Clip, nur Untertitel; env.stimmen oder msg.stimme überschreiben
@@ -454,6 +455,8 @@
       if (!res || typeof res.befehl !== 'string' || !res.befehl) return unklar();   // unter der Schwelle: nichts senden
       const antwortForm = res.befehl === BESTAETIGEN || res.befehl === VERWERFEN;
       if (antwortForm && !rueckfrageOffen()) return unklar();   // die Rückfrage ist während der Erkennung abgelaufen oder geschlossen worden: Ja/Nein ins Leere nie senden
+      // Nennt das Ergebnis eine andere Adresse als die fragende Figur (andere botId, andere Rolle: "Titus, ja"), ist es keine Antwort auf diese Frage: unklar statt still umgeleitet. Ohne Adresse nennt der Matcher die Rolle des Befehls (navigation).
+      if (antwortForm && res.an && res.an !== s.rueckfrage.botId && res.an !== RUECKFRAGE_ROLLE) return unklar();
       const msg = { t: 'bot.befehl', an: antwortForm ? s.rueckfrage.botId : res.an, befehl: res.befehl, quelle };   // Ja/Nein gehen an die Figur, die gefragt hat (der Server prüft sie)
       if (res.args !== undefined && res.args !== null) msg.args = res.args;
       let vermerk = null;   // BotMenue legt den Eintrag für Quittung und „gilt“ an (ohne zu senden), BEVOR gesendet wird: die Antwort kann nicht vor dem Eintrag kommen

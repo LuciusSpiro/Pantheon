@@ -554,7 +554,7 @@ class BotMannschaft extends BotKern {
     if (!j.dest) { this.befehlVerwerfen('ziel_weg'); return false; }
     if (j.dest !== b.dest) { this.befehlVerwerfen('ziel_geaendert'); return false; }
     if (!Navziel.sprungGrundOffen(j.blockedReason)) { this.befehlVerwerfen('blockiert'); return false; }
-    if (j.ready) { this.cmd(this.game.reisePlan ? 'helm.schnellsprung' : 'helm.jump'); return true; }
+    if (j.ready) { this.cmd(Navziel.schnellRoute(this.game) ? 'helm.schnellsprung' : 'helm.jump'); return true; }
     this.ausweichenImBefehl(S);
     this.flyClear(S);
     return true;
