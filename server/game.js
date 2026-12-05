@@ -644,8 +644,9 @@ class Game {
     this.broadcast(Object.assign({ t: 'event', kind }, data));
     this.mitschnitt && this.mitschnitt.vonEmit(kind, data);   // MIT-01 A: Beobachter hinter dem Broadcast (wirft nie)
   }
-  notice(p, text) {
+  notice(p, text, dur) {
     const msg = { t: 'event', kind: 'notice', pid: p.id, text };
+    if (dur > 0) msg.dur = dur;   // TRA-04 A: optionale Anzeigedauer in s (Client: Hud.pushNotice)
     if (p.conn) this.sendTo(p.conn, msg);
     this.mitschnitt && this.mitschnitt.anzeige(p, text);   // MIT-01 A H7: Beobachter (wirft nie)
   }

@@ -16,6 +16,7 @@
 //   direktStart(game, p, msg)  TRA-02: Start aus der Trainings-Unterseite ohne Lobby-Phase
 //   botsNachTrainingRaeumen(game)  Weg in die Lobby (game.js zurLobby): die Trainings-Bots verlassen die Lobby
 //   buchflagsZuruecksetzen(game)   Neustart: alle erwartet-Flags des Trainingsbuchs zurück auf ihren Standard
+//   spracheVorStartPruefen(game, opt?)  TRA-04 A: Probe des Sprachdienstes beim Start mit Sprache, Meldung an die Menschen (12 s) wenn er fehlt/nicht erreichbar; verzögert den Start nicht
 //   start(game, kind)    Ausgangszustand herstellen, Platzhalter-/Trainingsbuch direkt starten (startMissionAb), ohne Kette
 //   update(game)         Tick: Erkennung pollen (training-erkennung.js), Szenenende melden, Neustart nach Verlust und NEUSTART_NACH_ERFOLG s nach Erfolg
 //   ereignis(game, n, d) Weiterleitung von mission.onEvent an die Erkennung (flüchtige Ereignisse)
@@ -144,6 +145,26 @@ function buchStarten(game) {
   return true;
 }
 
+// TRA-04 A: Training mit Sprache sagt beim Start, wenn die Sprache nicht geht (STT_URL fehlt oder Dienst nicht erreichbar), statt erst im Spiel stumm zu scheitern.
+// Asynchron und ohne den Start zu verzögern; das Training läuft mit dem Sprachbuch weiter (Textzeile #). Die Meldung geht nur an die Menschen der Partie, und nur wenn es noch
+// dieselbe Trainingspartie ist (kein Neuaufbau der Arena in der Zwischenzeit). Env kommt aus game.env, opt = { env, fetch } nur für Tests. Rückgabe: Promise (nie abgelehnt) mit dem Ergebnis von sttBereit
+const SPRACHE_MELDUNG = {
+  fehlt: 'Sprache ist auf diesem Server nicht eingerichtet (STT_URL fehlt). Befehle per Textzeile #.',
+  unerreichbar: 'Sprachdienst nicht erreichbar (Tunnel zu Sleipnir, Port 8300?). Befehle per Textzeile #.',
+};
+const SPRACHE_MELDUNG_SEKUNDEN = 12;
+function spracheVorStartPruefen(game, opt) {
+  const T = stand(game), o = opt || {};
+  if (!(T && T.sprache)) return Promise.resolve(null);
+  return require('../stt.js').sttBereit(o.env || game.env, o.fetch).then((r) => {
+    if (r.ok || stand(game) !== T) return r;
+    const text = SPRACHE_MELDUNG[r.grund];
+    for (const p of game.players) if (!p.bot) game.notice(p, text, SPRACHE_MELDUNG_SEKUNDEN);
+    game.log('Training mit Sprache: ' + text);
+    return r;
+  }).catch(() => null);
+}
+
 function start(game, kind) {
   const d = TRAININGSMODI[kind];
   const sprache = !!(d.sprachwahl && game.lobbyOpts && game.lobbyOpts.trainingSprache === true);
@@ -154,6 +175,7 @@ function start(game, kind) {
   buchStarten(game);
   if (d.bots) Captain().ansagenStummschalten(game);   // TRA-01 E: nach dem Start des Buchs (Schrittnamen), Schlüssel gelten für die Partie
   game.log('Training gestartet: ' + kind + (sprache ? ' (mit Sprache)' : '') + '.');
+  if (sprache) spracheVorStartPruefen(game);   // TRA-04 A: Probe läuft nebenher
 }
 
 // Alle Flags, die das Buch unter erwartet deklariert, auf ihren Standard (applyExpected setzt nur fehlende Flags): ein zweiter Versuch beginnt mit leerer Checkliste
@@ -229,4 +251,4 @@ function update(game) {
   if (m.activeId === buch && m.flags[FERTIG_FLAG] === true) { m.completeMission('erfolg'); szeneDurch(game); }
 }
 
-module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, botsNachTrainingRaeumen, buchflagsZuruecksetzen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };
+module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };

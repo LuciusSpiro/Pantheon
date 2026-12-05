@@ -723,6 +723,7 @@
     if (s.mission && !s.mission.chronik && prev && prev.mission && prev.mission.chronik && prev.phase !== 'lobby') s.mission.chronik = prev.mission.chronik;
     Client.state = s; G.state = s; R.lastState = s;
     if (window.MenueFluss) Net.guard('Client.menueSync', () => MenueFluss.snapshotEingang(s.lobby));   // CHA-01 Nacharbeit K2: Auswahl/Tutorial-Merker des Menüs folgen dem Snapshot, nicht dem Zeichnen
+    if (window.MenueFluss) Net.guard('Client.trainingSprache', () => MenueFluss.trainingSpracheNachStart(s));   // TRA-04 A (O1): Bot-Sprache erst einschalten, wenn Captain mit Sprache läuft
     Net.guard('Client.phaseS1', () => onPhaseS1(prev, s));
     Net.guard('Client.planningS2', () => onPlanningS2(prev, s));
     const now = performance.now();
@@ -1248,7 +1249,7 @@
       case 'verfolgungAusgang': case 'verfolgungSprungStart': break;   // SUND-04a-1 A (Review D-M2): der Text kommt als Funkzeile (radio, server/sim/verfolgung.js), hier keine zweite Meldung   // SUND-04a-1 A (Review D-M2): Ausgang und Sprungstart der Verfolgung an alle Stationen (Text aus den Daten)   // Fixrunde: Szenenende räumt die Szenen-ODA (Ortung, Erste Welle) weg
       case 'radio': H.onRadio(ev.from, ev.text, ev.pid, ev.lage, ev.kz, !!(ev.sz && !ev.r), ev.fd, ev.ton); if (ev.lage && window.KarteLage) window.KarteLage.funkMerken(ev); audio.play('radio'); break;   // SUND-01 C: lage = Lagefunk (Freie Fahrt Sund)   // EK4: pid = Porträt (legat) bzw. Symbol (mars)
       case 'notice':
-        if (!ev.pid || ev.pid === Client.pid) { H.pushNotice(ev.text, PAL.warn); audio.play('error'); }
+        if (!ev.pid || ev.pid === Client.pid) { H.pushNotice(ev.text, PAL.warn, ev.dur); audio.play('error'); }
         break;
       case 'schubs': (window.PantheonSchubsAt = window.PantheonSchubsAt || {})[ev.from] = performance.now() / 1000; break;   // Schubs: Ausholen/Zuschlagen der Figur (voxel/actors.js)
       case 'sfx': {

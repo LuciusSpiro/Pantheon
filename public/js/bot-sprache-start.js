@@ -28,7 +28,7 @@
     if (window.BotSprache) window.BotSprache.stoppe();
     return Promise.resolve();
   }
-  // TRA-01 Nacharbeit P2: Ist die Sprache aus, tun Sprechtaste ^ und Textzeile # nichts. Im Training (Captain mit Sprache) sagt dann eine Meldung (Hud.pushNotice, wie die übrigen Hinweise), wie es weitergeht.
+  // TRA-01 Nacharbeit P2: Ist die Sprache aus, tun Sprechtaste ^ und Textzeile # nichts. Nur im Training Captain mit Sprache (Buch tra_captain_sprache) sagt dann eine Meldung (Hud.pushNotice, wie die übrigen Hinweise), wie es weitergeht.
   const AUS_TEXT = 'Bot-Sprache ist aus: Esc, Optionen, Bot-Sprache. Oder Befehlstafel (B).';
   let letzteMeldung = 0;
   function ausMeldung(e) {
@@ -37,8 +37,8 @@
       const T = window.Tasten, passt = (id, code) => (T && T.passt ? T.passt(e, id) : e.code === code);
       if (!(passt('allgemein.sprechen', 'Backquote') || passt('allgemein.botText', 'Backslash'))) return;
       const a = document.activeElement; if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
-      const st = window.Client && window.Client.state, TH = window.TrainingHud;
-      if (!(st && TH && TH.istTraining(st.mission)) || !window.Hud) return;
+      const st = window.Client && window.Client.state, a2 = st && st.mission && st.mission.active;
+      if (!(a2 && a2.id === 'tra_captain_sprache') || !window.Hud) return;   // TRA-04 A (R7): nur im Captain-Training in der Sprachvariante; Fliegen und Captain-Tafel brauchen keine Sprache
       const jetzt = Date.now(); if (jetzt - letzteMeldung < 3000) return; letzteMeldung = jetzt;
       window.Hud.pushNotice(AUS_TEXT, window.Render && window.Render.PAL ? window.Render.PAL.warn : undefined, 4);
     } catch (err) { /* nur eine Meldung weniger */ }
