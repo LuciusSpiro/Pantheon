@@ -337,6 +337,9 @@ section('Partiewechsel leert ODA und Hinweise', () => {
   ok(f && f(P('play', 100), P('lobby', 101), false, true) === true, 'play -> lobby: leeren');
   ok(f && f(P('play', 900), P('play', 3), false, false) === true, 'Tick springt zurück (neue Partie ohne sichtbare Lobby): leeren');
   ok(f && f(P('lobby', 5), P('lobby', 6), true, true) === false && f(P('lobby', 5), P('play', 6), true, false) === false, 'in der Lobby und beim Start aus der Lobby: nichts leeren (Lobby-Hinweise bleiben)');
+  ok(f && f(P('lobby', 900), P('play', 0), true, false) === false, 'Start aus der Lobby mit Tick-Rücksprung auf 0: nichts leeren (TRA-04: Meldung der Sprach-Prüfung kann vor dem ersten Spiel-Snapshot kommen)');
+  { let ok2 = !!f, t = 100; for (let i = 0; i < 2000 && ok2; i++) { const a = P('play', t), b = P('play', t += 1 + (i % 7)); ok2 = f(a, b, false, false) === false; }
+    ok(ok2, 'laufende Partie (auch reine Menschenpartie): über 2000 Snapshots mit steigendem Tick wird nie geleert'); }
 });
 
 console.log('\n' + (n - fails) + '/' + n + ' Prüfungen grün' + (fails ? ', ' + fails + ' FEHLER' : ''));
