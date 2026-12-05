@@ -71,8 +71,10 @@ section('Grenzen', () => {
   const c = raum(1); c.g.handleMessage(c.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' }); c.run(1);
   const runId = c.g.runId; c.g.handleMessage(c.cs[0], { t: 'trainingStart', startMission: 'training_captain', trainingSprache: true }); c.run(1);
   ok(c.g.phase === 'play' && c.g.runId === runId && c.g.arena.kind === 'training_fliegen', 'in laufender Partie ignoriert (kein Neustart, kein Moduswechsel)');
+  ok(c.g.lobbyOpts.startMission === 'training_fliegen' && c.g.lobbyOpts.trainingSprache === false, 'in laufender Partie: lobbyOpts unverändert (Modus und Sprachwahl werden nicht überschrieben)');
   const d = raum(1); d.g.lobbyOpts.world = 'w-fremd'; d.g.handleMessage(d.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' });
   ok(d.g.phase === 'play' && d.g.arena.kind === 'training_fliegen', 'ein vorher gewählter Weltstand setzt das Training nicht fort (Direktstart verwirft ihn)');
+  ok(d.g.lobbyOpts.world === null, 'Direktstart setzt lobbyOpts.world auf null (' + JSON.stringify(d.g.lobbyOpts.world) + ')');
   const e = raum(1); e.g.handleMessage(e.cs[0], { t: 'trainingStart', startMission: 'training_fliegen', trainingSprache: true });
   ok(e.g.lobbyOpts.trainingSprache === false, 'Fliegen kennt keine Sprachwahl: trainingSprache bleibt false');
 });

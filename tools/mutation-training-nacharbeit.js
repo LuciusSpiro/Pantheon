@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-muta-training-nacharbeit-'));
 for (const rel of ['server', 'shared', 'content', 'public']) fs.cpSync(path.join(ROOT, rel), path.join(TMP, rel), { recursive: true });
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
-for (const f of ['test-training-nacharbeit.js', 'test-training-fliegen.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
+for (const f of ['test-training-nacharbeit.js', 'test-training-fliegen.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js', 'gen-tra-fliegen.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
 fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TMP, 'package.json'));
 const aufraeumen = () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* egal */ } };
 
