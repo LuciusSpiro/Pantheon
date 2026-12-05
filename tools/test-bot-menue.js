@@ -5,7 +5,7 @@
 //  3. Rollen: verfügbar / gesperrt (kein Bot, Mensch an Station, Bord nur Außenmission), Stufe 1
 //  4. Stufen 1 bis 3, jedes Feld erzeugt genau die erwartete bot.befehl (quelle menu), Schließen nach Senden, Zurück, Blättern, Nachfrage, leere Felder
 //  5. Direkttasten (quelle taste), gesperrte Rollen senden nichts
-//  6. Zeit: 6 s Auto-Schließen (jede Tafeltaste setzt zurück), Sperrgrund, Quittung (gesendet, aye, abgelehnt, keine Antwort), Alle
+//  6. Zeit: 12 s Auto-Schließen (vorher 6 s, Kai 2026-12-05) (jede Tafeltaste setzt zurück), Sperrgrund, Quittung (gesendet, aye, abgelehnt, keine Antwort), Alle
 //  7. Antworten: ok / abgelehnt / unmoeglich, Untertitel genau einmal, keine Doppelverarbeitung mit Sprache an
 //  8. „gilt“: gesetzt nur von ok, verfällt bei Mensch an Station, Automatik, Reset
 //  9. Einbindung (Quelltext): Reihenfolge in index.html, Tasten vor dem Reiter-Zweig, Esc vor leave(), tastenBereiche, Sprechspalte ohne Sprache, kein hartkodierter Tastencode, Kern ohne DOM/Netz
@@ -359,19 +359,19 @@ function bauePult(skin, ship) {
     const x = mk({ crew: [mensch('captain'), bot('navigation'), bot('ops')] });
     x.m.oeffnen();
     ok(Math.abs(x.m.ansicht().rest - 1) < 1e-9, 'frisch geöffnet: Restzeit voll');
-    x.warte(3000);
-    ok(Math.abs(x.m.ansicht().rest - 0.5) < 1e-9 && x.m.istOffen(), 'nach 3 s: Restzeit halb');
-    x.warte(2900);
-    ok(x.m.istOffen(), 'nach 5,9 s noch offen');
+    x.warte(6000);
+    ok(Math.abs(x.m.ansicht().rest - 0.5) < 1e-9 && x.m.istOffen(), 'nach 6 s: Restzeit halb');
+    x.warte(5900);
+    ok(x.m.istOffen(), 'nach 11,9 s noch offen');
     x.warte(200);
-    ok(!x.m.istOffen() && x.m.ansicht() === null, 'nach 6,1 s schließt die Tafel von selbst');
+    ok(!x.m.istOffen() && x.m.ansicht() === null, 'nach 12,1 s schließt die Tafel von selbst');
     x.m.oeffnen(); x.warte(5000); x.m.waehle('W');
     ok(Math.abs(x.m.ansicht().rest - 1) < 1e-9, 'jede Tafeltaste setzt die Zeit zurück');
-    x.warte(5000);
-    ok(x.m.istOffen(), '5 s nach der letzten Taste noch offen');
-    x.m.waehle('E'); x.warte(5900); x.m.waehle('Q');
+    x.warte(11000);
+    ok(x.m.istOffen(), '11 s nach der letzten Taste noch offen');
+    x.m.waehle('E'); x.warte(11900); x.m.waehle('Q');
     ok(x.m.istOffen() && x.m.lies().stufe === 3, 'jede Taste zählt neu (Stufe 3 bleibt offen, auch eine Taste auf leerem Feld zählt)');
-    x.warte(6100);
+    x.warte(12100);
     ok(!x.m.istOffen() && x.m.lies().stufe === 1 && x.m.lies().rolle === null, 'Auto-Schließen setzt auf Stufe 1 zurück');
     // B nach dem Auto-Schließen: wieder Stufe 1
     x.m.oeffnen();

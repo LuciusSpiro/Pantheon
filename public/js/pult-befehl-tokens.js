@@ -33,7 +33,7 @@
     crew: { x: 62, y: 330, breiten: [70, 64, 92, 70, 92, 92, 68], zh: 14, sx: 4, trenner: 327, trennerAlpha: 0.35 },   // TRA-01 Nacharbeit S4: sieben Knöpfe (Befehle + 6 Direkttasten) in 572 px, je nach Textlänge verschieden breit
     einblendung: { deckung: 0.92 },   // Ego-Sitz, Blick VORN/CREW: Tafel und Crew-Zeile (y 261 bis 346) mit dieser Deckung über dem Bild
   };
-  const ZEIT = { autoZu: 6000, frage: 3000, sperrGrund: 2000, warten: 3000, aye: 2000, nein: 4000, keineAntwort: 2000, ausstehend: 12000 };
+  const ZEIT = { autoZu: 12000, frage: 3000, sperrGrund: 2000, warten: 3000, aye: 2000, nein: 4000, keineAntwort: 2000, ausstehend: 12000 };
 
   const FELDER = ['Q', 'W', 'E', 'A', 'S', 'D', 'Y', 'X', 'C'];   // Reihenfolge der 3x3-Zellen, Zeile für Zeile
   // Aktion in tasten.js je Feld (Gruppe captain, Bereich captain.befehl)
