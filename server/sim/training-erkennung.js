@@ -38,7 +38,7 @@
 //   ziel_angewaehlt:<kennung>[:<quelle>]  ops.ziel hat das Übungsziel <kennung> (a | b, game.arena.training.uebung, training-captain.js) angewählt: objekt:<id>, markiert (Captain-Anzeigeziel) oder naechstes; mit Quelle
 //   bot_gespraech                   ein Mensch hat ein Gespräch mit einem Bot begonnen (Ö/Ä, Nachricht bot.gespraech; auch wenn der Dienst nicht erreichbar ist: der Versuch zählt)
 //   abschuss                        ein Übungsziel (tag training) wurde zerstört (Ereignis enemyKilled)
-//   marke_erreicht                  nach bot_befehl:nav.kurs: das Schiff ist nach dem Befehl mindestens KURS_MIN_STRECKE px gefahren und (nicht angedockt) höchstens ANFLUG_R px von der Captain-Marke entfernt; nimmt bot_befehl:nav.stopp von vorher zurück
+//   marke_erreicht                  nach bot_befehl:nav.kurs: das Schiff ist nach dem Befehl so weit gefahren, wie die Marke vom Start entfernt war (kursStrecke: bis zum Anflug-Radius, höchstens KURS_MIN_STRECKE) und (nicht angedockt) höchstens ANFLUG_R px von der Captain-Marke entfernt; nimmt bot_befehl:nav.stopp von vorher zurück
 //   repariert[:<quelle>]            ein mit tech.reparieren befohlenes, beschädigtes System ist wieder heil (Befehl: nur der ok-Pfad, args.system; Eigenreparatur ohne Befehl zählt nicht); mit Quelle des Befehls
 //   sprung                          normaler Sprung (jumped ohne laufende Reise) – wer ihn befohlen hat, sagt bot_befehl:nav.sprung
 //   schnellsprung                   Reise (game.reise) mit mindestens SCHNELL_MIN_HOPS Hops ist ohne Abbruch am letzten Hop angekommen
@@ -48,7 +48,7 @@ const Crew = require('./crew.js');
 const RUDER_MIN = 0.5;       // |helm.turn| (Eingabe -1..1), ab dem „Ruder gelegt“ gilt
 const FAHRT_MIN = 20;        // px/s: darüber ist das Schiff in Fahrt (Stufe VOLL der Lerche 130 px/s)
 const STEHT_MAX = 2;         // px/s: darunter steht es
-const KURS_MIN_STRECKE = 150;   // px: so weit muss das Schiff nach dem Kursbefehl gefahren sein, bevor „Marke erreicht“ gilt (eine Marke gleich neben dem Schiff ist keine Übung)
+const KURS_MIN_STRECKE = 150;   // px: Obergrenze der Strecke, die das Schiff nach dem Kursbefehl gefahren sein muss, bevor „Marke erreicht“ gilt (eine Marke weit weg soll wirklich angeflogen werden); liegt die Marke näher, genügt die Strecke bis zum Anflug-Radius (kursStrecke), sonst Sackgasse
 const ANFLUG_R = 220;        // px: nav.kurs auf die Captain-Marke gilt als angekommen (der Bot hält ab 200 px, mannschaft.js ANKUNFT_OBJEKT)
 const SCHNELL_MIN_HOPS = 2;  // ein Schnellsprung über einen einzelnen Hop ist ein normaler Sprung
 const BOT_ID = /^b[0-3]$/;
@@ -178,10 +178,12 @@ function pruefeTab(game, s, v) {
 
 // TRA-01 E: Anflug an die Captain-Marke nach nav.kurs; Reise (Schnellsprung) angekommen; befohlene Reparatur geheilt
 // Die Marke zählt nur, wenn das Schiff nach dem Kursbefehl mindestens KURS_MIN_STRECKE px gefahren ist (kursFahrt) und dann ankommt. Ein Stopp-Befehl VOR der Ankunft zählt nicht für das Ziel "stopp" (vergessen).
+// Nötige Fahrstrecke seit dem Kursbefehl: bis zum Anflug-Radius, höchstens KURS_MIN_STRECKE. Der Bot hält ab 200 px an (ANFLUG_R 220), eine Marke unter ~370 px Abstand wäre mit fester Mindeststrecke nie erreichbar (Hard Lock); eine Marke im Radius zählt sofort.
+function kursStrecke(start, marker) { return Math.max(0, Math.min(KURS_MIN_STRECKE, dist(start.x, start.y, marker.x, marker.y) - ANFLUG_R)); }
 function pruefeAnflug(game, s) {
   const T = stand(game);
   if (!s.markerPos || s.docked || !erreicht(game, 'bot_befehl:nav.kurs')) return;
-  if (!T.kursFahrt && T.kursStart && dist(game.ship.x, game.ship.y, T.kursStart.x, T.kursStart.y) >= KURS_MIN_STRECKE) T.kursFahrt = true;
+  if (!T.kursFahrt && T.kursStart && dist(game.ship.x, game.ship.y, T.kursStart.x, T.kursStart.y) >= kursStrecke(T.kursStart, s.markerPos)) T.kursFahrt = true;
   if (!T.kursFahrt || dist(game.ship.x, game.ship.y, s.markerPos.x, s.markerPos.y) > ANFLUG_R) return;
   if (!erreicht(game, 'marke_erreicht')) vergessen(game, 'bot_befehl:nav.stopp');
   markieren(game, 'marke_erreicht');
@@ -267,4 +269,4 @@ function ereignis(game, name, data) {
   try { EREIGNIS[name](game, data || {}); } catch (e) { game.countError('training-erkennung', e); }
 }
 
-module.exports = { RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, erreicht, ziele, update, ereignis };
+module.exports = { RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, kursStrecke, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, erreicht, ziele, update, ereignis };

@@ -2,7 +2,7 @@
 // TRA-01 Nacharbeit Runde 2 (Befunde des Prüfers und des Designer-Reviews), Server-Seite.
 //   node tools/test-training-nacharbeit2.js
 //   P1  Reihenfolge   Captain Tafel und Sprache: ein Befehl zählt für ein Ziel nur, wenn er NACH Beginn des Schritts kam; "Alle Maschinen stopp" nur nach der Ankunft an der Marke
-//                     (ein Stopp aus dem Tab-Schritt oder unterwegs zählt nicht), die Marke zählt nur, wenn das Schiff nach dem Kursbefehl gefahren ist (Marke zu nah: kein Anflug)
+//                     (ein Stopp aus dem Tab-Schritt oder unterwegs zählt nicht), die Marke zählt, wenn das Schiff nach dem Kursbefehl so weit gefahren ist, wie die Marke vom Start entfernt war (kursStrecke); keine Sackgasse bei naher Marke
 //   P2  Sprache      Start der Sprachvariante schaltet die Bot-Sprache ein (nur dann); ist sie aus, melden ^ und # im Training, wie es weitergeht (sonst schweigen sie)
 //   P3  Menü          Training zeigt „1 Spieler · kein Weltstand“; die Trainings-Lobby zeigt weder Raumcode noch Bot-Plätze noch „lädt ein“
 //   K4-K6 Unterseite  „S Eingabe“ nur beim Captain; gesperrte Kacheln auf der Grundlinie der anderen; Titel „FLIEGEN“ statt „TRAINING FLIEGEN“
@@ -69,16 +69,23 @@ for (const v of ['tafel', 'sprache']) {
     Sim.befehlen(P, x.nav, 'nav.stopp', x.q); P.run(2);
     ok(P.schritt() === 'ziele', 'Stopp nach der Ankunft erfüllt das Ziel: weiter zu ziele (Schritt ' + P.schritt() + ')');
   });
-  section('P1 ' + v + ': Marke zu nah, das Schiff fährt kaum: kein Anflug, kein Stopp-Ziel', () => {
-    const P = bereit(7, v);
-    const sh = P.g.ship;
-    sh.x = 1300; sh.y = 500; sh.docked = false;   // abgelegt, weit vom Dock; die Marke liegt in ANFLUG_R
-    standMitStopp(P, v, { x: sh.x + 90, y: sh.y + 40 });
-    Sim.befehlen(P, x.nav, 'nav.kurs', x.q, { ziel: 'marke' });
-    P.run(4);
-    ok(P.hat('bot_befehl:nav.kurs') && !P.hat('marke_erreicht'), 'weniger als ' + Erk.KURS_MIN_STRECKE + ' px gefahren: keine "Marke erreicht" (gefahren ' + Math.round(Math.hypot(sh.x - 1300, sh.y - 500)) + ' px)');
-    Sim.befehlen(P, x.nav, 'nav.stopp', x.q); P.run(2);
-    ok(!P.ob('stopp') && !P.ob('anflug') && P.schritt() === 'kurs', 'weder anflug noch stopp abgehakt');
+  section('P1 ' + v + ': Marke nah (kein Hard Lock): jeder Abstand, bei dem der Bot ankommt, zählt', () => {
+    for (const d of [90, 260, 320, 380]) {
+      const P = bereit(7, v);
+      const sh = P.g.ship;
+      sh.x = 1300; sh.y = 500; sh.docked = false;
+      standMitStopp(P, v, { x: sh.x + d, y: sh.y });
+      Sim.befehlen(P, x.nav, 'nav.kurs', x.q, { ziel: 'marke' });
+      Sim.warten(P, 'Anflug bei Marke ' + d + ' px', 60, () => P.hat('marke_erreicht')); P.run(1);
+      ok(P.hat('marke_erreicht') && P.ob('anflug'), 'Marke ' + d + ' px entfernt: "Marke erreicht" (gefahren ' + Math.round(Math.hypot(sh.x - 1300, sh.y - 500)) + ' px)');
+      Sim.befehlen(P, x.nav, 'nav.stopp', x.q); P.run(2);
+      ok(P.schritt() === 'ziele', 'Marke ' + d + ' px: Stopp nach der Ankunft, weiter zu ziele (Schritt ' + P.schritt() + ')');
+    }
+  });
+  section('P1 ' + v + ': kursStrecke: Radius-Abstand, Obergrenze KURS_MIN_STRECKE', () => {
+    ok(Erk.kursStrecke({ x: 0, y: 0 }, { x: 90, y: 0 }) === 0, 'Marke im Radius: 0 px nötig');
+    ok(Erk.kursStrecke({ x: 0, y: 0 }, { x: 320, y: 0 }) === 100, 'Marke 320 px: 100 px nötig');
+    ok(Erk.kursStrecke({ x: 0, y: 0 }, { x: 2000, y: 0 }) === Erk.KURS_MIN_STRECKE, 'weit weg: Obergrenze');
   });
   section('P1 ' + v + ': spätere Schritte verlangen frische Befehle', () => {
     const buch = Gen.buch(v);
