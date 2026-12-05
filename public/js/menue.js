@@ -371,6 +371,9 @@
       if (lob && lob.startMission === 'training_captain') store.trainingSprache = lob.trainingSprache === true;
       aenderung(); return { ok: true, schirm: 'menue', unterseite: 'training' };
     }
+    // TRA-02: Rückweg nach der Runde. Trainings-Unterseite nur, wenn die Lobby auf einem Trainingsmodus steht UND genau ein Mensch im Raum ist (ein zweiter Mensch ist der Partie beigetreten: dann gemeinsam in die Lobby)
+    function nachRundeZiel(lob, players) { return istTrainingLobby(lob) && proto().menschenZahl({ players: players || [] }) === 1 ? 'training' : 'raum'; }
+    function nachRunde(lob, players) { return nachRundeZiel(lob, players) === 'training' ? imTrainingMenue(lob) : imRaum(); }
     function imRaum() { store.schirm = 'lobby'; store.modusOffen = false; store.unterseite = null; aenderung(); return { ok: true }; }
     function bewegeEinladung(d) { const n = (charaktere() && charaktere().MAX) || 4; store.einladungCursor = (store.einladungCursor + (d < 0 ? -1 : 1) + n) % n; aenderung(); return { ok: true, cursor: store.einladungCursor }; }
     function setzeEinladungCursor(i) { const n = (charaktere() && charaktere().MAX) || 4; if (!(i >= 0 && i < n)) return { ok: false }; store.einladungCursor = i; aenderung(); return { ok: true, cursor: i }; }
@@ -532,7 +535,7 @@
       TEXT, GRUPPEN, ALLE, istTrainingLobby, lies, setzeVersion, ladeVersion, eintragMitId, eintragZuModus, zugeordneteModi,
       sichtbar, gruppen, modusVon, aktuellerEintrag, auswahlEintrag, synchronisiere, snapshotEingang, welten, neuesteWelt,
       bewege, waehleTaste, waehleEintragId, schalteTutorialMerker, schalteTutorialDerRunde, nachrichtFuer, bestaetige, oeffneModusWahl, schliesseModusWahl,
-      starte, weiter, zurueck, imRaum, imTrainingMenue, weltstaende, weltstandGewaehlt, neuerWeltstandGewaehlt, sichtbarenModusSichern, einladungAblehnen, einladungNeuerCharakter, laborAuswahl, startOptionen, bewegeEinladung, setzeEinladungCursor, einladungAnnehmen, einladungAufGewaehlten,
+      starte, weiter, zurueck, imRaum, imTrainingMenue, nachRunde, nachRundeZiel, weltstaende, weltstandGewaehlt, neuerWeltstandGewaehlt, sichtbarenModusSichern, einladungAblehnen, einladungNeuerCharakter, laborAuswahl, startOptionen, bewegeEinladung, setzeEinladungCursor, einladungAnnehmen, einladungAufGewaehlten,
       gastgeber, zaehlung, verbunden, BOT_ROLLEN, botRollenFrei, botNaechsteRolle, botLetzter, optionenFuer, optionFuerTaste,
       TRAINING_KACHELN, abzeichenStand, abzeichenNeuLesen, trainingKacheln, trainingGewaehlt, unterseiteOffen, oeffneUnterseite, schliesseUnterseite, trainingBewege, trainingWaehleId, trainingWaehleTaste, setzeTrainingSprache, schalteTrainingSprache, trainingSprachwahl, trainingNachricht, trainingStarte,
       eintragTitel, modusTitel, bereitAnzeige, eintragAktiv, kammerKnopfText, titelUmbruch, lobbyKopf, satzZeile, lobbyChips, chipReihen, grabenAbschnitte, laborSatz, einladungBesatzung, raumcodeEingang,

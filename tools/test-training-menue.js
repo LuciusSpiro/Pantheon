@@ -188,6 +188,16 @@ function pruefe(api, quelleUi, laut) {
     const r = F.imTrainingMenue(lob);
     p(r.ok && F.lies().schirm === 'menue' && F.lies().unterseite === 'training' && F.unterseiteOffen() && F.lies().trainingAuswahl === 'captain' && F.lies().trainingSprache === true, 'nach dem Training: Trainings-Unterseite (Captain und Eingabewahl der Lobby), keine Lobby');
     p(F.istTrainingLobby(lob) && !F.istTrainingLobby({ startMission: 'm1' }), 'istTrainingLobby unterscheidet Training und Kampagne (client.js wählt danach imTrainingMenue/imRaum)');
+    const mensch = (id) => ({ id, connected: true, bot: false }), bot = (id) => ({ id, connected: true, bot: true });
+    const w = (lob, ps) => { const x = imMenue(neu(api, quelleUi)); x.F.nachRunde(lob, ps); return x.F.lies(); };
+    const t1 = w(lob, [mensch('p1'), bot('b1'), bot('b2')]);
+    p(t1.schirm === 'menue' && t1.unterseite === 'training', 'nachRunde: Training + ein Mensch (+ Bots): Trainings-Unterseite');
+    const t2 = w(lob, [mensch('p1'), mensch('p2'), bot('b1')]);
+    p(t2.schirm === 'lobby' && !t2.unterseite, 'nachRunde: Training + zwei Menschen: gemeinsam in die Lobby (imRaum)');
+    const t3 = w({ startMission: 'm1' }, [mensch('p1')]);
+    p(t3.schirm === 'lobby' && !t3.unterseite, 'nachRunde: Kampagne (m1) + ein Mensch: Lobby');
+    const t4 = w(lob, [mensch('p1'), { id: 'p2', connected: false, bot: false }]);
+    p(t4.unterseite === 'training', 'nachRunde: getrennter zweiter Mensch zählt nicht (Protocol.menschenZahl)');
     const u = imMenue(neu(api, quelleUi)); u.F.imTrainingMenue({ startMission: 'training_fliegen' }); u.druecke('Escape');
     p(!u.F.unterseiteOffen() && u.F.lies().schirm === 'menue', 'Esc aus der Unterseite danach: Hauptmenü'); }
   return schlecht;
@@ -196,6 +206,8 @@ function pruefe(api, quelleUi, laut) {
 const quelle = fs.readFileSync(QUELLE, 'utf8'), quelleUi = fs.readFileSync(QUELLE_UI, 'utf8');
 section('Trainingsmenü (Eintrag, Unterseite, Kacheln, Start, Eingabewahl, Tasten)', () => {
   pruefe(modul(quelle), quelleUi, true);
+  const quelleClient = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'client.js'), 'utf8');   // TRA-02: client.js entscheidet den Rückweg nicht selbst
+  ok(/MenueFluss\.nachRunde\(s\.lobby, s\.players\)/.test(quelleClient) && !/MenueFluss\.istTrainingLobby\(/.test(quelleClient), 'client.js ruft MenueFluss.nachRunde(s.lobby, s.players) und nicht istTrainingLobby direkt');
   // Quelltext-Prüfungen (Darstellung): gesperrte Kacheln haben keine Klickfläche, Abzeichen-Platz ist benannt
   const a0 = quelleUi.indexOf('function trainingKachel('), a1 = quelleUi.indexOf('kachelM(c, x, y, w, h); if (an)', a0), gesperrt = quelleUi.slice(a0, a1);
   ok(a0 > 0 && a1 > a0 && /k\.gesperrt/.test(gesperrt) && !/klick\(/.test(gesperrt) && /return;/.test(gesperrt), 'Darstellung: der Zweig der gesperrten Kachel registriert keine Klickfläche');
@@ -219,6 +231,7 @@ section('Mutationsproben (Regeln im Quelltext zerstören)', () => {
     ['menue.js', 'Lobby-Option S fehlt im Captain-Training', "if (modus === 'training_captain') o.push(", "if (modus === 'training_captain_x') o.push("],
     ['menue.js', 'Unterseite überlebt den Start des Flusses', "store.modusOffen = false; store.unterseite = null; store.abgelehnt = false;", "store.modusOffen = false; store.abgelehnt = false;"],
     ['menue.js', 'Unterseite liegt auch über der Lobby', "function unterseiteOffen() { return !!store.unterseite && (store.schirm === 'menue' || (store.schirm === 'lobby' && store.modusOffen)); }", 'function unterseiteOffen() { return !!store.unterseite; }'],
+    ['menue.js', 'Rückweg ignoriert die Menschenzahl (zwei Menschen landen in der Unterseite)', 'return istTrainingLobby(lob) && proto().menschenZahl({ players: players || [] }) === 1 ?', 'return istTrainingLobby(lob) ?'],
     ['menue.js', 'Training hat die Taste U', "{ id: 'training', taste: 'T',", "{ id: 'training', taste: 'U',"],
     ['menue-ui.js', 'Strg+Taste wird auf der Unterseite verbraucht', 'if (e.ctrlKey || e.altKey || e.metaKey) return false;\n    if (code === \'KeyS\') { tue(\'trainingSprache\'', 'if (code === \'KeyS\') { tue(\'trainingSprache\''],
     ['menue-ui.js', 'Unterseite hat keine eigene Tastenbehandlung', 'if (F.unterseiteOffen()) return trainingTaste(e, view, gemeinsam);', ''],

@@ -54,6 +54,15 @@ section('Grenzen', () => {
   ok(z.g.phase === 'lobby', 'zwei Menschen: bleibt in der Lobby (' + z.g.phase + ')');
   ok(z.g.lobbyOpts.startMission !== 'training_fliegen' && z.g.players.every((p) => !p.ready), 'Raum unverändert (Modus nicht gesetzt, niemand bereit)');
   ok(z.cs[0].inbox.some((m) => /Ein-Spieler-Modus/.test(JSON.stringify(m))), 'Hinweis „Ein-Spieler-Modus“ kommt an');
+  { // TRA-02: B ist bereit, A sendet trainingStart: nur A bekommt den Hinweis, B bleibt bereit (kein refuseStart)
+    const y = raum(2); y.g.handleMessage(y.cs[1], { t: 'ready', ready: true });
+    const hinweis = (c) => c.inbox.some((m) => /Ein-Spieler-Modus/.test(JSON.stringify(m)));
+    ok(y.g.phase === 'lobby' && y.g.players[1].ready === true && !y.g.players[0].ready, 'Ausgang: nur B bereit, Lobby');
+    y.g.handleMessage(y.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' });
+    ok(y.g.phase === 'lobby' && y.g.lobbyOpts.startMission !== 'training_fliegen', 'zwei Menschen, B bereit: bleibt Lobby, Modus nicht gesetzt');
+    ok(y.g.players[1].ready === true, 'B bleibt bereit (Bereitschaft anderer unberührt)');
+    ok(hinweis(y.cs[0]) && !hinweis(y.cs[1]), 'Hinweis nur an den Absender A, B bekommt keinen');
+  }
   const a = raum(1); a.g.handleMessage(a.cs[0], { t: 'trainingStart', startMission: 'arena_space' });
   ok(a.g.phase === 'lobby' && a.g.lobbyOpts.startMission !== 'arena_space', 'kein Trainingsmodus: ignoriert (andere Modi starten nicht über diesen Weg)');
   const b = raum(1); b.g.handleMessage(b.cs[0], { t: 'trainingStart' }); b.g.handleMessage(b.cs[0], { t: 'trainingStart', startMission: 42 });

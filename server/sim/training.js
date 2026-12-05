@@ -98,11 +98,11 @@ function botsVorStart(game) {
   return true;
 }
 // TRA-02: Direktstart aus der Trainings-Unterseite (Nachricht trainingStart): Modus und Sprachwahl setzen, den Menschen bereit melden, der normale Lobbystart (checkLobbyStart -> startGame -> botsVorStart) läuft sofort.
-// Nur in der Lobby-Phase und nur für Trainingsmodi; mehrere Menschen im Raum: Start abgelehnt (Hinweis an alle, Raum unverändert). Rückgabe: true, wenn der Start angestoßen wurde
+// Nur in der Lobby-Phase und nur für Trainingsmodi; mehrere Menschen im Raum: Start abgelehnt (Hinweis nur an den Absender, Bereitschaft und Raum unverändert). Rückgabe: true, wenn der Start angestoßen wurde
 function direktStart(game, p, msg) {
   const kind = msg && msg.startMission;
   if (game.phase !== 'lobby' || !istTraining(kind)) return false;
-  if (Crew.menschen(game) > 1) { game.refuseStart('Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.'); return false; }
+  if (Crew.menschen(game) > 1) { game.notice(p, 'Training ist ein Ein-Spieler-Modus: Mit mehreren Spielern startet es nicht.'); game.log(`${p.name}: Training-Direktstart abgelehnt (mehrere Menschen im Raum).`); return false; }   // TRA-02: nur dem Absender, Bereitschaft der anderen bleibt
   const o = game.lobbyOpts;
   o.startMission = kind; o.world = null; o.liveSpielleiter = false;
   o.trainingSprache = hatSprachwahl(kind) && msg.trainingSprache === true;

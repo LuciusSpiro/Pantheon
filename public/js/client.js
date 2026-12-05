@@ -817,7 +817,7 @@
     const wasLobby = !prev || prev.phase === 'lobby';
     const isLobby = s.phase === 'lobby';
     if (prev && wasLobby !== isLobby) { Client.ui.pauseSent = false; uiCloseAll(true); }
-    if (prev && !wasLobby && isLobby && window.MenueFluss) { if (MenueFluss.istTrainingLobby(s.lobby)) MenueFluss.imTrainingMenue(s.lobby); else MenueFluss.imRaum(); }   // TRA-02: nach dem Training in die Trainings-Unterseite, sonst Lobby;   // CHA-01 E: nach der Runde zurück in die Lobby (nicht in den Titel)
+    if (prev && !wasLobby && isLobby && window.MenueFluss) MenueFluss.nachRunde(s.lobby, s.players);   // TRA-02: nach dem Training mit genau einem Menschen in die Trainings-Unterseite, sonst Lobby (MenueFluss.nachRunde);   // CHA-01 E: nach der Runde zurück in die Lobby (nicht in den Titel)
     const ui = Client.ui;
     if (isLobby && uiTop() === 'worlds') {
       const n = worldsItems().length;
