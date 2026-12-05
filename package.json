@@ -435,6 +435,7 @@
     "test:bot-lauf": "node tools/test-bot-lauf.js",
     "test:bot-annahme": "node tools/test-bot-annahme.js",
     "test:bot-befehle-nav": "node tools/test-bot-befehle-nav.js",
+    "test:bot-rueckfrage": "node tools/test-bot-rueckfrage.js",
     "test:training-ereignisse": "node tools/test-training-ereignisse.js",
     "test:training-erkennung": "node tools/test-training-erkennung.js",
     "test:training-fliegen": "node tools/test-training-fliegen.js",

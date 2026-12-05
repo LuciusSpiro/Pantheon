@@ -1,7 +1,7 @@
 'use strict';
 // BOT-01 C1: Annahme der Bot-Befehle (server/bots/annahme.js, content/bots/gruende.json + texte.json, Nachricht bot.befehl -> bot.antwort). Echtes Game mit Server-Bots; die Registries der Rollen sind in C1 leer,
 // die Wirkung (ok) wird ueber eingehaengte Testfunktionen geprueft und danach entfernt.
-//  1. Daten: Katalog (22 Kanon-Befehle + nav.sprung), Gruende je Befehl, jede textId existiert (2 Varianten), Texte nennen keine Argumente, Protokollkonstanten
+//  1. Daten: Katalog (25 Kanon-Befehle inkl. nav.sprung, bot.bestaetigen, bot.verwerfen), Gruende je Befehl, jede textId existiert (2 Varianten), Texte nennen keine Argumente, Protokollkonstanten
 //  2. Absender: Mensch ohne Bots -> unmoeglich kein_bot; ein Bot als Absender wird abgewiesen (keine Antwort, kein Registry-Aufruf)
 //  3. Lobby/Partieende: abgelehnt phase
 //  4. Gruende: unbekannt, quelle (auch nav.sprung per Sprache), adressat, argument (Muell, Normalisierung, hex:/objekt: nur Menue/Taste), kein_bot, wartet, rate (je Spieler, keine Antwort-Flut),
@@ -81,13 +81,13 @@ section('1 Daten: Katalog, Gruende, Texte');
 {
   const kanonNamen = Array.from(new Set(KANON.befehle.map((e) => e.befehl)));
   const katalog = Array.from(Annahme.KATALOG.keys());
-  ok(kanonNamen.length === 22 && katalog.length === 23 && katalog.includes('nav.sprung') && kanonNamen.every((x) => katalog.includes(x)), 'Katalog = 22 Kanon-Befehle + nav.sprung (' + katalog.length + ')');
+  ok(kanonNamen.length === 25 && katalog.length === 25 && katalog.includes('nav.sprung') && katalog.includes('bot.bestaetigen') && katalog.includes('bot.verwerfen') && kanonNamen.every((x) => katalog.includes(x)), 'Katalog = 25 Kanon-Befehle inkl. nav.sprung, bot.bestaetigen, bot.verwerfen (' + katalog.length + ')');
   ok(katalog.every((b) => Array.isArray(GRUENDE.befehle[b]) && GRUENDE.befehle[b].length > 0) && Object.keys(GRUENDE.befehle).every((b) => b === 'befehl' || katalog.includes(b)), 'gruende.json: jeder Befehl hat seine Gruende, kein fremder Eintrag');
   const alleGruende = Object.keys(GRUENDE.gruende);
   ok(Object.values(GRUENDE.befehle).every((l) => l.every((x) => alleGruende.includes(x)) && new Set(l).size === l.length), 'jeder Grund ist definiert und je Befehl nur einmal');
-  ok(['unbekannt', 'adressat', 'quelle', 'argument', 'phase', 'wartet', 'kein_bot', 'kein_ziel', 'system', 'rate', 'fehler', 'nicht_jetzt'].every((x) => alleGruende.includes(x)) && alleGruende.length === 12 && GRUENDE.gruende.fehler === 'abgelehnt' && GRUENDE.gruende.nicht_jetzt === 'abgelehnt', 'alle zwoelf Gruende vorhanden (zehn des Briefings + fehler + nicht_jetzt, beide abgelehnt)');
+  ok(['unbekannt', 'adressat', 'quelle', 'argument', 'phase', 'wartet', 'kein_bot', 'kein_ziel', 'system', 'rate', 'fehler', 'nicht_jetzt', 'keine_rueckfrage', 'veraltet'].every((x) => alleGruende.includes(x)) && alleGruende.length === 14 && GRUENDE.gruende.fehler === 'abgelehnt' && GRUENDE.gruende.nicht_jetzt === 'abgelehnt', 'alle 14 Gruende vorhanden (zehn des Briefings + fehler + nicht_jetzt + keine_rueckfrage + veraltet, alle abgelehnt)');
   const Bn = Object.keys(GRUENDE.befehle).filter((b) => b !== 'befehl');
-  ok(Bn.length === 23 && Bn.every((b) => GRUENDE.befehle[b].includes('fehler')), 'fehler: fuer alle 23 Befehle (Rollenbefehle, bord.*, bot.*)');
+  ok(Bn.length === 25 && Bn.every((b) => GRUENDE.befehle[b].includes('fehler')), 'fehler: fuer alle 25 Befehle (Rollenbefehle, bord.*, bot.*)');
   ok(Bn.every((b) => GRUENDE.befehle[b].includes('nicht_jetzt') === !b.startsWith('bot.')) && GRUENDE.befehle['befehl'].every((x) => x !== 'fehler' && x !== 'nicht_jetzt'), 'nicht_jetzt: fuer alle Rollenbefehle und bord.*, nicht fuer bot.*');
   ok(GRUENDE.befehle['nav.sprung'].includes('kein_ziel') && GRUENDE.befehle['nav.andocken'].includes('kein_ziel'), 'kein_ziel auch bei nav.sprung und nav.andocken');
   const fehlt = [], schwach = [];
@@ -165,7 +165,7 @@ section('4 Gruende');
   }
   ok(['menu', 'taste', 'sprache', 'text'].every((q) => { const a = einz(P, cmd('ops.scan', 'ops', undefined, q)); return a && grund(a) !== 'quelle'; }), 'alle vier gueltigen Quellen werden angenommen (menu, taste, sprache, text)');
   const sp = (q) => grund(einz(P, cmd('nav.sprung', 'navigation', { ziel: 'basis' }, q)));
-  ok(sp('sprache') === 'quelle' && sp('text') === 'quelle' && sp('menu') !== 'quelle' && sp('taste') !== 'quelle', 'nav.sprung: per Sprache und Text abgelehnt (quelle), per Menue und Taste angenommen');
+  ok(['sprache', 'text', 'menu', 'taste'].every((q) => sp(q) !== 'quelle'), 'nav.sprung: alle vier Quellen angenommen (BOT-06 A: Sprache und Text nur ueber die Rueckfrage)');
   // adressat
   for (const [titel, m] of [['tech.schild an ops', cmd('tech.schild', 'ops', { sektor: 'bug' })], ['nav.stopp an alle', cmd('nav.stopp', 'alle')], ['bot.status an bord', cmd('bot.status', 'bord')], ['an unbekannte Rolle', cmd('ops.scan', 'koch')], ['an fehlt', { t: 'bot.befehl', befehl: 'ops.scan', quelle: 'menu' }], ['an Zahl', cmd('ops.scan', 3)], ['an b9', cmd('ops.scan', 'b9')], ['an __proto__', cmd('ops.scan', '__proto__')], ['nav.stopp an botId des ops-Bots', cmd('nav.stopp', ops.botId)], ['bord.sensor an navigation', cmd('bord.sensor', 'navigation')]]) {
     const a = einz(P, m); ok(a && a.status === 'abgelehnt' && grund(a) === 'adressat', 'adressat: ' + titel);

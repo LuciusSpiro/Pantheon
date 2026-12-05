@@ -3,7 +3,8 @@
 //   annehmen(game, spieler, msg)   Client -> Server { t: 'bot.befehl', an, befehl, args?, quelle }; antwortet dem Absender mit { t: 'bot.antwort', botId, befehl, status, textId, text?, variante? }
 //                                  (direkt, keine event-Huelle; je angesprochenem Bot eine Antwort). Wirft nie.
 // Pruefreihenfolge: Absender (nur Menschen) > Rate > Phase > Befehlsname > Quelle > Adressat (Rolle/botId passt zum Befehl) > args > Bots aufloesen (kein_bot) > je Bot: wartet > Registry.
-// Quellen der Regeln: Befehlsnamen, Rollen und Argumente stehen in content/bots/kanon.json (+ nav.sprung, nicht sprechbar), Gruende je Befehl in content/bots/gruende.json, Texte in content/bots/texte.json.
+// BOT-06 A: nav.sprung per sprache/text fuehrt nicht aus, sondern oeffnet eine Rueckfrage (Status rueckfrage, textId nav.sprung.rueckfrage, Text mit Ziel); bot.bestaetigen fuehrt den gemerkten Sprung ueber den normalen Weg aus, bot.verwerfen schliesst sie; jeder andere Befehl desselben Spielers verwirft sie (menu/taste springen wie bisher sofort).
+// Quellen der Regeln: Befehlsnamen, Rollen und Argumente stehen in content/bots/kanon.json (inkl. nav.sprung, bot.bestaetigen, bot.verwerfen), Gruende je Befehl in content/bots/gruende.json, Texte in content/bots/texte.json.
 // "Bestaetigung nie vor der Annahme": ok kommt nur nach erfolgreichem Registry-Aufruf. Fehlende optionale Argumente (ops.feuer_frei waffen, nav.abstand ziel/meter) lehnt die Annahme nicht ab; das Auffuellen gehoert in die Befehle (C2).
 // Zustand (Rate, Textvarianten) nur je Game in WeakMaps, nie Modulzustand der Partie.
 const Crew = require('../sim/crew.js');
@@ -13,6 +14,7 @@ const Befehle = require('./befehle/index.js');
 const KANON = require('../../content/bots/kanon.json');
 const GRUENDE = require('../../content/bots/gruende.json');
 const TEXTE = require('../../content/bots/texte.json');
+const Rueckfrage = require('./rueckfrage.js');   // BOT-06 A: Rueckfrage bei nav.sprung per Sprache/Text; bot.bestaetigen / bot.verwerfen beantworten sie
 const StatusTon = require('./status-ton.js');   // BOT-05 B2: Stimme zur Statusantwort (nur mit Voicebox)
 const TexteFiguren = require('./texte-figuren.js');   // BOT-05 A3: Liste je Figur (Rueckfall: texte.json); dieselbe Quelle wie der Clip-Vorrat
 
@@ -47,11 +49,11 @@ function baueKatalog() {
   }
   for (const k of kat.values()) for (const a of k.args.values()) a.pflicht = a.n === k.n;   // Pflicht = in jeder Sprechform des Befehls vorhanden
   for (const [name, k] of kat) {   // freie Ziele: objekt:<id> / hex:<id> (nicht sprechbar: gelten nur bei Quelle menu/taste, siehe pruefeWert)
-    if (name === 'nav.kurs' || name === 'nav.abstand') k.args.get('ziel').muster.push(HEX_ODER_OBJEKT_ID);
+    if (name === 'nav.kurs' || name === 'nav.abstand' || name === 'nav.sprung') k.args.get('ziel').muster.push(HEX_ODER_OBJEKT_ID);
     if (name === 'ops.ziel') k.args.get('ziel').muster.push(OBJEKT_ID);
   }
-  // nav.sprung: gueltig, aber nicht im Kanon (Vertrag: nur Menue/Taste, nie Sprache)
-  kat.set('nav.sprung', { an: 'navigation', n: 1, meter: false, quellen: ['menu', 'taste'], args: new Map([['ziel', { werte: new Set(['marke', 'ziel', 'basis']), muster: [HEX_ODER_OBJEKT_ID], pflicht: true, n: 1 }]]) });
+  // nav.sprung steht im Kanon (ziel marke); ziel/basis gelten wie bisher nur als Argument (die Registry lehnt sie mit kein_ziel ab)
+  for (const w of ['ziel', 'basis']) kat.get('nav.sprung').args.get('ziel').werte.add(w);
   return kat;
 }
 const KATALOG = baueKatalog();
@@ -153,21 +155,70 @@ function statusText(msg, name, r) {
 // BOT-02 B1: haelt der Bot den Bord-Dienst (lauf.js dienstLaeuft), steht er nicht an seiner Station: Rollenbefehle (nav., ops., tech.) gehen nicht, ehrlich nicht_jetzt statt ok mit spaeterer Wirkung.
 // Ausnahmen: bot.* (status, automatik) und bord.* (eigene Registry).
 const ROLLENBEFEHL = /^(?:nav|ops|tech)\./;
-function fuerBot(game, bot, name, args, herkunft) {
+// Ablehnung vor der Registry (Bot wartet, haelt den Bord-Dienst) oder null; gemeinsam fuer die Ausfuehrung und die Rueckfrage (BOT-06 A: dieselben Sperren gelten schon beim Fragen)
+function vorRegistry(game, bot, name) {
   const gruende = GRUENDE.befehle[name] || [];
   if (gruende.includes('wartet') && wartetAn(game, bot)) return antwort(game, bot.botId, name, 'abgelehnt', 'wartet');
   if (ROLLENBEFEHL.test(name) && gruende.includes('nicht_jetzt') && Lauf.dienstLaeuft(game, bot)) return antwort(game, bot.botId, name, GRUENDE.gruende.nicht_jetzt, 'nicht_jetzt');
+  return null;
+}
+// Antwort auf eine Registry-Rueckmeldung r (oder eine Ausnahme: ursache) ohne ok; ok-Pfad macht der Aufrufer
+function ablehnung(game, bot, name, r, ursache) {
+  const gruende = GRUENDE.befehle[name] || [];
+  const code = r && typeof r.code === 'string' ? r.code : null;
+  if (!ursache && code && gruende.includes(code)) return antwort(game, bot.botId, name, GRUENDE.gruende[code], code);
+  // Ein Fehlerpfad: Ausnahme, kein Code oder ein Code, der fuer den Befehl nicht in gruende.json steht -> abgelehnt fehler, sichtbar gezaehlt (Luecken in gruende.json)
+  game.countError('bot.grund', new Error(`${name}: ${ursache || 'Code ' + JSON.stringify(code)} (ok ${JSON.stringify(r && r.ok)})`));
+  return antwort(game, bot.botId, name, GRUENDE.gruende.fehler, 'fehler');
+}
+function fuerBot(game, bot, name, args, herkunft) {
+  const vor = vorRegistry(game, bot, name);
+  if (vor) return vor;
   let r, ursache = null;
   try { r = Befehle.befehl(game, bot, name, Object.assign({}, args)); } catch (e) { ursache = 'ausnahme: ' + (e && e.message); }
   if (!ursache && r && r.ok === true) {
     game.missionEvent('botBefehl', { befehl: name, an: herkunft.an, quelle: herkunft.quelle, botId: bot.botId, args });   // TRA-01 B1: nur der ok-Pfad (Training erkennt "Bot-Befehl gegeben"); nie in den Registries (Quellscan); TRA-01 E: args (die normalisierte Kopie) für ops.ziel / tech.reparieren
     return statusText(antwort(game, bot.botId, name, 'ok'), name, r);
   }
-  const code = r && typeof r.code === 'string' ? r.code : null;
-  if (!ursache && code && gruende.includes(code)) return antwort(game, bot.botId, name, GRUENDE.gruende[code], code);
-  // Ein Fehlerpfad: Ausnahme, kein Code oder ein Code, der fuer den Befehl nicht in gruende.json steht -> abgelehnt fehler, sichtbar gezaehlt (Luecken in gruende.json)
-  game.countError('bot.grund', new Error(`${name}: ${ursache || 'Code ' + JSON.stringify(code)} (ok ${JSON.stringify(r && r.ok)})`));
-  return antwort(game, bot.botId, name, GRUENDE.gruende.fehler, 'fehler');
+  return ablehnung(game, bot, name, r, ursache);
+}
+
+// ---------- Rueckfrage (BOT-06 A) ----------
+const SPRUNG = 'nav.sprung';
+const RUECKFRAGE_QUELLE = (q) => q === 'sprache' || q === 'text';
+// nav.sprung per Sprache/Text: Vorpruefung ohne Wirkung (navigation.js sprungPruefen), bei ok eine Rueckfrage oeffnen statt auszufuehren. Kein botBefehl-Ereignis (das kommt erst mit der Ausfuehrung).
+function sprungFragen(game, spieler, bot, args, herkunft) {
+  const vor = vorRegistry(game, bot, SPRUNG);
+  if (vor) return vor;
+  let r, ursache = null;
+  try { r = Befehle.REGISTER.navigation.sprungPruefen(game, bot, Object.assign({}, args)); } catch (e) { ursache = 'ausnahme: ' + (e && e.message); }
+  if (ursache || !r || r.ok !== true) return ablehnung(game, bot, SPRUNG, r, ursache);
+  const f = Rueckfrage.oeffnen(game, spieler, bot, SPRUNG, args, herkunft.quelle, { an: herkunft.an, dest: r.dest, schnell: r.schnell });
+  const msg = antwort(game, bot.botId, SPRUNG, 'rueckfrage');
+  const t = Rueckfrage.text(f);
+  if (t) msg.text = t;
+  return msg;
+}
+// bot.bestaetigen: ohne offene Rueckfrage keine_rueckfrage; hat sich das Sprungziel geaendert veraltet; sonst der gemerkte Sprung ueber den normalen Weg (Antwort und botBefehl wie bei der Ausfuehrung, mit der ersten Quelle)
+function rueckfrageBestaetigen(game, spieler, bot) {
+  const f = Rueckfrage.bestaetigen(game, spieler);
+  if (!f) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'keine_rueckfrage');
+  const b = game.players.find((p) => p && p.bot && p.botId === f.botId);
+  let r = null;
+  try { r = b ? Befehle.REGISTER.navigation.sprungPruefen(game, b, Object.assign({}, f.args)) : null; } catch (e) { r = null; }
+  const gleich = r && r.ok === true && r.dest === f.dest && (r.schnell ? r.schnell.ziel : null) === (f.schnell ? f.schnell.ziel : null);
+  if (!b || b !== bot || (r && r.ok === true && !gleich)) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'veraltet');
+  return fuerBot(game, b, f.befehl, f.args, { an: f.an, quelle: f.quelle });
+}
+function rueckfrageVerwerfen(game, spieler, bot) {
+  if (!Rueckfrage.verwerfen(game, spieler)) return antwort(game, bot.botId, 'bot.verwerfen', 'abgelehnt', 'keine_rueckfrage');
+  return antwort(game, bot.botId, 'bot.verwerfen', 'ok');
+}
+function ausfuehren(game, spieler, bot, name, args, herkunft) {
+  if (name === 'bot.bestaetigen') return rueckfrageBestaetigen(game, spieler, bot);
+  if (name === 'bot.verwerfen') return rueckfrageVerwerfen(game, spieler, bot);
+  if (name === SPRUNG && RUECKFRAGE_QUELLE(herkunft.quelle)) return sprungFragen(game, spieler, bot, args, herkunft);
+  return fuerBot(game, bot, name, args, herkunft);
 }
 
 // ---------- Eingang ----------
@@ -184,10 +235,11 @@ function antworten(game, spieler, msg) {
   if (typeof an !== 'string' || !(an === 'alle' || ROLLEN_AN.includes(an) || BOT_ID.test(an)) || !adressatOk(k, an)) return [antwort(game, null, name, 'abgelehnt', 'adressat')];
   const args = pruefeArgs(k, msg.args, msg.quelle === 'menu' || msg.quelle === 'taste');
   if (!args) return [antwort(game, BOT_ID.test(an) ? an : null, name, 'abgelehnt', 'argument')];
+  if (name !== 'bot.bestaetigen' && name !== 'bot.verwerfen') Rueckfrage.verwerfen(game, spieler);   // BOT-06 A: jeder andere angenommene Befehl desselben Spielers verwirft eine offene Rueckfrage (vor der eigenen Verarbeitung)
   const bots = botsFuer(game, an);
   if (!bots.length) return [antwort(game, null, name, 'unmoeglich', 'kein_bot')];   // BOT-05 Nacharbeit: die Figur spielt nicht mit, also spricht sie auch nicht (kein Figurtext, keine eigene Stimme): Grundtext, botId null
   if (k.an !== 'alle' && bots.some((b) => !passtZurRolle(game, k, b))) return [antwort(game, an, name, 'abgelehnt', 'adressat')];   // botId eines Bots mit anderer Rolle (bord: nicht der Bord-Bot)
-  return bots.map((b) => fuerBot(game, b, name, args, { an, quelle: msg.quelle }));
+  return bots.map((b) => ausfuehren(game, spieler, b, name, args, { an, quelle: msg.quelle }));
 }
 
 function annehmen(game, spieler, msg) {

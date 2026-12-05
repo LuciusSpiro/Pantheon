@@ -2356,6 +2356,149 @@
   "form": "Andocken"
  },
  {
+  "text": "Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "sprung.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Navigation, Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Bitte Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung bitte",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung, Navigation",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Navigation, bitte Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Springen",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "springen.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Navigation, Springen",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "sprung einleiten.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
+  "text": "Navigation, Sprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "ziel": "marke"
+   }
+  },
+  "form": "Sprung"
+ },
+ {
   "text": "Ziel markieren",
   "art": "positiv",
   "erwartet": {
@@ -11865,6 +12008,90 @@
   "form": "Automatik"
  },
  {
+  "text": "Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Navigation, Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Bestätigt",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Navigation, Bestätigt",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Sprung bestätigt",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Navigation, Sprung bestätigt",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Jawohl",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Navigation, Jawohl",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.bestaetigen"
+ },
+ {
+  "text": "Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
+  "text": "Navigation, Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
+  "text": "Abbrechen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
+  "text": "Navigation, Abbrechen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
+  "text": "Verwerfen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
+  "text": "Navigation, Verwerfen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "bot.verwerfen"
+ },
+ {
   "text": "Kurs auf",
   "art": "negativ",
   "erwartet": null,
@@ -13447,6 +13674,90 @@
   "art": "negativ",
   "erwartet": null,
   "form": "Andocken"
+ },
+ {
+  "text": "Nicht Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Auf keinen Fall Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Kannst du bitte Sprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Warum Sprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Wer soll Sprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Technik, Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Please Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Vielleicht Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Wir sollten Sprung irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
+ },
+ {
+  "text": "Sprung 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Sprung"
  },
  {
   "text": "Nicht Ziel markieren",
@@ -18717,6 +19028,174 @@
   "form": "Automatik"
  },
  {
+  "text": "Nicht Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Ja nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Auf keinen Fall Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Kannst du bitte Ja?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Warum Ja?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Wer soll Ja?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Technik, Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Ja, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Please Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Ja und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Vielleicht Ja",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Ja wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Wir sollten Ja irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Ja 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Ja"
+ },
+ {
+  "text": "Nicht Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Nein nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Auf keinen Fall Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Kannst du bitte Nein?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Warum Nein?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Wer soll Nein?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Technik, Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Nein, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Please Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Nein und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Vielleicht Nein",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Nein wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Wir sollten Nein irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
+  "text": "Nein 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Nein"
+ },
+ {
   "text": "Feuer Ops",
   "art": "negativ",
   "erwartet": null,
@@ -19186,6 +19665,24 @@
  },
  {
   "text": "Navigation, Sprung zur Markierung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Notsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Not Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Notfallsprung",
   "art": "negativ",
   "erwartet": null,
   "form": "nav.sprung"

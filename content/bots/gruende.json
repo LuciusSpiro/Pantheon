@@ -13,7 +13,9 @@
     "kein_bot": "unmoeglich",
     "system": "unmoeglich",
     "fehler": "abgelehnt",
-    "nicht_jetzt": "abgelehnt"
+    "nicht_jetzt": "abgelehnt",
+    "keine_rueckfrage": "abgelehnt",
+    "veraltet": "abgelehnt"
   },
   "befehle": {
     "befehl": ["unbekannt", "phase", "rate"],
@@ -39,6 +41,8 @@
     "bord.sensor": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "bord.kuppel": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "bot.status": ["unbekannt", "adressat", "quelle", "argument", "phase", "rate", "kein_bot", "fehler"],
-    "bot.automatik": ["unbekannt", "adressat", "quelle", "argument", "phase", "rate", "kein_bot", "fehler"]
+    "bot.automatik": ["unbekannt", "adressat", "quelle", "argument", "phase", "rate", "kein_bot", "fehler"],
+    "bot.bestaetigen": ["unbekannt", "adressat", "quelle", "argument", "phase", "rate", "kein_bot", "fehler", "keine_rueckfrage", "veraltet"],
+    "bot.verwerfen": ["unbekannt", "adressat", "quelle", "argument", "phase", "rate", "kein_bot", "fehler", "keine_rueckfrage"]
   }
 }

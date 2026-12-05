@@ -4292,8 +4292,13 @@
   },
   {
     "text": "Sprung",
-    "art": "negativ",
-    "erwartet": null
+    "art": "positiv",
+    "erwartet": {
+      "befehl": "nav.sprung",
+      "args": {
+        "ziel": "marke"
+      }
+    }
   },
   {
     "text": "Reparieren",

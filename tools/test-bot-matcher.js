@@ -2,7 +2,7 @@
 // BOT-04 A1/A3: Selbsttest des Bot-Matchers (shared/bot-matcher.js, content/bots/kanon.json + muster.json). In-process, ohne Server.
 // A3: Kanon-Datei vollstaendig gegen den Katalog v1 (jede Sprechform und Kurzform trifft exakt ihren Befehl, auch mit Adressierung), Sicherheitsregeln
 // (Verneinung, Frage, zwei Argumente, Fremdsprache, zu lang, Rolle), freie Formulierungen (Stufe 2) mit niedrigerer Konfidenz, Eval-Saetze.
-// Belegt: 22 der 23 Befehle des Katalogs v1 sind sprechbar (mindestens ein Fall je Befehl), nav.sprung ausdruecklich nicht (Sprung veraendert die Welt, Fehlerkennung zu teuer); die 7 bekannten STT-Fehler der Erkundung
+// Belegt: 23 der 25 Befehle sind sprechbar (mindestens ein Fall je Befehl; nav.sprung seit BOT-06 A nur mit Rueckfrage des Servers), bot.bestaetigen/bot.verwerfen (Ja/Nein, nurRueckfrage) treffen ausserhalb einer Rueckfrage nie; die 7 bekannten STT-Fehler der Erkundung
 // (Frage 6a) laufen auf den richtigen Befehl oder (wo der Katalog nichts hat) auf null; Negativfaelle und Beinahe-Treffer liefern null
 // (Falsch-Positiv 0); fehlendes oder mehrdeutiges Pflichtargument liefert null; hex:/objekt: sind nicht waehlbar; Adressierung; Schwelle
 // (Standard und opts.schwelle); setzeMuster. Die Standardschwelle stuetzt sich auf die Konfidenz-Verteilung dieser Faelle (siehe Ausgabe).
@@ -44,6 +44,9 @@ const pos = [
   ['Abstand zur Basis halten', b('nav.abstand', { ziel: 'basis' })],
   ['Abstand halten 500 Meter', b('nav.abstand', { meter: 500 })], ['Abstand zum Ziel fünfzig Meter', b('nav.abstand', { ziel: 'ziel', meter: 50 })], ['Statusbericht, Ops', b('bot.status', {}, 'ops')], ['Weichen Sie aus', b('nav.ausweichen')],
   ['Andocken', b('nav.andocken')],
+  ['Sprung', b('nav.sprung', { ziel: 'marke' })],
+  ['Springen', b('nav.sprung', { ziel: 'marke' })],
+  ['Sprung einleiten', b('nav.sprung', { ziel: 'marke' })],
   ['Ziel markieren', b('ops.ziel', { ziel: 'markiert' })],
   ['Nächstes Ziel', b('ops.ziel', { ziel: 'naechstes' })],
   ['Markiertes Ziel anvisieren', b('ops.ziel', { ziel: 'markiert' })],
@@ -157,7 +160,7 @@ for (const t of ['Energie auf Waffen', 'Energie von den Waffen', 'Die Schilde St
   'Feuer im Maschinenraum', 'Mehr Fracht', 'Kuppel Sensor', 'Feuerwehr', 'Schilde hecken', 'Schilde Mitte', 'Kurs null', 'Stufe sieben', 'Wir docken morgen an', 'Andocken verboten', 'Scan abgeschlossen', 'Sag mal Status']) pruefe(t, null);
 
 // ---- Pflichtargument fehlt oder ist mehrdeutig -> null ----
-for (const t of ['Schilde', 'Schilde hoch', 'Kurs', 'Kurs setzen', 'Sprung', 'Reparieren', 'Energie', 'Mehr Energie', 'Feuer', 'Beamen', 'Priorität', 'Schilde Backbord Steuerbord', 'Schilde Bug Heck', 'Kurs auf Basis Markierung'])
+for (const t of ['Schilde', 'Schilde hoch', 'Kurs', 'Kurs setzen', 'Reparieren', 'Energie', 'Mehr Energie', 'Feuer', 'Beamen', 'Priorität', 'Schilde Backbord Steuerbord', 'Schilde Bug Heck', 'Kurs auf Basis Markierung'])
   pruefe(t, null);
 
 // ---- nicht sprechbare Argumente: hex/objekt ----
@@ -166,9 +169,11 @@ for (const t of ['Sprung nach Hex fünf', 'Sprung Hex 12', 'Kurs auf Objekt drei
   for (const datei of ['muster.json', 'kanon.json']) {
     const roh = fs.readFileSync(path.join(__dirname, '..', 'content', 'bots', datei), 'utf8');
     assert(!/"(hex|objekt):/.test(roh), datei + ' enthaelt hex:/objekt: als Argument');
-    assert(!/"nav.sprung"/.test(roh), datei + ' enthaelt nav.sprung (nicht sprechbar)');
+    assert(datei === 'kanon.json' || !/"nav.sprung"/.test(roh), datei + ' enthaelt nav.sprung (nur im Kanon, nicht in muster.json)');
   }
   n += 2;
+  // BOT-06 A: Ja/Nein (nurRueckfrage) treffen ausserhalb einer Rueckfrage nie; Notsprung ist kein Sprung-Befehl
+  for (const t of ['Ja', 'Nein', 'Bestätigt', 'Sprung bestätigt', 'Jawohl', 'Abbrechen', 'Verwerfen', 'Livia, Ja', 'Notsprung', 'Not Sprung', 'Notfallsprung']) pruefe(t, null);
 }
 
 // ---- Negativfaelle: Plaudern, Beinahe-Treffer, Negation, Fragen ----
@@ -219,18 +224,19 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   const katalog = ['nav.kurs', 'nav.stopp', 'nav.schub', 'nav.ausweichen', 'nav.abstand', 'nav.andocken',
     'ops.ziel', 'ops.feuer_frei', 'ops.feuer_halt', 'ops.scan', 'ops.landescan', 'ops.beamen',
     'tech.prio', 'tech.reparieren', 'tech.schild', 'tech.energie', 'tech.ueberladen',
-    'bord.rueckholen', 'bord.sensor', 'bord.kuppel', 'bot.status', 'bot.automatik'];
+    'bord.rueckholen', 'bord.sensor', 'bord.kuppel', 'bot.status', 'bot.automatik', 'nav.sprung'];
   const info = M.info();
   const imTest = new Set(pos.map(([, e]) => e.befehl));
   for (const k of katalog) {
     assert(info.befehle[k] > 0, 'keine Sprechform fuer ' + k);
     assert(imTest.has(k), 'kein Testfall fuer ' + k);
   }
-  assert.deepStrictEqual(Object.keys(info.befehle).sort(), katalog.slice().sort(), 'Sprechformen mit Befehlen ausserhalb des Katalogs (nav.sprung ist nicht sprechbar)');
-  assert.deepStrictEqual(info.familien.slice().sort(), katalog.slice().sort(), 'Wortfamilien ausserhalb des Katalogs');
-  assert(!info.befehle['nav.sprung'] && !info.familien.includes('nav.sprung'), 'nav.sprung darf keine Sprechform haben');
-  for (const t of ['Sprung zur Markierung', 'Springe zur Basis', 'Spring zur Markierung', 'Sprung', 'Navigation, Sprung zur Basis', 'Schnellsprung Markierung']) assert(M.match(t) === null, 'Sprung per Sprache: ' + t);
-  n += 3;
+  assert.deepStrictEqual(Object.keys(info.befehle).sort(), katalog.slice().sort(), 'Sprechformen mit Befehlen ausserhalb des Katalogs (bot.bestaetigen/bot.verwerfen sind nur mit Rueckfrage sprechbar)');
+  assert.deepStrictEqual(info.familien.slice().sort(), katalog.filter((k) => k !== 'nav.sprung').slice().sort(), 'Wortfamilien ausserhalb des Katalogs (nav.sprung hat bewusst keine freie Familie: nur die festen Sprechformen)');
+  assert(!info.befehle['bot.bestaetigen'] && !info.befehle['bot.verwerfen'] && !info.familien.includes('bot.bestaetigen') && !info.familien.includes('bot.verwerfen'), 'Ja/Nein (nurRueckfrage) haben ausserhalb einer Rueckfrage keine Sprechform');
+  for (const t of ['Sprung zur Markierung', 'Springe zur Basis', 'Spring zur Markierung', 'Navigation, Sprung zur Basis', 'Schnellsprung Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung']) assert(M.match(t) === null, 'Sprung mit Ziel oder Notsprung per Sprache: ' + t);
+  assert(M.match('Livia, Sprung') && M.match('Livia, Sprung').befehl === 'nav.sprung' && JSON.stringify(M.match('Livia, Sprung').args) === JSON.stringify({ ziel: 'marke' }), 'Livia, Sprung -> nav.sprung ziel marke');
+  n += 4;
 }
 
 // ---- sprechbare Argumente: jedes Argument eines Katalogbefehls ist per Sprache erreichbar ----
@@ -282,7 +288,8 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   je('tech.reparieren', 'system', SYS);
   je('tech.schild', 'sektor', ['bug', 'stb', 'heck', 'bb']);
   for (const delta of [1, -1]) je('tech.energie', 'system', ['engines', 'shields', 'weapons'], { delta });
-  for (const b of ['tech.ueberladen', 'bord.rueckholen', 'bord.sensor', 'bord.kuppel', 'bot.status', 'bot.automatik']) add(b);
+  for (const b of ['tech.ueberladen', 'bord.rueckholen', 'bord.sensor', 'bord.kuppel', 'bot.status', 'bot.automatik', 'bot.bestaetigen', 'bot.verwerfen']) add(b);
+  add('nav.sprung', { ziel: 'marke' });   // BOT-06 A: nav.sprung (nur Rueckfrage), Ja/Nein (nurRueckfrage)
 
   const formen = M.formen();
   const key = (f) => f.befehl + '|' + JSON.stringify(sortiert(f.args));
@@ -293,7 +300,7 @@ pruefe('Schilde Steuerbord 500 Meter', null);
 
   const texte = new Map();   // normalisierter Text -> Schluessel (jede Sprechform gehoert genau einem Befehl)
   for (const f of formen) {
-    assert.strictEqual(f.an, AN[f.befehl.split('.')[0]], 'Kanon: falsche Rolle bei ' + f.befehl);
+    assert.strictEqual(f.an, f.nurRueckfrage ? 'navigation' : AN[f.befehl.split('.')[0]], 'Kanon: falsche Rolle bei ' + f.befehl);   // Ja/Nein beantworten die Rueckfrage der Navigation (BOT-06 A)
     const w = f.anzeige.split(' ').filter(Boolean).length;
     assert(w >= 1 && w <= 4, 'Kanon: Sprechform nicht 1 bis 4 Woerter: ' + f.anzeige);
     assert(f.kurz.length <= 3, 'Kanon: mehr als 3 Kurzformen bei ' + f.anzeige);
@@ -302,6 +309,7 @@ pruefe('Schilde Steuerbord 500 Meter', null);
       assert(!texte.has(nt) || texte.get(nt) === key(f), 'Kanon: Text bei zwei Befehlen: ' + t);
       texte.set(nt, key(f));
     }
+    if (f.nurRueckfrage) { for (const t of [f.anzeige].concat(f.kurz)) pruefe(t, null); n += 2; continue; }   // BOT-06 A: Ja/Nein treffen ausserhalb einer Rueckfrage nie
     const e = b(f.befehl, f.args, f.an);
     const r = pruefe(f.anzeige, e);
     if (r && r.konfidenz !== 1) { fehler++; console.log('FEHLER: Sprechform nicht mit Konfidenz 1: "' + f.anzeige + '" ' + r.konfidenz); }

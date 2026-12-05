@@ -20,7 +20,7 @@
 // Immer null (Review A3): Fragezeichen, Minus vor Zahl, Dezimalzahl, Meter ausserhalb 1..100000; mehrteilige Aeusserung mit unerkanntem Rest, der ein Befehls-/Slotwort
 //   eines anderen Befehls traegt. Einwort-Formen (nach Fuellwoertern, z. B. "Dock an") tolerieren Auslassen/Einfuegen/Dreher/gleichklingenden Tausch, keine Phonetik allein.
 //   Stufe 2: Zusammenziehen ohne Phonetik (>= 0,9), 'stamm*' nur mit Verbendung (e, en, n, ne, nen, st), Imperativ Plural (-t) nur als erstes Wort ("Waffen repariert" = Meldung).
-// Nicht per Sprache waehlbar: nav.sprung, hex:<id>, objekt:<id> (weder Kanon noch Familie darf sie enthalten, Test).
+// Nicht per Sprache waehlbar: hex:<id>, objekt:<id>; nav.sprung nur mit Rueckfrage (BOT-06), Ja/Nein (nurRueckfrage) nie ausserhalb einer Rueckfrage (weder Kanon noch Familie darf sie enthalten, Test).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require);
   else root.Shared_BotMatcher = factory(null);
@@ -160,7 +160,7 @@
     for (const e of (kanon && kanon.befehle) || []) {
       const schablonen = Object.keys(e.args || {}).filter((k) => typeof e.args[k] === 'string' && /^\{[a-z_]+\}$/.test(e.args[k]));
       if (schablonen.length > 1) throw new Error('Kanon: mehr als eine Schablone in ' + e.befehl);
-      const basis = { befehl: e.befehl, an: e.an, meter: !!e.meter };
+      const basis = { befehl: e.befehl, an: e.an, meter: !!e.meter, nurRueckfrage: !!e.nurRueckfrage };
       if (!schablonen.length) { out.push(Object.assign(basis, { args: Object.assign({}, e.args || {}), anzeige: e.anzeige, kurz: (e.kurz || []).slice() })); continue; }
       const key = schablonen[0], name = e.args[key].slice(1, -1);
       const werte = e.werte && e.werte[name];
@@ -223,6 +223,7 @@
     // Stufe 1: Sprechformen des Kanons
     const formen = []; const seen = new Set();
     for (const f of kanonFormen(kanon)) {
+      if (f.nurRueckfrage) continue;   // BOT-06 A: Antwortformen auf eine Rueckfrage (Ja/Nein) treffen ausserhalb einer Rueckfrage nie; die Option dafuer kommt mit Paket B
       const texte = [f.anzeige].concat(f.kurz);
       texte.forEach((text, idx) => {
         const toks = [];

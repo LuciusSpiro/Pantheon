@@ -327,11 +327,11 @@ section('Zwei Seiten: Quellen der Variante, Namensadresse, Gespräch', () => {
   ok(Spr.hat('bot_name:text') && Spr.objektiv('name') === true, 'Namensadresse (an = botId b0, "Livia, …") per Text: Ziel "Bot mit Namen ansprechen"');
   Sim.befehlen(Tafel, 'navigation', 'nav.kurs', 'taste', { ziel: 'marke' }); Tafel.run(1);
   ok(Tafel.objektiv('kurs') === true && Tafel.hat('bot_quelle:taste') && !Tafel.hat('bot_name'), 'Tafel-Variante: taste zählt, keine Namensadresse');
-  // nav.sprung: nur menu/taste (Annahme lehnt text/sprache ab)
+  // nav.sprung per text/sprache: nur Rueckfrage (BOT-06 A), keine Ausfuehrung, kein botBefehl-Ereignis
   const ant = Tafel.befehl('navigation', 'nav.sprung', 'text', { ziel: 'marke' });
-  ok(ant.join() === 'abgelehnt' && !Tafel.hat('bot_befehl:nav.sprung'), 'nav.sprung über text: abgelehnt und nicht gezählt (nicht sprechbar)');
+  ok(ant.join() === 'rueckfrage' && !Tafel.hat('bot_befehl:nav.sprung'), 'nav.sprung über text: Rückfrage und nicht gezählt');
   const ant2 = Spr.befehl('navigation', 'nav.sprung', 'sprache', { ziel: 'marke' });
-  ok(ant2.join() === 'abgelehnt' && !Spr.hat('bot_befehl:nav.sprung'), 'nav.sprung über sprache: abgelehnt und nicht gezählt');
+  ok(ant2.join() === 'rueckfrage' && !Spr.hat('bot_befehl:nav.sprung'), 'nav.sprung über sprache: Rückfrage und nicht gezählt');
   // Gespräch: Versuch zählt als freiwilliges Ziel, auch ohne Dienst
   Spr.g.handleMessage(Spr.c, { t: 'bot.gespraech', an: 'b0', text: 'Hallo Livia', quelle: 'text' }); Spr.run(0.5);
   ok(Spr.hat('bot_gespraech'), 'Gespräch (bot.gespraech) wird erkannt, auch wenn der Dienst nicht erreichbar ist');

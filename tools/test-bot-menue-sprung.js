@@ -1,6 +1,6 @@
 'use strict';
-// TRA-01 C3: Sender für nav.sprung am Captain-Pult (Befehlstafel Navigation, Feld X + Direkttaste Shift+J). nav.sprung ist nicht sprechbar (Vertrag Bot-Befehle): es steht in
-// BotMenue.MENUE_ZUSATZ (public/js/bot-menue.js), NICHT im Kanon; Matcher und Sprechfamilie kennen es nicht.
+// TRA-01 C3: Sender für nav.sprung am Captain-Pult (Befehlstafel Navigation, Feld X + Direkttaste Shift+J). nav.sprung steht seit BOT-06 A im Kanon (Sprechform "Sprung", per Sprache/Text nur mit Rueckfrage des Servers); die Tafel fuehrt es bis Paket B
+// weiter als BotMenue.MENUE_ZUSATZ (public/js/bot-menue.js, ersetzt den Kanon-Eintrag gleichen Schluessels, kein doppeltes Sprung); die Sprechfamilie kennt es nicht.
 //  1. Daten: Kanon ohne nav.sprung (Inhalt), Matcher/Sprechfamilie ohne nav.sprung, Zusatz-Tabelle, Taste Shift+J frei (alle Gruppen) und verträglich mit den Konsolentasten
 //  2. Tafel: Eintrag unter Navigation (Feld X), sendet nav.sprung { ziel: marke } mit quelle menu; Taste sendet quelle taste; gesperrt ohne Navigations-Bot / mit Mensch am Steuer; Sprache und Text nie
 //  3. Tafel-Maße unverändert (240/258, Raster 3x3, Crew-Zeile 6 Knöpfe, keine neue Zeile)
@@ -47,11 +47,11 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
 (async () => {
   // ================================================================= 1. Daten
   section('1. Daten: Kanon und Matcher unverändert, Taste frei');
-  ok(KANON.befehle.every((e) => e.befehl !== 'nav.sprung'), 'kanon.json: kein Eintrag nav.sprung');
-  ok(!KANON.befehle.some((e) => JSON.stringify(e).toLowerCase().includes('sprung')), 'kanon.json: kein Eintrag erwähnt „Sprung“ (weder anzeige noch kurz noch werte)');
+  ok(KANON.befehle.filter((e) => e.befehl === 'nav.sprung').length === 1 && KANON.befehle.find((e) => e.befehl === 'nav.sprung').anzeige === 'Sprung' && eq(KANON.befehle.find((e) => e.befehl === 'nav.sprung').args, { ziel: 'marke' }), 'kanon.json: genau ein Eintrag nav.sprung (Sprung, ziel marke)');
+  ok(!KANON.befehle.some((e) => e.befehl !== 'nav.sprung' && !e.nurRueckfrage && JSON.stringify(e).toLowerCase().includes('sprung')) && KANON.befehle.filter((e) => e.nurRueckfrage).map((e) => e.befehl).sort().join() === 'bot.bestaetigen,bot.verwerfen', 'kanon.json: Sprung nur im Eintrag nav.sprung; nurRueckfrage nur bot.bestaetigen/bot.verwerfen');
   const info = Matcher.info();
-  ok(!info.befehle['nav.sprung'] && !info.familien.includes('nav.sprung'), 'Matcher/Sprechfamilie: nav.sprung hat keine Sprechform');
-  ok(['Sprung', 'Sprung zum gewählten Ziel', 'Springe zur Markierung', 'Navigation, Sprung', 'Schnellsprung', 'Sprung (gewähltes Ziel)'].every((t) => { const r = Matcher.match(t); return r === null || r.befehl !== 'nav.sprung'; }), 'Matcher: kein Sprachsatz führt auf nav.sprung');
+  ok(info.befehle['nav.sprung'] > 0 && !info.familien.includes('nav.sprung'), 'Matcher: nav.sprung hat feste Sprechformen, aber keine freie Wortfamilie');
+  ok(['Sprung zum gewählten Ziel', 'Springe zur Markierung', 'Schnellsprung', 'Sprung (gewähltes Ziel)', 'Notsprung'].every((t) => { const r = Matcher.match(t); return r === null || r.befehl !== 'nav.sprung'; }) && ['Sprung', 'Navigation, Sprung', 'Springen'].every((t) => { const r = Matcher.match(t); return r && r.befehl === 'nav.sprung' && eq(r.args, { ziel: 'marke' }); }), 'Matcher: nur die festen Sprechformen (Sprung, Springen, Sprung einleiten) führen auf nav.sprung, mit Ziel oder Notsprung nicht');
   ok(BM.MENUE_ZUSATZ.length === 1 && BM.MENUE_ZUSATZ[0].befehl === 'nav.sprung' && BM.MENUE_ZUSATZ[0].an === 'navigation' && eq(BM.MENUE_ZUSATZ[0].args, { ziel: 'marke' }) && BM.MENUE_ZUSATZ[0].nichtSprechbar === true, 'MENUE_ZUSATZ: genau nav.sprung an navigation, ziel marke, nichtSprechbar');
   ok(!/(?:befehl|cmd|name)\s*[:=]\s*'nav\.sprung'|'nav\.sprung'\s*[,\]]/.test(lies('public/js/bot-sprache.js') + lies('shared/bot-matcher.js')), 'bot-sprache.js und Matcher haben keinen Sender/Eintrag für nav.sprung (nur Kommentare)');
   // Tasten: frei in jeder Gruppe, verträglich
@@ -98,7 +98,7 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
     const s = mk();
     ok(s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'sprache' }) === null && s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'text' }) === null, 'sprachBefehl (Sprache und Textzeile): nav.sprung legt keinen Eintrag an');
     ok(s.L.senden.length === 0, 'Sprache/Text senden nichts von nav.sprung');
-    ok(BM.eintragFuerArgs('nav.sprung', { ziel: 'marke' }, BM.indexVon(KANON)) === null, 'Kanon-Index kennt nav.sprung nicht (eintragFuerArgs null)');
+    ok(BM.eintragFuerArgs('nav.sprung', { ziel: 'marke' }, BM.indexVon(KANON)) !== null && BM.eintragFuerArgs('bot.bestaetigen', {}, BM.indexVon(KANON)) === null, 'Kanon-Index der Tafel: nav.sprung ja, Ja/Nein (nurRueckfrage) nie');
     // ohne Kanon: Tafel „lädt“
     const e = BM.erzeuge({ kanon: null, tokens: TK, senden: () => true, anzeige: {}, kappe: () => '' }); e.synchron([mensch('captain'), bot('navigation')], 'play');
     ok(e.geladen() === false && e.oeffnen() === false, 'Kanon noch nicht geladen: Tafel bleibt „lädt“ (der Zusatz täuscht kein Laden vor)');
@@ -150,9 +150,9 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
     ok(a1t && a1t.status === 'abgelehnt' && a1t.textId === 'nav.sprung.abgelehnt.kein_ziel', 'Taste ohne gewähltes Sprungziel: abgelehnt kein_ziel');
     Sprung.selectDest(g, '0306'); lauf(1);
     const aSprache = eine(sende(Object.assign({}, vomClient('menu'), { quelle: 'sprache' })));
-    ok(aSprache && aSprache.status === 'abgelehnt' && aSprache.textId === 'nav.sprung.abgelehnt.quelle', 'dieselbe Nachricht mit quelle sprache: abgelehnt quelle');
+    ok(aSprache && aSprache.status === 'rueckfrage' && aSprache.textId === 'nav.sprung.rueckfrage' && /^Sprung nach .+, bestätigen[?]$/.test(aSprache.text), 'dieselbe Nachricht mit quelle sprache: Rueckfrage statt Ausfuehrung (' + (aSprache && aSprache.text) + ')');
     const aText = eine(sende(Object.assign({}, vomClient('menu'), { quelle: 'text' })));
-    ok(aText && aText.textId === 'nav.sprung.abgelehnt.quelle', 'mit quelle text: abgelehnt quelle');
+    ok(aText && aText.status === 'rueckfrage' && aText.textId === 'nav.sprung.rueckfrage', 'mit quelle text: Rueckfrage');
     const a2 = eine(sende(vomClient('menu')));
     ok(a2 && a2.status === 'ok' && a2.textId === 'nav.sprung.ok' && a2.befehl === 'nav.sprung' && typeof a2.text === 'string', 'Menü mit gewähltem Ziel: ok (' + (a2 && a2.textId) + ')');
     const sprang = lauf(150, () => g.ship.scene !== 'hafen');

@@ -39,14 +39,16 @@ for (const id of MIT_ARGS) {
 const TexteFiguren = require('../server/bots/texte-figuren.js');
 const FIGUREN = JSON.parse(fs.readFileSync(Clips.FIGUREN, 'utf8')).figuren;
 const KANON = require('../content/bots/kanon.json');
-const ohneClip = (id) => id.startsWith('bord.ansage.');   // unabhaengige Erwartung: nur die Ansagen des Bord-Bots (Vorlagen mit Werten) haben keinen Clip
+// unabhaengige Erwartung: keinen Clip haben die Ansagen des Bord-Bots (Vorlagen mit Werten) und (BOT-06 A, bis die Stimmen neu erzeugt sind) die neuen Texte der Rueckfrage
+const NEU_OHNE_CLIP = ['nav.sprung.rueckfrage', 'nav.sprung.abgelehnt.kein_ziel', 'bot.bestaetigen.ok', 'bot.verwerfen.ok', 'bot.bestaetigen.abgelehnt.keine_rueckfrage', 'bot.verwerfen.abgelehnt.keine_rueckfrage', 'bot.bestaetigen.abgelehnt.veraltet'];
+const ohneClip = (id) => id.startsWith('bord.ansage.') || NEU_OHNE_CLIP.includes(id);
 const ansageIds = Object.keys(texte).filter(id => id.startsWith('bord.ansage.'));
-assert.ok(ansageIds.length >= 3 && ansageIds.every(id => Clips.OHNE_CLIP.test(id)) && !Clips.OHNE_CLIP.test('nav.kurs.ok') && !Clips.OHNE_CLIP.test('bot.unklar') && !Clips.OHNE_CLIP.test('nav.kurs.abgelehnt.phase'), 'OHNE_CLIP trifft nur bord.ansage.* (Ablehnungen haben Clips)');
+assert.ok(ansageIds.length >= 3 && ansageIds.every(id => Clips.OHNE_CLIP.test(id)) && NEU_OHNE_CLIP.every(id => texte[id]) && !Clips.OHNE_CLIP.test('nav.kurs.ok') && !Clips.OHNE_CLIP.test('bot.unklar') && !Clips.OHNE_CLIP.test('nav.kurs.abgelehnt.phase'), 'OHNE_CLIP trifft nur bord.ansage.* (Ablehnungen haben Clips)');
 assert.deepStrictEqual(Object.keys(texte).filter(id => ohneClip(id) !== Clips.OHNE_CLIP.test(id)), [], 'OHNE_CLIP stimmt fuer jede textId mit der festen Regel des Tests ueberein');
 assert.deepStrictEqual(TexteFiguren.pruefe(TexteFiguren.DATEN), [], 'texte-figuren.json: Formatpruefung');
 assert.deepStrictEqual(FIGUREN.map(f => f.botId), ['b0', 'b1', 'b2']);
 const clipIds = Object.keys(texte).filter(id => !ohneClip(id));
-const okIds = Object.keys(texte).filter(id => /[.]ok$/.test(id));
+const okIds = Object.keys(texte).filter(id => /[.]ok$/.test(id) && !ohneClip(id));
 assert.strictEqual(okIds.length, 23, '23 ok-Bestaetigungen');
 const FIG = TexteFiguren.DATEN.figuren;
 const woerter = (t) => t.trim().split(/\s+/).length;
@@ -61,7 +63,7 @@ for (const f of FIGUREN) {
   // jede textId mit Clip (auch Ablehnungen) wird von einem Schluessel der Figur gedeckt
   for (const id of clipIds) if (!TexteFiguren.figurListe(f.botId, id)) textLos.push(f.botId + ' ' + id);
   for (const [schl, l] of Object.entries(fl)) {
-    const ids = clipIds.filter(id => TexteFiguren.schluesselFuer(id, TexteFiguren.DATEN, f.botId) === schl);
+    const ids = Object.keys(texte).filter(id => TexteFiguren.schluesselFuer(id, TexteFiguren.DATEN, f.botId) === schl);   // auch Texte ohne Clip: ein Figurschluessel (nav.sprung kein_ziel) darf nur sie treffen
     assert.ok(ids.length, f.botId + ' ' + schl + ': Schluessel trifft mindestens eine textId');
     // ein Schluessel ersetzt nur Listen, die in texte.json gleich sind (sonst ginge eine eigene Grundliste verloren)
     assert.ok(ids.every(id => JSON.stringify(texte[id]) === JSON.stringify(texte[ids[0]])), f.botId + ' ' + schl + ': alle getroffenen textIds teilen in texte.json dieselbe Liste');

@@ -1,11 +1,12 @@
 {
   "format": "bot-kanon/1",
-  "quelle": "Vertrag Bot-Befehle, Katalog v1 (2026-11-18), Spalte 'Beispiel gesprochen'. EINZIGE Quelle der Sprechformen: Taste, Menue und Sprache zeigen dieselbe feste Formulierung je Befehl und Argument; der Matcher (shared/bot-matcher.js) ist darauf optimiert, freie Formulierungen sind ein Zusatz. nav.sprung ist nicht sprechbar und steht hier nicht. hex:<id> und objekt:<id> sind per Sprache nicht waehlbar und kommen nicht vor.",
+  "quelle": "Vertrag Bot-Befehle, Katalog v1 (2026-11-18), Spalte 'Beispiel gesprochen'. EINZIGE Quelle der Sprechformen: Taste, Menue und Sprache zeigen dieselbe feste Formulierung je Befehl und Argument; der Matcher (shared/bot-matcher.js) ist darauf optimiert, freie Formulierungen sind ein Zusatz. nav.sprung ist sprechbar, aber nur mit Rueckfrage (BOT-06: der Server fragt nach, bot.bestaetigen / bot.verwerfen beantworten sie). Eintraege mit nurRueckfrage gelten nur, solange eine Rueckfrage offen ist (nie in Tafel, Menue oder freier Sprache). hex:<id> und objekt:<id> sind per Sprache nicht waehlbar und kommen nicht vor.",
   "hinweise": {
     "anzeige": "Sprechform, so wie die UI sie zeigt (1 bis 4 Woerter). Enthaelt sie {name}, wird sie je Eintrag in 'werte.<name>' mit dem 'wort' des Wertes ausgefuellt.",
     "args": "Argumente des Befehls. '{name}' steht fuer den Wert aus 'werte', alles andere ist ein fester Wert.",
     "kurz": "erlaubte Kurzformen/Synonyme (Stufe 1 gleicht sie wie die Hauptform ab); Schablonen {name} werden mit dem 'wort' ausgefuellt. Je Wert in 'werte' zusaetzlich 'kurz' mit ganzen Formen.",
     "an": "Rolle, die den Befehl ausfuehrt (navigation, ops, technik, bord, alle).",
+    "nurRueckfrage": "true: Antwortform auf eine offene Rueckfrage des Servers (bot.bestaetigen, bot.verwerfen); der Matcher trifft sie nur mit gesetzter Option rueckfrage, Tafel und Menue zeigen sie nicht.",
     "meter": "nav.abstand: optionale Angabe '<Zahl> Meter' hinter der Sprechform (args.meter)."
   },
   "befehle": [
@@ -39,6 +40,7 @@
       } }
     },
     { "befehl": "nav.andocken", "an": "navigation", "anzeige": "Andocken", "args": {}, "kurz": ["Dock an"] },
+    { "befehl": "nav.sprung", "an": "navigation", "anzeige": "Sprung", "args": { "ziel": "marke" }, "kurz": ["Springen", "Sprung einleiten"] },
     { "befehl": "ops.ziel", "an": "ops", "anzeige": "Ziel markieren", "args": { "ziel": "markiert" }, "kurz": ["Markiertes Ziel"], "luecke": "Vertragsbeispiel 'Ziel markieren' ist fuer ops.ziel nicht eindeutig (naechstes | markiert | objekt:<id>); hier festgelegt auf ziel=markiert, Vertrag klaeren." },
     { "befehl": "ops.ziel", "an": "ops", "anzeige": "Nächstes Ziel", "args": { "ziel": "naechstes" }, "kurz": ["Nächster Gegner"] },
     { "befehl": "ops.feuer_frei", "an": "ops", "anzeige": "Feuer frei", "args": {}, "kurz": [] },
@@ -136,6 +138,8 @@
     { "befehl": "bord.sensor", "an": "bord", "anzeige": "Sensor", "args": {}, "kurz": [] },
     { "befehl": "bord.kuppel", "an": "bord", "anzeige": "Kuppel", "args": {}, "kurz": [] },
     { "befehl": "bot.status", "an": "alle", "anzeige": "Statusbericht", "args": {}, "kurz": ["Status"] },
-    { "befehl": "bot.automatik", "an": "alle", "anzeige": "Automatik", "args": {}, "kurz": ["Automatisch"] }
+    { "befehl": "bot.automatik", "an": "alle", "anzeige": "Automatik", "args": {}, "kurz": ["Automatisch"] },
+    { "befehl": "bot.bestaetigen", "an": "navigation", "anzeige": "Ja", "args": {}, "kurz": ["Bestätigt", "Sprung bestätigt", "Jawohl"], "nurRueckfrage": true },
+    { "befehl": "bot.verwerfen", "an": "navigation", "anzeige": "Nein", "args": {}, "kurz": ["Abbrechen", "Verwerfen"], "nurRueckfrage": true }
   ]
 }

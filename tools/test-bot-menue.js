@@ -19,6 +19,8 @@ const PS = require('../public/js/pult-systeme-tokens.js');
 const BS = require('../public/js/bot-sprache.js');
 const Protocol = require('../shared/protocol.js');
 const KANON = require('../content/bots/kanon.json');
+// BOT-06 A: Ja/Nein (nurRueckfrage) stehen nie in der Tafel; nav.sprung steht jetzt im Kanon (sprechbar mit Rueckfrage), die Tafel fuehrt ihn bis Paket B weiter als Zusatz-Eintrag: KT = Kanon-Eintraege, die die Tafel wie bisher als Kanon-Eintraege zeigt
+const KT = KANON.befehle.filter((e) => !e.nurRueckfrage && e.befehl !== 'nav.sprung');
 
 let n = 0, fails = 0;
 const ok = (c, t) => { n++; if (c) console.log('  ok   ' + t); else { fails++; console.log('  FEHLER ' + t); } };
@@ -86,8 +88,8 @@ function bauePult(skin, ship) {
   // ================================================================= 1. Daten
   section('1. Daten und Abdeckung');
   const index = BM.indexVon(KANON);
-  const keys = KANON.befehle.map(BM.schluesselVon);
-  ok(index.size === KANON.befehle.length && new Set(keys).size === keys.length, 'Schlüssel der Kanon-Einträge eindeutig (' + keys.length + ')');
+  const keys = KT.map(BM.schluesselVon);
+  ok(index.size === KT.length + 1 && new Set(keys).size === keys.length, 'Schlüssel der Kanon-Einträge eindeutig (' + keys.length + ')');
   const zIdx = new Map(BM.MENUE_ZUSATZ.map((e) => [BM.schluesselVon(e), e]));   // TRA-01 C3: nicht sprechbare Zusatz-Einträge der Tafel (nav.sprung), nicht im Kanon
   const platzHat = (k) => index.has(k) || zIdx.has(k), platzEintrag = (k) => index.get(k) || zIdx.get(k);
   const st2 = []; for (const r of Object.keys(TK.LAGE.stufe2)) for (const [f, k] of Object.entries(TK.LAGE.stufe2[r])) st2.push({ r, f, k });
@@ -97,10 +99,10 @@ function bauePult(skin, ship) {
   ok(keys.concat([...zIdx.keys()]).every((k) => gezaehlt[k] === 1), 'jeder Kanon- und Zusatz-Eintrag hat genau einen Platz in Stufe 2' + keys.filter((k) => gezaehlt[k] !== 1).map((k) => ' · ' + k).join(''));
   ok(st2.every((x) => platzHat(x.k)), 'jeder Platz zeigt auf einen Kanon- oder Zusatz-Eintrag' + st2.filter((x) => !platzHat(x.k)).map((x) => ' · ' + x.k).join(''));
   ok(st2.every((x) => platzEintrag(x.k).an === x.r || (x.r === 'alle' && platzEintrag(x.k).an === 'alle')), 'jede Rolle nur mit Befehlen ihres Kanon-Feldes an');
-  ok(!KANON.befehle.some((e) => e.befehl === 'nav.sprung') && st2.filter((x) => /sprung/.test(x.k)).length === 1 && zIdx.has('nav.sprung:ziel=marke'), 'nav.sprung steht nur als Zusatz-Eintrag in der Tafel (TRA-01 C3, Details tools/test-bot-menue-sprung.js), nie im Kanon');
+  ok(KANON.befehle.some((e) => e.befehl === 'nav.sprung') && !index.has('bot.bestaetigen') && !index.has('bot.verwerfen') && st2.filter((x) => /sprung/.test(x.k)).length === 1 && zIdx.has('nav.sprung:ziel=marke'), 'nav.sprung steht genau einmal in der Tafel (Zusatz-Eintrag ersetzt den Kanon-Eintrag, kein doppeltes Sprung; Ja/Nein nie in der Tafel; TRA-01 C3, BOT-06 A, Details tools/test-bot-menue-sprung.js)');
   ok(Object.keys(TK.LAGE.stufe2).every((r) => Object.keys(TK.LAGE.stufe2[r]).length === new Set(Object.keys(TK.LAGE.stufe2[r])).size), 'kein Feld doppelt je Tabelle');
   // Werte (Stufe 3)
-  const mitPlatz = KANON.befehle.filter((e) => platz(e));
+  const mitPlatz = KT.filter((e) => platz(e));
   ok(mitPlatz.every((e) => TK.LAGE.stufe3[BM.schluesselVon(e)]), 'jeder Eintrag mit Wert hat eine Stufe-3-Tabelle (' + mitPlatz.length + ')');
   ok(Object.keys(TK.LAGE.stufe3).every((k) => index.has(k) && platz(index.get(k))), 'jede Stufe-3-Tabelle gehört zu einem Eintrag mit Wert');
   let wertOk = true, wertTxt = '';
@@ -111,7 +113,7 @@ function bauePult(skin, ship) {
     if (fehlt.length || doppelt.length) { wertOk = false; wertTxt += ' · ' + k + ' fehlt ' + fehlt + ' doppelt ' + doppelt; }
   }
   ok(wertOk, 'jeder Kanon-Wert hat genau ein Feld (Seiten eingerechnet), jedes Feld einen Kanon-Wert' + wertTxt);
-  ok(KANON.befehle.every((e) => TK.FN_BEFEHL[e.befehl]) && Object.values(TK.FN_BEFEHL).every((f) => ['drive', 'shield', 'weapon', 'sensor', 'nav', 'cmd', 'warn', 'neutral'].includes(f)), 'Funktionsfarbe für jeden Befehl, nur bekannte Schlüssel');
+  ok(KT.every((e) => TK.FN_BEFEHL[e.befehl]) && Object.values(TK.FN_BEFEHL).every((f) => ['drive', 'shield', 'weapon', 'sensor', 'nav', 'cmd', 'warn', 'neutral'].includes(f)), 'Funktionsfarbe für jeden Befehl, nur bekannte Schlüssel');
   ok(Object.values(TK.FARBE.rolle).every((f) => ['nav', 'weapon', 'shield', 'neutral', 'cmd'].includes(f)), 'Rollenfarben');
   ok(eq(Object.keys(TK.TEXT.seiten).sort(), ['tech.prio:ziel', 'tech.reparieren:system']) && TK.TEXT.seiten['tech.reparieren:system'].length === [].concat(TK.LAGE.stufe3['tech.reparieren:system']).length && TK.TEXT.seiten['tech.prio:ziel'].length === 2, 'Seitennamen passen zu den Seiten');
   // Crew-Zeile: Kurzformen sind Sprechformen aus dem Kanon
@@ -142,7 +144,7 @@ function bauePult(skin, ship) {
   ok(T.kappe('captain.befehl') === 'B' && T.kappe('captain.bot.stopp') === 'Sh+X' && T.kappe('captain.bot.ausweichen') === 'Sh+A' && T.kappe('captain.befehl.y') === 'Z', 'Tastenkappen aus Tasten.kappe (Y zeigt ohne Layout-Karte Z)');
   // Beschriftung nur aus dem Kanon: keine Sprechform als Literal im Code
   const quellen = ['bot-menue.js', 'pult-befehl.js', 'pult-befehl-tokens.js'].map((f) => fs.readFileSync(path.join(PUB, f), 'utf8').split(String.fromCharCode(13)).join('').split('\n').map((z) => z.replace(/\/\/.*$/, '')).join('\n'));
-  const woerter = new Set(); for (const e of KANON.befehle) { woerter.add(e.anzeige); for (const k of e.kurz || []) woerter.add(k); for (const w of Object.values(e.werte || {})) for (const v of Object.values(w)) { woerter.add(v.wort); for (const k of v.kurz || []) woerter.add(k); } }
+  const woerter = new Set(); for (const e of KT) { woerter.add(e.anzeige); for (const k of e.kurz || []) woerter.add(k); for (const w of Object.values(e.werte || {})) for (const v of Object.values(w)) { woerter.add(v.wort); for (const k of v.kurz || []) woerter.add(k); } }
   const doppelt = [...woerter].filter((w) => w.length > 3 && quellen.some((q) => q.includes("'" + w + "'") || q.includes('"' + w + '"')));
   ok(doppelt.length === 0, 'keine Sprechform des Kanons als Literal im Menücode (' + doppelt.join(', ') + ')');
 
@@ -264,7 +266,7 @@ function bauePult(skin, ship) {
       }
     }
     // Zähler der Erwartung: Felder ohne Wert + alle Werte (ohne tech.ueberladen)
-    const sollAnzahl = KANON.befehle.filter((e) => e.befehl !== 'tech.ueberladen').reduce((a, e) => a + (platz(e) ? Object.keys(platz(e).werte).length : 1), 0) + BM.MENUE_ZUSATZ.length;   // + Zusatz-Einträge (TRA-01 C3)
+    const sollAnzahl = KT.filter((e) => e.befehl !== 'tech.ueberladen').reduce((a, e) => a + (platz(e) ? Object.keys(platz(e).werte).length : 1), 0) + BM.MENUE_ZUSATZ.length;   // + Zusatz-Einträge (TRA-01 C3)
     ok(falsch.length === 0, 'jedes Menüfeld sendet genau die erwartete bot.befehl' + falsch.slice(0, 3).map((s) => '\n         ' + s).join(''));
     ok(anzahl === sollAnzahl, 'alle Befehle und Werte des Kanons (+ Zusatz-Einträge) sind per Menü erreichbar (' + anzahl + ' von ' + sollAnzahl + ')');
     ok(x.L.senden.every((m) => m.t === 'bot.befehl' && m.quelle === 'menu' && ['navigation', 'ops', 'technik', 'bord', 'alle'].includes(m.an) && (!/sprung/.test(m.befehl) || (m.befehl === 'nav.sprung' && m.an === 'navigation' && JSON.stringify(m.args) === '{"ziel":"marke"}'))), 'alle Nachrichten: t bot.befehl, quelle menu, an Rolle oder alle, nav.sprung nur mit ziel marke an navigation');

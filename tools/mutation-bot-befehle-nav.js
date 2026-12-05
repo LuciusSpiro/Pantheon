@@ -12,14 +12,32 @@
 //   schub_ohne_fels            nav.schub weicht Felsen nicht aus (K1a)
 //   schub_rueckwaerts_wie_viertel  rueckwaerts landet auf der Stufe viertel (BOT-01 D: das Schiff faehrt nicht rueckwaerts)
 //   schub_rueckwaerts_vom_bug  rueckwaerts ohne Felsen- und Randsicht vom Heck (BOT-01 D)
-// Ohne Mutation laeuft der Test gruen (Gegenprobe). Dauer: je Lauf rund eine Minute.   node tools/mutation-bot-befehle-nav.js [name ...]
+// BOT-06 A (Test tools/test-bot-rueckfrage.js, laufen ohne Repo-Dateien zu aendern, Dauer je Lauf rund eine Minute):
+//   sprache_direkt               nav.sprung per Sprache/Text setzt die Absicht sofort (Rueckfrage umgangen)
+//   bestaetigen_ohne_rueckfrage  bot.bestaetigen ohne offene Rueckfrage fuehrt trotzdem aus
+//   ablauf_ignoriert             die Rueckfrage laeuft nach 12 s nicht ab
+//   anderer_befehl_verwirft_nicht  ein anderer Befehl (nav.stopp, bot.status, taste) laesst die Rueckfrage offen
+//   veraltet_fehlt               ein inzwischen geaendertes Sprungziel wird bei bot.bestaetigen nicht bemerkt
+// --trocken: prueft nur, dass jede Mutation einen Angriffspunkt hat (Exporte vorhanden), ohne zu laufen.
+// Ohne Mutation laeuft der Test gruen (Gegenprobe). Dauer: je Lauf rund eine Minute.   node tools/mutation-bot-befehle-nav.js [--trocken] [name ...]
 const { spawnSync } = require('child_process');
 const path = require('path');
-const test = path.join(__dirname, 'test-bot-befehle-nav.js');
+const TEST_NAV = path.join(__dirname, 'test-bot-befehle-nav.js'), TEST_RF = path.join(__dirname, 'test-bot-rueckfrage.js');
 const alle = ['mensch', 'kein_ziel', 'abstand', 'wachposten_auf', 'jammer_reise_raus', 'ausweichen_im_befehl_raus', 'sprung_hex', 'sprung_blockiert_raus', 'schub_aussenteam', 'schub_ohne_fels', 'schub_rueckwaerts_wie_viertel', 'schub_rueckwaerts_vom_bug'];
-const gewaehlt = process.argv.slice(2).length ? process.argv.slice(2) : alle;
+const RF = ['sprache_direkt', 'bestaetigen_ohne_rueckfrage', 'ablauf_ignoriert', 'anderer_befehl_verwirft_nicht', 'veraltet_fehlt'];
+const trocken = process.argv.includes('--trocken');
+const namen = process.argv.slice(2).filter((x) => x !== '--trocken');
+const gewaehlt = namen.length ? namen : alle.concat(RF);
+if (trocken) {   // Angriffspunkte: die Funktionen, die test-bot-rueckfrage.js ersetzt, muessen existieren; jede gewaehlte Mutation muss bekannt sein
+  const Rf = require('../server/bots/rueckfrage.js'), Nav = require('../server/bots/befehle/navigation.js');
+  const da = ['oeffnen', 'bestaetigen', 'verwerfen', 'setzeUhr', 'offen'].every((k) => typeof Rf[k] === 'function') && typeof Nav.sprungPruefen === 'function' && typeof Nav['nav.sprung'] === 'function';
+  const bekannt = gewaehlt.every((x) => alle.includes(x) || RF.includes(x));
+  console.log(da && bekannt ? 'trocken: alle Angriffspunkte vorhanden (' + gewaehlt.length + ' Mutationen)' : 'trocken: FEHLER (Angriffspunkt fehlt oder Mutation unbekannt)');
+  process.exit(da && bekannt ? 0 : 2);
+}
 let fails = 0;
 for (const m of ['', ...gewaehlt]) {
+  const test = RF.includes(m) ? TEST_RF : TEST_NAV;
   const r = spawnSync(process.execPath, [test], { env: Object.assign({}, process.env, { BOT_NAV_MUT: m }), encoding: 'utf8', maxBuffer: 1 << 26 });
   const rot = r.status !== 0;
   const zeilen = (r.stdout || '').split('\n').filter((l) => l.includes('FEHLER'));

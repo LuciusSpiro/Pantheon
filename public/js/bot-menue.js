@@ -39,7 +39,7 @@
   }
   function indexVon(kanon) {
     const m = new Map();
-    for (const e of (kanon && kanon.befehle) || []) m.set(schluesselVon(e), e);
+    for (const e of (kanon && kanon.befehle) || []) if (!e.nurRueckfrage) m.set(schluesselVon(e), e);   // BOT-06 A: Ja/Nein (nurRueckfrage) gehoeren nicht in Tafel und Menue
     return m;
   }
   const sprechform = (e, wertId) => {   // ganze Sprechform, z. B. „Kurs auf das Ziel“

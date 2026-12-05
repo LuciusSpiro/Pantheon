@@ -988,8 +988,8 @@
   "Da hakt es gerade, Käpt'n."
  ],
  "nav.sprung.abgelehnt.kein_ziel": [
-  "Es ist kein Ziel markiert.",
-  "Mir fehlt ein Ziel, Käpt'n."
+  "Kein Sprungziel gewählt und keine Sprungboje in Reichweite.",
+  "Wir haben kein Sprungziel, Käpt'n, und keine Boje in Reichweite."
  ],
  "nav.sprung.abgelehnt.nicht_jetzt": [
   "Im Moment nicht möglich, Käpt'n.",
@@ -1140,6 +1140,94 @@
   "Da hakt es gerade, Käpt'n."
  ],
  "bot.automatik.abgelehnt.fehler": [
+  "Das klappt gerade nicht.",
+  "Da hakt es gerade, Käpt'n."
+ ],
+ "nav.sprung.rueckfrage": [
+  "Sprung bestätigen?",
+  "Soll ich springen, Käpt'n?"
+ ],
+ "bot.bestaetigen.ok": [
+  "Bestätigt.",
+  "Verstanden, Käpt'n."
+ ],
+ "bot.verwerfen.ok": [
+  "Sprung verworfen.",
+  "Verstanden, kein Sprung."
+ ],
+ "bot.bestaetigen.abgelehnt.keine_rueckfrage": [
+  "Es gibt nichts zu bestätigen, Käpt'n.",
+  "Ich habe nichts gefragt, Käpt'n."
+ ],
+ "bot.verwerfen.abgelehnt.keine_rueckfrage": [
+  "Es gibt nichts zu verwerfen, Käpt'n.",
+  "Da war nichts offen, Käpt'n."
+ ],
+ "bot.bestaetigen.abgelehnt.veraltet": [
+  "Die Lage hat sich geändert, bitte noch einmal.",
+  "Das Sprungziel ist ein anderes, Käpt'n. Bitte neu geben."
+ ],
+ "bot.bestaetigen.abgelehnt.unbekannt": [
+  "Den Befehl kenne ich nicht.",
+  "Das steht nicht in meiner Befehlsliste, Käpt'n."
+ ],
+ "bot.bestaetigen.abgelehnt.adressat": [
+  "Dafür bin ich nicht zuständig.",
+  "Das ist nicht mein Posten."
+ ],
+ "bot.bestaetigen.abgelehnt.quelle": [
+  "Auf diesem Weg nehme ich den Befehl nicht an.",
+  "Diese Eingabe gilt bei mir nicht."
+ ],
+ "bot.bestaetigen.abgelehnt.argument": [
+  "Die Angabe passt nicht, Käpt'n.",
+  "Damit kann ich nichts anfangen."
+ ],
+ "bot.bestaetigen.abgelehnt.phase": [
+  "Gerade läuft keine Fahrt.",
+  "Ohne laufende Fahrt gibt es nichts zu befehlen."
+ ],
+ "bot.bestaetigen.abgelehnt.rate": [
+  "Eins nach dem anderen, Käpt'n.",
+  "Langsam, ich komme nicht mit."
+ ],
+ "bot.bestaetigen.unmoeglich.kein_bot": [
+  "Dafür ist niemand an Bord.",
+  "Der Posten ist nicht besetzt."
+ ],
+ "bot.bestaetigen.abgelehnt.fehler": [
+  "Das klappt gerade nicht.",
+  "Da hakt es gerade, Käpt'n."
+ ],
+ "bot.verwerfen.abgelehnt.unbekannt": [
+  "Den Befehl kenne ich nicht.",
+  "Das steht nicht in meiner Befehlsliste, Käpt'n."
+ ],
+ "bot.verwerfen.abgelehnt.adressat": [
+  "Dafür bin ich nicht zuständig.",
+  "Das ist nicht mein Posten."
+ ],
+ "bot.verwerfen.abgelehnt.quelle": [
+  "Auf diesem Weg nehme ich den Befehl nicht an.",
+  "Diese Eingabe gilt bei mir nicht."
+ ],
+ "bot.verwerfen.abgelehnt.argument": [
+  "Die Angabe passt nicht, Käpt'n.",
+  "Damit kann ich nichts anfangen."
+ ],
+ "bot.verwerfen.abgelehnt.phase": [
+  "Gerade läuft keine Fahrt.",
+  "Ohne laufende Fahrt gibt es nichts zu befehlen."
+ ],
+ "bot.verwerfen.abgelehnt.rate": [
+  "Eins nach dem anderen, Käpt'n.",
+  "Langsam, ich komme nicht mit."
+ ],
+ "bot.verwerfen.unmoeglich.kein_bot": [
+  "Dafür ist niemand an Bord.",
+  "Der Posten ist nicht besetzt."
+ ],
+ "bot.verwerfen.abgelehnt.fehler": [
   "Das klappt gerade nicht.",
   "Da hakt es gerade, Käpt'n."
  ]

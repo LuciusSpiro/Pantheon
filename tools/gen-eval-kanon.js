@@ -8,7 +8,7 @@
 //                Woerter ab 7 Buchstaben: letzter Buchstabe weg, Buchstabendreher in der Mitte, Buchstabe in der Mitte weg, zwei Woerter
 //                zusammengezogen. Kurze Woerter (bis 6 Buchstaben, z. B. Kuppel, Sensor, Heck) bekommen nur Lexikonfehler.
 //   negativ      Beinahe-Treffer: fehlendes Argument, ungueltiger Wert, Verneinung, Frage, zwei Argumente, falsche Rolle, Fremdsprache,
-//                zu langer Text, Zusatzwoerter, nav.sprung (nicht sprechbar), GEGENTEILE (Gegenteile, Zustandsmeldungen, Lautaehnliches, Wertgrenzen, Prototyp-Woerter)
+//                zu langer Text, Zusatzwoerter, nav.sprung mit Ziel und Notsprung (sprechbar ist nur 'Sprung'; BOT-06 A), Ja/Nein ausserhalb einer Rueckfrage, GEGENTEILE (Gegenteile, Zustandsmeldungen, Lautaehnliches, Wertgrenzen, Prototyp-Woerter)
 const fs = require('fs');
 const path = require('path');
 const M = require('../shared/bot-matcher.js');
@@ -54,7 +54,7 @@ const UNGUELTIG = {
   system: ['Kombüse', 'Lafette vier', 'Modul fünf', 'Sensor'],
 };
 
-const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Schnellsprung', 'Navigation, Sprung zur Markierung'];
+const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Schnellsprung', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung'];
 
 // Beinahe-Treffer mit Gegenteil oder anderer Bedeutung (Review A3): Gegenteile (Andocken/Abdocken, Schilde rauf/runter, Reaktor an/aus, Kurs weg von),
 // Zustandsmeldungen statt Befehl (repariert), Lautaehnliches (Scanner, Spannen, Feuer Ops), Fragezeichen, Minus/Dezimal/Wertgrenzen, Prototyp-Woerter (constructor), mehrteilige Aeusserungen mit unerkanntem Rest.
@@ -170,7 +170,7 @@ function sttVarianten(text) {
 function erzeuge() {
   const formen = M.formen();
   const bekannt = new Set();   // normalisierte Texte aller Sprech- und Kurzformen (nie als Negativfall)
-  for (const f of formen) for (const t of [f.anzeige].concat(f.kurz)) bekannt.add(norm(t));
+  for (const f of formen) if (!f.nurRueckfrage) for (const t of [f.anzeige].concat(f.kurz)) bekannt.add(norm(t));   // Ja/Nein (nurRueckfrage) sind ausserhalb einer Rueckfrage Negativfaelle
   const faelle = []; const gesehen = new Set();
   const add = (text, art, erwartet, form) => {
     const key = art + '|' + text + '|' + JSON.stringify(erwartet);
@@ -182,6 +182,7 @@ function erzeuge() {
 
   for (const f of formen) {
     const R = ROLLE[f.an];
+    if (f.nurRueckfrage) { for (const t of [f.anzeige].concat(f.kurz)) { add(t, 'negativ', null, f.befehl); add(R + ', ' + t, 'negativ', null, f.befehl); } continue; }
     for (let idx = 0; idx <= f.kurz.length; idx++) {
       const t = idx === 0 ? f.anzeige : f.kurz[idx - 1];
       const e = erw(f);
