@@ -64,6 +64,9 @@ section('Katalog: Buch und Checker', () => {
   ok(!/"event"\s*:\s*"trainingZiel"/.test(JSON.stringify(d)), 'kein done:{event: trainingZiel} (nicht ziel-spezifisch)');
   const kein = (a) => !/debug_jump|debug_dock|spawn|debug_clear/.test(JSON.stringify(a));
   ok(kein(d.steps), 'keine Teleport-/Spawn-Aktionen im Buch (nur training_sprungziel setzt das Ziel)');
+  const Gen = require('./gen-tra-fliegen.js');   // TRA-04 C: das Buch ist erzeugt, nie von Hand geändert
+  const abw = Gen.erzeugen().filter((e) => fs.readFileSync(e.datei, 'utf8').replace(/\r\n/g, '\n') !== e.inhalt);
+  ok(abw.length === 0, 'Buch entspricht der Erzeugung (node tools/gen-tra-fliegen.js)');
 });
 
 section('Setup: Tabelle und Start', () => {
