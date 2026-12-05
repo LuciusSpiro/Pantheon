@@ -66,11 +66,12 @@
     }
     return null;
   }
-  // Zusatz-Einträge der Tafel: gültige Befehle, die NICHT im Kanon stehen, weil sie nicht sprechbar sind (Vertrag Bot-Befehle: nav.sprung nur Menü/Taste, nie Sprache).
-  // Gleiche Form wie ein Kanon-Eintrag (befehl, an, args, anzeige, kurz), plus nichtSprechbar. Matcher, Sprechfamilie und Kanon kennen sie nicht; sprachBefehl/eintragFuerArgs sehen sie nie.
+  // Zusatz-Einträge der Tafel: Einträge, die in der Tafel anders heißen als ihre Sprechform im Kanon. nav.sprung steht seit BOT-06 im Kanon (sprechbar, per Sprache/Text nur mit Rückfrage des Servers);
+  // dieser Eintrag überschreibt die Kanon-Zeile in der Map: Tafel und Taste (Shift+J) zeigen „Sprung (gewähltes Ziel)“, Taste und Menü springen sofort. Gleiche Form wie ein Kanon-Eintrag
+  // (befehl, an, args, anzeige, kurz); sprachBefehl/eintragFuerArgs sehen ihn wie jeden Eintrag (Quittung und „gilt“ der Sprach-/Textbefehle). Mit nichtSprechbar: true würde sprachBefehl null liefern.
   // Der Server (annahme.js) prüft ziel=marke gegen das vom Captain gewählte Sprungziel (kein_ziel ohne).
   const MENUE_ZUSATZ = [
-    { befehl: 'nav.sprung', an: 'navigation', args: { ziel: 'marke' }, anzeige: 'Sprung (gewähltes Ziel)', kurz: ['Sprung'], nichtSprechbar: true },
+    { befehl: 'nav.sprung', an: 'navigation', args: { ziel: 'marke' }, anzeige: 'Sprung (gewähltes Ziel)', kurz: ['Sprung'] },
   ];
   function indexMitZusatz(kanon) {
     const m = indexVon(kanon);
@@ -196,15 +197,19 @@
       try { ok = env.senden(msg) !== false; } catch (err) { ok = false; }
       if (!ok) { verweigere('Keine Verbindung zum Spiel'); return false; }
       merkeAusstehend(e.an, e.befehl, e.an === 'alle' ? Math.max(1, s.botsN) : 1, { key: schluesselVon(e), wert: p ? String(wertId) : null, sprech: sprechform(e, wertId) });
+      if (env.beiGesendet) { try { env.beiGesendet(msg); } catch (err) { /* der Hinweis darf das Senden nie brechen */ } }   // BOT-06 B: die Sprache schließt damit ihre offene Rückfrage (Tafel, Taste, Shift+J)
       return true;
     }
     // gesendeter Befehl: Eintrag für die Antwort (Quittung, „gilt“) und Quittung „gesendet“; Menü und Sprache legen ihn gleich an
+    // BOT-06 B: jeder andere Befehl des Spielers verwirft serverseitig eine offene Rückfrage (Sprung): ihr Eintrag (rueckfrage) wartet auf kein ok mehr
     function merkeAusstehend(an, befehl, erwartet, gilt) {
+      verwirfRueckfragen();
       const p = { t: uhr(), an, befehl, erwartet, ok: 0, nein: 0, fertig: false, gilt, vorher: s.quittung };
       s.ausstehend.push(p);
       s.quittung = p.quittung = { an, phase: 'gesendet', t: p.t };
       return p;
     }
+    function verwirfRueckfragen() { for (let i = s.ausstehend.length - 1; i >= 0; i--) if (s.ausstehend[i].rueckfrage) s.ausstehend.splice(i, 1); }
     // Sprach-/Textbefehl (quelle 'sprache' / 'text'): die Bot-Sprache sendet selbst, hier wird nur der Eintrag angelegt (ohne zu senden), damit die Antwort Quittung und „gilt“ setzt.
     // msg ist die bot.befehl der Sprache mit den Argumenten des Matchers (Spiel-IDs des Kanons). Passt der Befehl auf keinen Kanon-Eintrag, entsteht ein Eintrag OHNE „gilt“ (lieber nichts als falsch).
     // Liefert den Eintrag (für sprachBefehlVerworfen) oder null (Befehl unbekannt, nichts angelegt).
@@ -213,7 +218,7 @@
       if (!msg || msg.t !== befehlTyp || typeof msg.befehl !== 'string') return null;
       const f = eintragFuerArgs(msg.befehl, msg.args, index);
       const e = f ? f.e : befehlEintrag.get(msg.befehl);
-      if (!e || e.nichtSprechbar) return null;   // nav.sprung (Zusatz-Eintrag): nie per Sprache oder Text
+      if (!e || e.nichtSprechbar) return null;   // nur ein Eintrag mit nichtSprechbar bleibt ohne Quittung (heute keiner)
       const botRolle = msg.befehl.indexOf('bot.') === 0 && typeof msg.an === 'string' ? s.botRolle[msg.an] : null;   // bot.status an eine botId: die Rolle dieses Bots, wenn schon bekannt
       const an = typeof msg.an === 'string' && (msg.an === 'alle' || ROLLEN.indexOf(msg.an) >= 0) ? msg.an : botRolle || e.an;   // botId ('b0'): die Rolle des Befehls
       const gilt = f ? { key: schluesselVon(f.e), wert: f.wert, sprech: sprechform(f.e, f.wert) } : null;
@@ -392,6 +397,11 @@
       if (!msg || msg.t !== 'bot.antwort') return { verarbeitet: false };
       aktualisiere();
       const jetzt = uhr(), status = msg.status, gut = status === 'ok' || status === 'erledigt';
+      // BOT-06 B: eine Rückfrage ist weder Ablehnung noch Ausführung. Sie beantwortet den Eintrag des Sprung-Befehls, ohne ihn abzuschließen: er bleibt (rueckfrage) offen, bis die Antwort nach Ja kommt
+      // (nav.sprung ok, FIFO trifft ihn, „gilt“ und Quittung wie bei Taste/Menü). Ja/Nein selbst legen keinen Eintrag an (bot.bestaetigen/bot.verwerfen stehen nicht im Index); ihre Antwort
+      // (jeder Status) räumt den Rückfrage-Eintrag weg, die Ausführung nach Ja kommt als nav.sprung und trifft ihn vorher.
+      const frage = status === 'rueckfrage';
+      if (msg.befehl === 'bot.verwerfen' || msg.befehl === 'bot.bestaetigen') verwirfRueckfragen();
       let p = null;
       let offene = 0;   // offene Einträge dieses Befehls: der Server antwortet je Verbindung in Eingangsreihenfolge, die erste Antwort gehört zum ÄLTESTEN (FIFO)
       for (let i = 0; i < s.ausstehend.length; i++) { const q = s.ausstehend[i]; if (!q.fertig && (!msg.befehl || q.befehl === msg.befehl)) { if (!p) p = q; offene++; } }
@@ -400,8 +410,9 @@
       const rolle = an && an !== 'alle' ? an : null;
       if (rolle && typeof msg.botId === 'string' && msg.botId) s.botRolle[msg.botId] = rolle;
       const sprecher = msg.befehl === 'bord.ansage' ? 'bord' : rolle || (msg.botId && s.botRolle[msg.botId]) || null;   // BOT-02 B4: eine Ansage des Bord-Bots (keine Antwort auf einen Befehl: kein p, kein an, keine Quittung, kein „gilt“) trägt den Namen BORD
-      if (p) { if (gut) p.ok++; else p.nein++; if (p.ok + p.nein >= p.erwartet) p.fertig = true; }
-      if (an) {
+      if (p && frage) { p.rueckfrage = true; if (s.quittung === p.quittung) s.quittung = p.vorher || null; }   // die „gesendet“-Quittung des Sprungs endet: gefragt ist nicht abgelehnt und nicht ausgeführt
+      else if (p) { if (gut) p.ok++; else p.nein++; if (p.ok + p.nein >= p.erwartet) p.fertig = true; }
+      if (an && !frage) {
         const setze = (phase) => { s.quittung = { an, phase, t: jetzt }; };
         if (p && p.an === 'alle') { if (!gut) setze('nein'); else if (p.nein === 0 && p.ok >= p.erwartet) setze('aye'); }
         else setze(gut ? 'aye' : 'nein');

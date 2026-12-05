@@ -174,6 +174,17 @@ for (const t of ['Sprung nach Hex fünf', 'Sprung Hex 12', 'Kurs auf Objekt drei
   n += 2;
   // BOT-06 A: Ja/Nein (nurRueckfrage) treffen ausserhalb einer Rueckfrage nie; Notsprung ist kein Sprung-Befehl
   for (const t of ['Ja', 'Nein', 'Bestätigt', 'Sprung bestätigt', 'Jawohl', 'Abbrechen', 'Verwerfen', 'Livia, Ja', 'Notsprung', 'Not Sprung', 'Notfallsprung']) pruefe(t, null);
+  // BOT-06 B: mit { rueckfrage: true } sind Ja/Nein aktiv (zuerst geprueft), alles andere laeuft wie sonst
+  const RF = { rueckfrage: true };
+  const ja = b('bot.bestaetigen', {}), nein = b('bot.verwerfen', {});
+  for (const t of ['Ja', 'ja!', 'Bestätigt', 'Sprung bestätigt', 'Jawohl', 'Ja bitte', 'Ja, bitte', 'Bitte ja', 'Navigation, ja']) pruefe(t, ja, RF);
+  for (const t of ['Nein', 'Abbrechen', 'Verwerfen', 'Nein danke', 'Navigation, nein', 'Bitte abbrechen']) pruefe(t, nein, RF);
+  pruefe('Livia, ja', b('bot.bestaetigen', {}, 'b0'), RF); pruefe('Ja, Livia', b('bot.bestaetigen', {}, 'b0'), RF); pruefe('Livia, nein', b('bot.verwerfen', {}, 'b0'), RF);
+  for (const t of ['Technik, ja', 'Ops, nein']) pruefe(t, null, RF);   // falsche Rolle angesprochen
+  for (const t of ['Ja?', 'Ja ja ja ja ja', 'Nein, Schilde Steuerbord', 'Ja und nein', 'Nicht abbrechen', 'Warum ja', 'Yes', 'Abbrechen Sie das Feuer']) pruefe(t, null, RF);   // Frage, Plaudern, Negation, Fremdwort: unklar
+  for (const [t, e] of [['Alle Maschinen stopp', b('nav.stopp')], ['Sprung', b('nav.sprung', { ziel: 'marke' })], ['Livia, Sprung', b('nav.sprung', { ziel: 'marke' }, 'b0')], ['Feuer frei', b('ops.feuer_frei', {})], ['Statusbericht', b('bot.status', {})]]) pruefe(t, e, RF);   // normale Befehle gehen mit Option weiter (und neue Fragen offen)
+  pruefe('Ja', null, { rueckfrage: false }); pruefe('Ja', null, {}); pruefe('Nein', null, { schwelle: 0.85 });   // ohne Option bleibt es bei null
+  assert.strictEqual(JSON.stringify(M.match('Alle Maschinen stopp', RF)), JSON.stringify(M.match('Alle Maschinen stopp')), 'Option aendert normale Treffer nicht'); n++;
 }
 
 // ---- Negativfaelle: Plaudern, Beinahe-Treffer, Negation, Fragen ----

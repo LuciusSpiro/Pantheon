@@ -5,6 +5,7 @@
 //  c) nicht abbildbare Werte: kein „gilt“ (und die alte Absicht fällt weg), unbekannter Befehl: kein Eintrag; Sendefehler: Eintrag zurück; Adressat botId / Rolle / alle
 //  d) Sprache aus: nichts angelegt, kein Net-Zuhörer, kein Net.send, keine Nachladung; starte() am Net, mit ?botmock= (Vorrang), mit verbotenem Mock (Stub)
 //  e) genau ein Verarbeiter je Antwort (Sprache an: nur die Sprache zeigt, das Menü führt den Zustand; Sprache aus: das Menü zeigt), letzterBot auch aus Menü-/Tastenantworten
+//  g) BOT-06 B: Rückfrage des Servers (nav.sprung per Sprache/Text): Zustand, Ja/Nein über den Matcher mit { rueckfrage: true }, Ablauf 12 s (Fake-Uhr, Fake-Timer), jeder andere Befehl schließt, Quittung/„gilt“ im Menü
 //   node tools/test-bot-sprache-net.js
 const fs = require('fs');
 const path = require('path');
@@ -51,19 +52,22 @@ function bauen(o) {
     anzeige: { untertitel: (text, info) => L.menUntertitel.push({ text, info }), denied() {}, ton() {} },
     antwortenAnzeigen: () => !(kern && kern.istAn() && transport.netz === true),
     befehlTyp: Protocol.C.BOT_BEFEHL,
+    beiGesendet: (m) => { if (kern) kern.befehlGesendet(m); },   // wie pult-befehl.js: Tafel/Taste schließen die Rückfrage der Sprache
   });
   menue.synchron(o.crew || [bot('navigation'), bot('ops'), bot('technik'), bot('bord')], 'play');
   net.on((m) => { if (m && m.t === 'bot.antwort') menue.antwort(m); });   // wie pult-befehl.js: das Menü hört selbst an Net (Zustand)
   const text = { v: 'Schilde Steuerbord' };
+  const timer = { liste: [], weg: [] };   // Fake-Timer (nur mit o.fakeTimer): der Test löst sie selbst aus
+  const fake = o.fakeTimer ? { uhr: () => t, setTimeout: (f, ms) => { timer.liste.push({ f, ms }); return timer.liste.length; }, clearTimeout: (id) => { if (timer.liste[id - 1]) timer.liste[id - 1].f = null; } } : {};
   const env = Object.assign({
     transport, matcher: () => M, stt: () => Promise.resolve(text.v),
     mikrofon: { start: () => Promise.resolve({ stop: async () => ({ blob: { size: 5000 }, mime: 'audio/webm', dauerMs: 800 }), abbruch() {} }) },
     audio: { spiele: (urls) => { L.clips.push(urls); return Promise.resolve(null); }, stumm() {}, stopp() {} },
-    anzeige: { aufnahme() {}, untertitel: (x, info) => { L.sprUntertitel.push({ text: x, info }); }, meldung: (x) => L.meldung.push(x) },
-  }, BS.menueAnschluss(() => menue));
+    anzeige: { aufnahme() {}, untertitel: (x, info) => { L.sprUntertitel.push({ text: x, info }); return L.sprUntertitel.length; }, untertitelWeg: (id) => timer.weg.push(id), meldung: (x) => L.meldung.push(x) },
+  }, fake, BS.menueAnschluss(() => menue));
   kern = BS.erzeuge(env);
   if (o.an !== false) kern.schalte(true);
-  return { net, menue, kern, L, text, transport, zeit: (ms) => { t += ms; } };
+  return { net, menue, kern, L, text, transport, timer, zeit: (ms) => { t += ms; } };
 }
 const sprechen = async (k) => { k.tasteRunter(); await tick(); return k.tasteHoch(); };
 
@@ -73,11 +77,13 @@ function erwartung(e, id) {
   const args = e.args || {}, namen = Object.keys(args);
   const fest = namen.filter((a) => !ph(args[a])), platz = namen.filter((a) => ph(args[a]));
   const key = fest.length ? e.befehl + ':' + fest[0] + '=' + args[fest[0]] : platz.length ? e.befehl + ':' + platz[0] : e.befehl;
-  const sprech = platz.length ? e.anzeige.replace('{' + ph(args[platz[0]])[1] + '}', e.werte[ph(args[platz[0]])[1]][id].wort) : e.anzeige;
-  return { key, wert: platz.length ? String(id) : null, sprech };
+  const zusatz = BM.MENUE_ZUSATZ.find((z) => z.befehl === e.befehl);   // die Tafel nennt nav.sprung „Sprung (gewähltes Ziel)“ (Zusatz-Eintrag überschreibt die Kanon-Zeile)
+  const sagt = platz.length ? e.anzeige.replace('{' + ph(args[platz[0]])[1] + '}', e.werte[ph(args[platz[0]])[1]][id].wort) : e.anzeige;   // die Sprechform des Kanons (was der Captain sagt)
+  return { key, wert: platz.length ? String(id) : null, sprech: zusatz ? zusatz.anzeige : sagt, sagt };
 }
-const sprechbar = [];   // alle Kanon-Einträge mit jedem Wert
+const sprechbar = [];   // alle Kanon-Einträge mit jedem Wert, die ohne offene Rückfrage sprechbar sind (Ja/Nein = nurRueckfrage: eigener Abschnitt g)
 for (const e of KANON.befehle) {
+  if (e.nurRueckfrage) continue;
   const p = Object.keys(e.args || {}).map((a) => ph(e.args[a])).find((x) => x);
   for (const id of p ? Object.keys(e.werte[p[1]]) : [null]) sprechbar.push({ e, id });
 }
@@ -145,9 +151,9 @@ for (const e of KANON.befehle) {
     for (const { e, id } of sprechbar) {
       const x = erwartung(e, id);
       B.net.gesendet.length = 0;
-      await B.kern.sendeText(x.sprech);
+      await B.kern.sendeText(x.sagt);
       const m = B.net.gesendet[0];
-      if (!m) { stumm++; console.log('  FEHLER kein Befehl für „' + x.sprech + '“'); continue; }
+      if (!m) { stumm++; console.log('  FEHLER kein Befehl für „' + x.sagt + '“'); continue; }
       B.net.ein(antwort(m.befehl, 'ok', { botId: 'b0' }));
       const rolle = e.an, g = rolle === 'alle' ? null : B.menue.giltVon(rolle);
       const richtig = m.befehl === e.befehl && m.quelle === 'text' && (rolle === 'alle' || /^bot\./.test(e.befehl) ? true : !!g && g.key === x.key && g.wert === x.wert && g.sprech === x.sprech);
@@ -338,6 +344,83 @@ for (const e of KANON.befehle) {
     const q2 = schub(Q, 'voll'); ok(Q.menue.crew()[0].text.indexOf('NAVIGATION') === 0, 'neuer Eintrag überschreibt die Quittung');
     ok(Q.menue.sprachBefehlVerworfen(q2) && Q.menue.crew()[0].text === 'OPS aye', 'verworfen: vorige Quittung „OPS aye“ wieder da, nicht leer');
     const q3 = schub(Q, 'halb'); schub(Q, 'voll'); Q.menue.sprachBefehlVerworfen(q3); ok(Q.menue.crew()[0].text.indexOf('NAVIGATION') === 0, 'verworfen, aber jüngere Quittung eines anderen Eintrags: bleibt');
+  }
+
+  section('g) BOT-06 B: Rückfrage des Servers (Sprung)');
+  {
+    const SPRUNG = { ziel: 'marke' };
+    const frage = (extra) => antwort('nav.sprung', 'rueckfrage', Object.assign({ textId: 'nav.sprung.rueckfrage', text: 'Sprung nach Mars, bestätigen?' }, extra));
+    const letzte = (B) => B.net.gesendet[B.net.gesendet.length - 1];
+    const offen = async (B) => { await B.kern.sendeText('Livia, Sprung'); B.net.ein(frage()); };
+    const B = bauen({ fakeTimer: true });
+    // 1. Livia, Sprung -> nav.sprung gesendet; Menü legt den Eintrag an
+    ok(await B.kern.sendeText('Livia, Sprung') === true && eq(letzte(B), { t: 'bot.befehl', an: 'b0', befehl: 'nav.sprung', quelle: 'text', args: SPRUNG }), '„Livia, Sprung“ sendet nav.sprung (ziel marke) an b0, quelle text');
+    ok(B.menue.lies().ausstehend === 1 && B.kern.rueckfrage() === null, 'vor der Antwort: Eintrag im Menü, noch keine Rückfrage');
+    // 2. Antwort rueckfrage -> Zustand offen, Untertitel mit Hinweis, keine Ablehnung, kein „gilt“
+    const clips0 = B.L.clips.length;
+    B.net.ein(frage());
+    const r = B.kern.rueckfrage();
+    ok(r && r.botId === 'b0' && r.befehl === 'nav.sprung' && r.text === 'Sprung nach Mars, bestätigen?' && r.bis === 100000 + 12000, 'Antwort rueckfrage: Zustand { botId, befehl, text, bis = jetzt + 12 s } offen');
+    const u = B.L.sprUntertitel[B.L.sprUntertitel.length - 1];
+    ok(u.text === 'Sprung nach Mars, bestätigen? · ja · nein · Shift+J' && u.info.botId === 'b0' && u.info.dauerS === 12, 'Untertitel der Figur: Fragetext + Hinweis „ja · nein · Shift+J“, 12 s');
+    ok(B.L.clips.length === clips0, 'die Frage hat keinen Clip');
+    ok(B.menue.crew()[0].quittung !== 'nein' && B.menue.giltVon('navigation') === null && B.menue.lies().ausstehend === 1, 'Menü: Rückfrage ist keine Ablehnung und kein „gilt“; der Sprung-Eintrag wartet weiter');
+    // 3. „Ja“ -> bot.bestaetigen an die Figur, die gefragt hat; Frage bleibt bis zur Antwort offen
+    ok(await B.kern.sendeText('Ja') === true && eq(letzte(B), { t: 'bot.befehl', an: 'b0', befehl: 'bot.bestaetigen', quelle: 'text', args: {} }) && B.kern.rueckfrage() !== null, '„Ja“ sendet bot.bestaetigen (an b0), die Frage bleibt bis zur Antwort');
+    ok(B.menue.lies().ausstehend === 1, '„Ja“ legt keinen eigenen Menü-Eintrag an');
+    // 4. Erfolg kommt als nav.sprung ok: schließt, trifft den Sprung-Eintrag (gilt, Quittung aye)
+    B.net.ein(antwort('nav.sprung', 'ok', { textId: 'nav.sprung.ok', text: 'Sprung eingeleitet' }));
+    const g = B.menue.giltVon('navigation');
+    ok(B.kern.rueckfrage() === null && B.timer.weg.length >= 1, 'nav.sprung ok: Rückfrage zu, Untertitel der Frage weg');
+    ok(g && g.key === 'nav.sprung:ziel=marke' && B.menue.crew()[0].quittung === 'aye' && B.menue.lies().ausstehend === 1 && B.menue.crew()[0].text === 'NAVIGATION aye', 'nav.sprung ok nach Ja: Quittung aye und „gilt“ Sprung wie bei Taste/Menü (Zuordnung an den Sprung-Eintrag)');
+    // 5. „Nein“ -> bot.verwerfen; Antwort schließt und räumt den Eintrag
+    const N = bauen({ fakeTimer: true }); await offen(N);
+    ok(await N.kern.sendeText('Nein') === true && eq(letzte(N), { t: 'bot.befehl', an: 'b0', befehl: 'bot.verwerfen', quelle: 'text', args: {} }), '„Nein“ sendet bot.verwerfen');
+    N.net.ein(antwort('bot.verwerfen', 'ok', { textId: 'bot.verwerfen.ok' }));
+    ok(N.kern.rueckfrage() === null && N.menue.lies().ausstehend === 0 && N.menue.giltVon('navigation') === null, 'bot.verwerfen ok: zu, Sprung-Eintrag geräumt, kein „gilt“');
+    // 6. „Ja“ ohne offene Rückfrage -> nichts gesendet, bot.unklar
+    const J = bauen({ fakeTimer: true }); const n0 = J.net.gesendet.length;
+    await J.kern.sendeText('Ja'); await tick();
+    ok(J.net.gesendet.length === n0 && J.L.sprUntertitel.some((x) => /wiederholen|verstanden/.test(x.text)), '„Ja“ ohne Rückfrage: nichts gesendet, bot.unklar (Untertitel)');
+    await J.kern.sendeText('Nein'); ok(J.net.gesendet.length === n0, '„Nein“ ohne Rückfrage: nichts gesendet');
+    // 7. Ablauf 12 s: Fake-Uhr UND Timer
+    const A = bauen({ fakeTimer: true }); await offen(A);
+    A.zeit(11999); ok(A.kern.rueckfrage() !== null, 'nach 11,999 s noch offen');
+    A.zeit(2); ok(A.kern.rueckfrage() === null, 'nach 12 s zu (Uhr)');
+    const n1 = A.net.gesendet.length; await A.kern.sendeText('Ja'); ok(A.net.gesendet.length === n1, '„Ja“ nach Ablauf: nichts gesendet');
+    const A2 = bauen({ fakeTimer: true }); await offen(A2);
+    const tm = A2.timer.liste.find((x) => x.ms === 12000 && x.f);
+    ok(!!tm, 'Timer über 12 s gesetzt'); tm.f();
+    ok(A2.kern.rueckfrage() === null && A2.timer.weg.length === 1, 'Timer lief ab: Frage zu, Untertitel weg');
+    // 8. jeder andere erkannte Befehl schließt (Sprache), ohne Option-Rückfall: normale Befehle gehen weiter
+    const O = bauen({ fakeTimer: true }); await offen(O);
+    ok(await O.kern.sendeText('Alle Maschinen stopp') === true && letzte(O).befehl === 'nav.stopp' && O.kern.rueckfrage() === null && O.menue.lies().ausstehend === 1, 'anderer Befehl (Alle Maschinen stopp) wird normal gesendet und schließt; der Rückfrage-Eintrag fällt weg');
+    O.net.ein(frage()); ok(O.kern.rueckfrage() !== null, 'eine neue Frage des Servers öffnet wieder (der Client folgt dem Server)');
+    // 9. Tafel/Taste (auch Shift+J) schließen
+    const T = bauen({ fakeTimer: true }); await offen(T);
+    ok(T.menue.taste('captain.bot.sprung').ok === true && T.kern.rueckfrage() === null && letzte(T).befehl === 'nav.sprung' && letzte(T).quelle === 'taste', 'Shift+J (taste): sendet sofort und schließt die Rückfrage');
+    T.net.ein(antwort('nav.sprung', 'ok', { textId: 'nav.sprung.ok' }));
+    ok(T.menue.giltVon('navigation') && T.menue.lies().ausstehend === 1, 'Antwort der Taste trifft den Taste-Eintrag, „gilt“ Sprung');
+    const T2 = bauen({ fakeTimer: true }); await offen(T2);
+    ok(typeof BS.befehlGesendet === 'function' && BS.befehlGesendet({ befehl: 'nav.sprung' }) === false, 'BotSprache.befehlGesendet exportiert (ohne laufende Sprache: false, kein Fehler)');
+    // 10. zweiter „Sprung“ ersetzt die Frage
+    const Z = bauen({ fakeTimer: true }); await offen(Z);
+    await Z.kern.sendeText('Livia, Sprung'); ok(Z.kern.rueckfrage() === null && Z.menue.lies().ausstehend === 1, 'zweiter Sprung: alte Frage zu, nur ein Eintrag');
+    Z.net.ein(frage({ text: 'Schnellsprung nach Venus, 3 Sprünge, bestätigen?' }));
+    ok(Z.kern.rueckfrage().text === 'Schnellsprung nach Venus, 3 Sprünge, bestätigen?', 'neue Frage offen mit neuem Text');
+    // 11. bot.bestaetigen abgelehnt (veraltet / keine_rueckfrage): schließt, räumt, kein „gilt“
+    const V = bauen({ fakeTimer: true }); await offen(V); await V.kern.sendeText('Ja');
+    V.net.ein(antwort('bot.bestaetigen', 'abgelehnt', { textId: 'bot.bestaetigen.abgelehnt.veraltet' }));
+    ok(V.kern.rueckfrage() === null && V.menue.lies().ausstehend === 0 && V.menue.giltVon('navigation') === null, 'bot.bestaetigen abgelehnt: zu, Eintrag geräumt, kein „gilt“');
+    // 12. Ausschalten schließt; Sprung abgelehnt (kein_ziel) öffnet nichts
+    const X = bauen({ fakeTimer: true }); await offen(X); X.kern.schalte(false); ok(X.kern.rueckfrage() === null, 'Sprache aus: Rückfrage zu');
+    const K = bauen({ fakeTimer: true }); await K.kern.sendeText('Livia, Sprung'); K.net.ein(antwort('nav.sprung', 'abgelehnt', { textId: 'nav.sprung.abgelehnt.kein_ziel' }));
+    ok(K.kern.rueckfrage() === null && K.menue.crew()[0].quittung === 'nein', 'kein_ziel: keine Rückfrage, Quittung abgelehnt');
+    // 13. Matcher-Aufruf: Option nur bei offener Rückfrage
+    const calls = []; const spy = { match: (t, o) => { calls.push(o); return M.match(t, o); }, figurAnrede: M.figurAnrede };
+    const P2 = (() => { const net = fakeNet(); const k = BS.erzeuge({ transport: BS.transportNet(net), matcher: () => spy, stt: () => Promise.resolve(''), mikrofon: {}, audio: { spiele: () => Promise.resolve(null), stumm() {}, stopp() {} }, anzeige: { aufnahme() {}, untertitel: () => 1, meldung() {} } }); k.schalte(true); return { net, k }; })();
+    await P2.k.sendeText('Schilde Steuerbord'); P2.net.ein(frage()); await P2.k.sendeText('Ja');
+    ok(calls.length === 2 && calls[0] === undefined && calls[1] && calls[1].rueckfrage === true, 'Matcher: ohne Rückfrage match(text) ohne Option, mit offener Rückfrage { rueckfrage: true }');
   }
 
   console.log('\n' + (fails ? 'FEHLER: ' + fails + ' von ' + n : 'test-bot-sprache-net: ' + n + ' Pruefungen gruen'));

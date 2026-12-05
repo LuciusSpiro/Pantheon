@@ -7,6 +7,9 @@
 // Ablauf Sprache:  Taste halten (MediaRecorder läuft nur dann) -> loslassen -> POST /api/stt (Audio roh) -> Text -> Matcher -> bot.befehl { an, befehl, args, quelle: 'sprache' }
 // Ablauf Text:     Chat-Zeile -> Matcher -> bot.befehl { …, quelle: 'text' }
 // Matcher unklar (null): KEIN bot.befehl; stattdessen Clip bot.unklar (Untertitel „Bitte wiederholen“ immer dazu).
+// Rückfrage (BOT-06 B): „Livia, Sprung“ sendet nav.sprung, der Server fragt nach (bot.antwort status 'rueckfrage', 12 s). Der Kern hält dafür EINEN Zustand (s.rueckfrage: botId, befehl, text, bis) und zeigt den Fragetext mit
+//                  dem Hinweis „ja · nein · Shift+J“ als Untertitel der Figur. Solange sie offen ist, ruft der Kern den Matcher mit { rueckfrage: true }: „Ja“ -> bot.bestaetigen, „Nein“ -> bot.verwerfen (an die Figur, die gefragt hat).
+//                  Zu ist sie bei der Antwort auf Ja/Nein (nav.sprung ok / bot.bestaetigen / bot.verwerfen), nach 12 s, bei jedem anderen gesendeten Befehl (auch Tafel/Taste/Shift+J: befehlGesendet) und beim Ausschalten.
 // Antwort:         bot.antwort -> Untertitel immer, Clip assets/bots/stimmen/<stimme>/<textId>[.<variante>].ogg|wav wenn vorhanden (sonst nur Untertitel). Solange die Sprechtaste gehalten wird, bleibt die Wiedergabe stumm (Echo).
 // Nachrichten tragen das Typfeld `t` ('bot.befehl' / 'bot.antwort'); der Matcher kommt aus shared/bot-matcher.js: match(text, opts?) -> { an, befehl, args, konfidenz } | null (Global Shared_BotMatcher, UMD wie Shared_Protocol).
 (function (root, factory) {
@@ -37,6 +40,7 @@
     rate: 'Einen Moment, Captain.',
     keinBot: 'Diese Figur ist nicht an Bord.',
     nichtsVerstanden: 'Nichts verstanden – bitte noch einmal.',
+    rueckfrageHinweis: 'ja · nein · Shift+J',   // BOT-06 B: steht hinter dem Fragetext des Servers
   };
   // BOT-05 A2: Sprechername der Untertitel = Name der Figur (Snapshot: der Bot-Spieler mit dieser botId, HUD-Schreibweise Grossbuchstaben); die Figur haengt nicht an der Rolle. Ohne Treffer (Snapshot fehlt, Figur nicht in der Partie): BORD.
   const sprecherName = (botId, spieler) => {
@@ -45,6 +49,7 @@
   };
   const TON_MAX_MS = 30000;          // BOT-05 B2: Sicherung der Tonbahn (ein Satz dauert nie so lang)
   const CLIP_WARTE_MAX_MS = 8000;    // so lange wartet ein Statuston höchstens auf den Bestätigungs-Clip
+  const RUECKFRAGE_S = 12;                                                       // BOT-06 B: so lange gilt die Rückfrage des Servers (rueckfrage.js FRIST_MS), im Client wie dort
   const UNKLAR_DAUER_S = 2.5;                                                   // „Bitte wiederholen“ im Untertitel
   const STIMMEN = { b0: 'b0', b1: 'b1', b2: 'b2' };   // Ordnername im Clip-Vorrat je botId (drei Figuren b0 bis b2, Stimme = botId, erzwingt shared/bot-figuren.js); eine botId ohne Eintrag hat keine Stimme: kein Clip, nur Untertitel; env.stimmen oder msg.stimme überschreiben
   const MAX_MS = 60000;                                                        // Höchstdauer einer Aufnahme (Auto-Stop); der Server nimmt ohnehin nur 1 MB
@@ -127,7 +132,7 @@
     const uhr = env.uhr || (() => Date.now());
     const stimmen = Object.assign({}, STIMMEN, env.stimmen || {});
     const A = env.anzeige;
-    const s = { an: false, verarbeitet: false, aufnahme: false, gehalten: false, lauf: 0, handle: null, start: null, abmelden: null, letzte: Promise.resolve(), messmodus: null, timer: null, unklarN: 0, letzterBot: null, verarbN: 0, art: 'befehl', partner: null, rede: null, spielt: null, clipsOffen: 0 };
+    const s = { an: false, verarbeitet: false, aufnahme: false, gehalten: false, lauf: 0, handle: null, start: null, abmelden: null, letzte: Promise.resolve(), messmodus: null, timer: null, unklarN: 0, letzterBot: null, rueckfrage: null, verarbN: 0, art: 'befehl', partner: null, rede: null, spielt: null, clipsOffen: 0 };
     const setzeTimer = env.setTimeout || ((f, ms) => setTimeout(f, ms)), loescheTimer = env.clearTimeout || ((t) => clearTimeout(t));
     const stopTimer = () => { if (s.timer != null) { loescheTimer(s.timer); s.timer = null; } };
 
@@ -167,7 +172,7 @@
       if (an === s.an) return s.an;
       s.an = an;
       if (an) { s.abmelden = env.transport.onMessage(empfange); }
-      else { abbrechen(); for (const st of Array.from(streams.values())) stoppeStream(st.gid); statusWartet.length = 0; s.statusRunde = null; s.rede = null; s.clipsOffen = 0; if (s.abmelden) { s.abmelden(); s.abmelden = null; } meldung(null); if (A.aus) A.aus(); }
+      else { abbrechen(); schliesseRueckfrage(); for (const st of Array.from(streams.values())) stoppeStream(st.gid); statusWartet.length = 0; s.statusRunde = null; s.rede = null; s.clipsOffen = 0; if (s.abmelden) { s.abmelden(); s.abmelden = null; } meldung(null); if (A.aus) A.aus(); }
       return s.an;
     }
 
@@ -226,7 +231,8 @@
     }
 
     async function matcher() { try { return (await env.matcher()) || null; } catch (e) { return null; } }
-    async function gleiche(text) { const m = await matcher(); if (!m) return { fehlt: true }; try { return { res: m.match(text) || null }; } catch (e) { return { res: null }; } }
+    // BOT-06 B: solange der Server eine Rückfrage offen hat, darf der Matcher auch Ja/Nein erkennen ({ rueckfrage: true }); sonst bleibt der Aufruf wie immer (match(text) ohne Option)
+    async function gleiche(text) { const m = await matcher(); if (!m) return { fehlt: true }; try { return { res: (rueckfrageOffen() ? m.match(text, { rueckfrage: true }) : m.match(text)) || null }; } catch (e) { return { res: null }; } }
 
     // gemeinsamer Teil beider Sprechtasten (Befehl und Gespräch): Schranken (zu kurz, Stille), STT; liefert { text, tStt0, tText } oder null (mit Meldung). beiStille läuft, wenn die Stille-Schranke greift (Messmodus).
     async function aufnahmeText(aufn, beiStille) {
@@ -446,16 +452,50 @@
     function ergebnis(res, quelle, marke) {
       verarbEnde(marke);   // das Ergebnis ist da (Befehl, Rückfrage oder Fehler)
       if (!res || typeof res.befehl !== 'string' || !res.befehl) return unklar();   // unter der Schwelle: nichts senden
-      const msg = { t: 'bot.befehl', an: res.an, befehl: res.befehl, quelle };
+      const antwortForm = res.befehl === BESTAETIGEN || res.befehl === VERWERFEN;
+      if (antwortForm && !rueckfrageOffen()) return unklar();   // die Rückfrage ist während der Erkennung abgelaufen oder geschlossen worden: Ja/Nein ins Leere nie senden
+      const msg = { t: 'bot.befehl', an: antwortForm ? s.rueckfrage.botId : res.an, befehl: res.befehl, quelle };   // Ja/Nein gehen an die Figur, die gefragt hat (der Server prüft sie)
       if (res.args !== undefined && res.args !== null) msg.args = res.args;
       let vermerk = null;   // BotMenue legt den Eintrag für Quittung und „gilt“ an (ohne zu senden), BEVOR gesendet wird: die Antwort kann nicht vor dem Eintrag kommen
       if (env.vorSenden) { try { vermerk = env.vorSenden(msg); } catch (e) { vermerk = null; } }
       let ok = false;
       try { ok = env.transport.send(msg) !== false; } catch (e) { ok = false; }
       if (!ok) { if (env.verworfen && vermerk) { try { env.verworfen(vermerk); } catch (e) { /* egal */ } } meldung(TEXT.keinBotServer); return false; }
-      if (/^b\d$/.test(String(res.an))) s.letzterBot = res.an;   // zuletzt angesprochener Bot (nur wenn der Matcher eine botId nennt)
+      if (/^b\d$/.test(String(msg.an))) s.letzterBot = msg.an;   // zuletzt angesprochener Bot (nur wenn der Matcher eine botId nennt)
+      if (!antwortForm) schliesseRueckfrage();   // jeder andere Befehl verwirft die Rückfrage (der Server tut es auch); Ja/Nein schließen erst mit ihrer Antwort
       if (!s.maxHinweis) meldung(null);
       return true;
+    }
+
+    // ---- BOT-06 B: Rückfrage des Servers (nav.sprung per Sprache/Text). Der Zustand lebt nur hier; die Anzeige ist ein Untertitel der Figur.
+    const BESTAETIGEN = 'bot.bestaetigen', VERWERFEN = 'bot.verwerfen', SPRUNG = 'nav.sprung';
+    function rueckfrageOffen() {
+      const r = s.rueckfrage;
+      if (!r) return false;
+      if (uhr() >= r.bis || (env.partie && !botsDa())) { schliesseRueckfrage(); return false; }   // abgelaufen, oder die Partie hat keine Bots mehr (Szenenwechsel, Spielende)
+      return true;
+    }
+    function schliesseRueckfrage() {
+      const r = s.rueckfrage;
+      if (!r) return false;
+      s.rueckfrage = null;
+      if (r.timer != null) loescheTimer(r.timer);
+      untertitelWeg(r.id);
+      return true;
+    }
+    function oeffneRueckfrage(msg, figur) {
+      schliesseRueckfrage();
+      const text = typeof msg.text === 'string' && msg.text ? msg.text : String(msg.textId || '');
+      const r = { botId: figur, befehl: typeof msg.befehl === 'string' ? msg.befehl : SPRUNG, text, bis: uhr() + RUECKFRAGE_S * 1000, id: null, timer: null };
+      s.rueckfrage = r;
+      r.id = untertitel(text + ' · ' + TEXT.rueckfrageHinweis, { botId: figur, dauerS: RUECKFRAGE_S });   // Untertitel läuft genau so lange wie die Frist
+      r.timer = setzeTimer(() => { if (s.rueckfrage === r) { r.timer = null; schliesseRueckfrage(); } }, RUECKFRAGE_S * 1000);
+      return true;
+    }
+    // Befehl, den ein anderer Weg gesendet hat (Tafel, Taste, Shift+J: BotMenue.beiGesendet): der Server verwirft damit die Rückfrage, der Client schließt sie auch
+    function befehlGesendet(msg) {
+      if (!msg || msg.befehl === BESTAETIGEN || msg.befehl === VERWERFEN) return false;
+      return schliesseRueckfrage();
     }
     async function unklar() {
       const v = s.unklarN++ % UNKLAR_VARIANTEN;   // beide Varianten abwechselnd
@@ -478,6 +518,8 @@
       const figur = typeof msg.botId === 'string' && msg.botId ? msg.botId : null;
       const vorher = s.letzterBot;
       if (figur) s.letzterBot = figur;
+      if (msg.status === 'rueckfrage') { if (figur && msg.befehl === SPRUNG) return oeffneRueckfrage(msg, figur); return true; }   // BOT-06 B: eine Frage hat keinen Clip (nur Untertitel) und ist keine Antwort auf Ja/Nein
+      if (msg.befehl === BESTAETIGEN || msg.befehl === VERWERFEN || msg.befehl === SPRUNG) schliesseRueckfrage();   // Antwort auf Ja/Nein (Erfolg kommt als nav.sprung) oder auf einen Sprung per Shift+J: die Frage ist beantwortet
       // BOT-05 B-Nacharbeit W2/W3: mit tonRunde (der Server spricht diese Statusantwort) bleibt der Text stehen, bis der Statuston gelaufen oder ausgefallen ist
       const tonRunde = typeof msg.tonRunde === 'string' && msg.tonRunde && figur && msg.befehl === 'bot.status' && msg.status === 'ok' ? msg.tonRunde : null;
       if (tonRunde) neueStatusRunde(tonRunde);
@@ -540,6 +582,7 @@
 
     return {
       schalte, tasteRunter, tasteHoch, abbrechen, sendeText, empfange, gespraechSprechenRunter, gespraechSprechenHoch: () => tasteHoch('gespraech'), sendeGespraechText, botsDa, partner: () => s.partner, setzeMessmodus, messeWeiter, aktuellePhrase,
+      befehlGesendet, rueckfrage: () => (rueckfrageOffen() ? { botId: s.rueckfrage.botId, befehl: s.rueckfrage.befehl, text: s.rueckfrage.text, bis: s.rueckfrage.bis } : null),
       istAn: () => s.an, lies: () => ({ an: s.an, aufnahme: s.aufnahme }), warte: () => s.letzte, clipKandidaten: (t, st, v, man) => clipKandidaten(t, st, v, env.clipBasis, man),
     };
   }
@@ -892,5 +935,7 @@
 
   // BOT-01 C3: verarbeitet die Sprache die bot.antwort der Spielverbindung selbst? Dann zeigt public/js/pult-befehl.js sie nicht noch einmal (genau ein Verarbeiter je Antwort). Der Net-Transport (transportNet, BOT-04 D) setzt `netz: true`.
   const netAntworten = () => !!(instanz && instanz.transport && instanz.transport.netz === true);
-  return { erzeuge, spitzeAusSamples, pegelAbdeckungReicht, PEGEL_MIN, PEGEL_START_MAX_MS, PEGEL_LUECKE_MAX_MS, PEGEL_ABDECKUNG_MIN, PEGEL_TAKT_MS, clipKandidaten, clipFuerText, netAntworten, erwartungErfuellt, transportNet, menueAnschluss, mockUrlErlaubt, TEXT, MAX_MS, STIMMEN, CLIP_BASIS, transportWebSocket, transportNetStub, partieBrowser, anzeigeHud, sprecherName, startHinweis, UNKLAR_DAUER_S, mikrofonBrowser, audioBrowser, sttBrowser, starte, stoppe, laeuft: () => !!instanz };
+  // BOT-06 B: ein anderer Weg (Tafel, Taste, Shift+J über BotMenue) hat einen Bot-Befehl gesendet: eine offene Rückfrage der Sprache schließt (ohne Sprache: nichts)
+  const befehlGesendetExtern = (msg) => { try { return !!(instanz && instanz.kern.befehlGesendet(msg)); } catch (e) { return false; } };
+  return { erzeuge, spitzeAusSamples, pegelAbdeckungReicht, PEGEL_MIN, PEGEL_START_MAX_MS, PEGEL_LUECKE_MAX_MS, PEGEL_ABDECKUNG_MIN, PEGEL_TAKT_MS, clipKandidaten, clipFuerText, netAntworten, erwartungErfuellt, befehlGesendet: befehlGesendetExtern, RUECKFRAGE_S, transportNet, menueAnschluss, mockUrlErlaubt, TEXT, MAX_MS, STIMMEN, CLIP_BASIS, transportWebSocket, transportNetStub, partieBrowser, anzeigeHud, sprecherName, startHinweis, UNKLAR_DAUER_S, mikrofonBrowser, audioBrowser, sttBrowser, starte, stoppe, laeuft: () => !!instanz };
 });

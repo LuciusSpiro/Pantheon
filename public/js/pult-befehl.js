@@ -55,6 +55,7 @@
     stationVon: (p) => K0.stationOf(p),
     wertFrei, wertInfo,
     befehlTyp: C.BOT_BEFEHL || 'bot.befehl',
+    beiGesendet: (m) => { if (window.BotSprache && BotSprache.befehlGesendet) BotSprache.befehlGesendet(m); },   // BOT-06 B: ein Befehl von Tafel/Taste schließt die offene Rückfrage der Sprache
   });
 
   // Antworten des Servers: genau ein Verarbeiter je Antwort (dieses Modul für Zustand und, sofern die Sprache sie nicht zeigt, Untertitel)

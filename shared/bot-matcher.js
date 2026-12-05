@@ -20,7 +20,10 @@
 // Immer null (Review A3): Fragezeichen, Minus vor Zahl, Dezimalzahl, Meter ausserhalb 1..100000; mehrteilige Aeusserung mit unerkanntem Rest, der ein Befehls-/Slotwort
 //   eines anderen Befehls traegt. Einwort-Formen (nach Fuellwoertern, z. B. "Dock an") tolerieren Auslassen/Einfuegen/Dreher/gleichklingenden Tausch, keine Phonetik allein.
 //   Stufe 2: Zusammenziehen ohne Phonetik (>= 0,9), 'stamm*' nur mit Verbendung (e, en, n, ne, nen, st), Imperativ Plural (-t) nur als erstes Wort ("Waffen repariert" = Meldung).
-// Nicht per Sprache waehlbar: hex:<id>, objekt:<id>; nav.sprung nur mit Rueckfrage (BOT-06), Ja/Nein (nurRueckfrage) nie ausserhalb einer Rueckfrage (weder Kanon noch Familie darf sie enthalten, Test).
+// Nicht per Sprache waehlbar: hex:<id>, objekt:<id>, Notsprung. nav.sprung ist sprechbar (BOT-06): der Server fragt nach, erst Ja fuehrt aus.
+// Rueckfrage-Modus (BOT-06 B): match(text, { rueckfrage: true }) prueft zuerst die Antwortformen Ja/Nein (Kanon-Zeilen mit nurRueckfrage: bot.bestaetigen, bot.verwerfen; Stufe 1 gegen genau diese
+//   Formen, "ja" ist hier kein Fuellwort, "nein" keine Negation), trifft keine, laeuft der normale Abgleich ohne sie. Ohne die Option sind Ja/Nein nie ein Befehl (weder Kanon noch Familie enthaelt sie, Test):
+//   "Ja" allein ist ausserhalb einer Rueckfrage unklar. Der Client setzt die Option nur, solange der Server eine Rueckfrage offen hat.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require);
   else root.Shared_BotMatcher = factory(null);
@@ -221,20 +224,22 @@
     }
 
     // Stufe 1: Sprechformen des Kanons
-    const formen = []; const seen = new Set();
+    // BOT-06 B: zwei Listen, einmal gebaut: formen (normal) und rueckFormen (nur Antwortformen Ja/Nein, aktiv nur mit match(.., { rueckfrage: true }))
+    const formen = []; const rueckFormen = []; const seen = new Set();
+    const fuellRueck = new Set(fuell); fuellRueck.delete('ja');   // in der Rueckfrage ist "ja" die Antwort, kein Fuellwort
     for (const f of kanonFormen(kanon)) {
-      if (f.nurRueckfrage) continue;   // BOT-06 A: Antwortformen auf eine Rueckfrage (Ja/Nein) treffen ausserhalb einer Rueckfrage nie; die Option dafuer kommt mit Paket B
+      const ziel = f.nurRueckfrage ? rueckFormen : formen, fw = f.nurRueckfrage ? fuellRueck : fuell;
       const texte = [f.anzeige].concat(f.kurz);
       texte.forEach((text, idx) => {
         const toks = [];
         // Woerter der Hauptform, die ein Argument sind, werden strenger verglichen: in der Hauptform steht das Argumentwort am Ende der Schablone
-        for (const raw of ohneFuell(tokens(text))) toks.push({ w: raw, slot: false });
+        for (const raw of tokens(text)) if (!fw.has(raw)) toks.push({ w: raw, slot: false });
         if (!toks.length) return;
         // Argumentwoerter markieren: Woerter, die in einem Alias eines Slots des Befehls stehen
         for (const t of toks) if (Object.keys(f.args).length && argWort(slots, f.args, t.w)) t.slot = true;
         const key = f.befehl + '|' + toks.map((t) => t.w).join(' ') + '|' + JSON.stringify(sortiert(f.args));
         if (seen.has(key)) return; seen.add(key);
-        formen.push({ befehl: f.befehl, an: f.an, meter: f.meter, toks, args: f.args, argKey: JSON.stringify(sortiert(f.args)), haupt: idx === 0 });
+        ziel.push({ befehl: f.befehl, an: f.an, meter: f.meter, toks, args: f.args, argKey: JSON.stringify(sortiert(f.args)), haupt: idx === 0 });
       });
     }
 
@@ -253,7 +258,7 @@
     const kenn = [];
     for (const b of Object.keys(fam)) for (const gr of fam[b].familie) if (gr.length === 1 && gr[0].w.length > 3) kenn.push(gr[0]);   // kurze Familienwoerter (los, aus) sind Fuellsel am Satzende   // Mehrwortgruppen (feuer aus) nur als Ganzes, ihre Einzelwoerter (aus) sind kein Befehlsbeleg
     for (const k of Object.keys(slots)) for (const al of slots[k].aliase) for (const w of al.toks) kenn.push({ w, stamm: false, strikt: true });
-    return { fuell, neg, frage, modal, fremd, adressen, hinten, formen, fam, slots, kenn };
+    return { fuell, fuellRueck, neg, frage, modal, fremd, adressen, hinten, formen, rueckFormen, fam, slots, kenn };
   }
   // Ist das Wort Teil eines Alias, dessen Wert zu einem Argument des Befehls passt? Grob: Wort kommt in irgendeinem Slot-Alias vor, dessen Wert
   // (als Text) in den Argumenten des Befehls steht.
@@ -339,7 +344,7 @@
     return D[n][m];
   }
   // Ergebnis: { score, p } | 'mehrdeutig' | null
-  function stufe1(g, toks, mz, schwelle) {
+  function stufe1(g, toks, mz, schwelle, formenListe) {
     const beste = new Map();
     const n = toks.length;
     const wortOk = new Map();   // Formwort -> kommt im Text (oder zusammengezogen/als Teil eines Textworts) ungefaehr vor
@@ -355,7 +360,7 @@
       }
       return r;
     };
-    for (const p of g.formen) {
+    for (const p of formenListe || g.formen) {
       if (mz.meter != null && !p.meter) continue;   // mit Meterangabe nur nav.abstand
       const m = p.toks.length;
       if (Math.abs(m - n) > 3) continue;
@@ -565,17 +570,9 @@
     if (erg && nameAn) return Object.assign({}, erg, { an: nameAn, konfidenz: kmin });
     return erg ? Object.assign({}, erg, { konfidenz: kmin }) : null;
   }
-  function matchGanz(text, opts) {
-    const g = geladen();
-    const schwelle = opts && typeof opts.schwelle === 'number' ? opts.schwelle : SCHWELLE;
-    const roh = String(text == null ? '' : text);
-    let toks = tokens(roh);
+  // Adressierung (erstes oder letztes Wort) abtrennen: { an, anName, toks } (gemeinsam fuer den normalen Abgleich und den Rueckfrage-Modus)
+  function adressieren(roh, toks, g) {
     const nachKomma = /,\s*([^,\s]+)\s*[.!?]*\s*$/.exec(roh);   // "..., Navigation": Adressierung hinten, nur mit Komma ("an Bord" bleibt Inhalt)
-    if (!toks.length || toks.length > MAX_TOKENS + 3) return null;
-    if (unzulaessig(roh)) return null;
-    for (const t of toks) if (g.neg.has(t) || g.frage.has(t) || g.fremd.has(t)) return null;   // fremd: englische Funktionswoerter ("stop the engines")
-
-    // Adressierung (erstes oder letztes Wort)
     let an = null, anName = false;
     if (nachKomma && toks.length > 1) {
       const w = norm(nachKomma[1]);
@@ -592,6 +589,33 @@
       for (const a of g.adressen) { const s = wortSim(toks[0], a.w); if (s >= bestS) { bestS = s; bestA = a; } }
       if (bestA) { an = bestA.an; anName = bestA.name; toks = toks.slice(1); }
     }
+    return { an, anName, toks };
+  }
+  // BOT-06 B: Rueckfrage-Modus. Nur die Antwortformen (Ja/Nein); null, wenn keine trifft (der Aufrufer faellt auf den normalen Abgleich zurueck).
+  // Negation und Fremdwoerter gelten wie sonst, nur "nein" ist hier eine Antwort; Fuellwoerter ohne "ja" fallen weg ("Ja bitte", "Livia, ja"). Mehr als 4 Woerter sind keine Antwort.
+  function matchRueckfrage(roh, toks, g, schwelle) {
+    if (!g.rueckFormen.length) return null;
+    for (const t of toks) if ((t !== 'nein' && g.neg.has(t)) || g.frage.has(t) || g.fremd.has(t)) return null;
+    const a = adressieren(roh, toks, g);
+    const t2 = a.toks.filter((t) => !g.fuellRueck.has(t));
+    if (!t2.length || t2.length > 4) return null;
+    const s1 = stufe1(g, t2, { meter: null }, schwelle, g.rueckFormen);
+    if (!s1 || s1 === 'mehrdeutig') return null;
+    if (a.an && !a.anName && s1.p.an !== 'alle' && a.an !== s1.p.an) return null;   // falsche Rolle angesprochen
+    return { an: a.an || s1.p.an, befehl: s1.p.befehl, args: Object.assign({}, s1.p.args), konfidenz: Math.round(s1.score * 1000) / 1000 };
+  }
+  function matchGanz(text, opts) {
+    const g = geladen();
+    const schwelle = opts && typeof opts.schwelle === 'number' ? opts.schwelle : SCHWELLE;
+    const roh = String(text == null ? '' : text);
+    let toks = tokens(roh);
+    if (!toks.length || toks.length > MAX_TOKENS + 3) return null;
+    if (unzulaessig(roh)) return null;
+    if (opts && opts.rueckfrage) { const r = matchRueckfrage(roh, toks, g, schwelle); if (r) return r; }   // zuerst Ja/Nein, sonst der normale Abgleich ohne sie
+    for (const t of toks) if (g.neg.has(t) || g.frage.has(t) || g.fremd.has(t)) return null;   // fremd: englische Funktionswoerter ("stop the engines")
+
+    const adr = adressieren(roh, toks, g);
+    let an = adr.an; const anName = adr.anName; toks = adr.toks;
     const mz = meterZiehen(toks);
     if (mz.ungueltig) return null;
     toks = mz.rest.filter((t) => !g.fuell.has(t));

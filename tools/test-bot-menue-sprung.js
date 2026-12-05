@@ -52,7 +52,7 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
   const info = Matcher.info();
   ok(info.befehle['nav.sprung'] > 0 && !info.familien.includes('nav.sprung'), 'Matcher: nav.sprung hat feste Sprechformen, aber keine freie Wortfamilie');
   ok(['Sprung zum gewählten Ziel', 'Springe zur Markierung', 'Schnellsprung', 'Sprung (gewähltes Ziel)', 'Notsprung'].every((t) => { const r = Matcher.match(t); return r === null || r.befehl !== 'nav.sprung'; }) && ['Sprung', 'Navigation, Sprung', 'Springen'].every((t) => { const r = Matcher.match(t); return r && r.befehl === 'nav.sprung' && eq(r.args, { ziel: 'marke' }); }), 'Matcher: nur die festen Sprechformen (Sprung, Springen, Sprung einleiten) führen auf nav.sprung, mit Ziel oder Notsprung nicht');
-  ok(BM.MENUE_ZUSATZ.length === 1 && BM.MENUE_ZUSATZ[0].befehl === 'nav.sprung' && BM.MENUE_ZUSATZ[0].an === 'navigation' && eq(BM.MENUE_ZUSATZ[0].args, { ziel: 'marke' }) && BM.MENUE_ZUSATZ[0].nichtSprechbar === true, 'MENUE_ZUSATZ: genau nav.sprung an navigation, ziel marke, nichtSprechbar');
+  ok(BM.MENUE_ZUSATZ.length === 1 && BM.MENUE_ZUSATZ[0].befehl === 'nav.sprung' && BM.MENUE_ZUSATZ[0].an === 'navigation' && eq(BM.MENUE_ZUSATZ[0].args, { ziel: 'marke' }) && BM.MENUE_ZUSATZ[0].nichtSprechbar === undefined, 'MENUE_ZUSATZ: genau nav.sprung an navigation, ziel marke (sprechbar: die Tafel überschreibt nur die Anzeige)');
   ok(!/(?:befehl|cmd|name)\s*[:=]\s*'nav\.sprung'|'nav\.sprung'\s*[,\]]/.test(lies('public/js/bot-sprache.js') + lies('shared/bot-matcher.js')), 'bot-sprache.js und Matcher haben keinen Sender/Eintrag für nav.sprung (nur Kommentare)');
   // Tasten: frei in jeder Gruppe, verträglich
   const win = { localStorage: undefined }; vm.runInNewContext(lies('public/js/tasten.js'), { window: win, console }, { filename: 'tasten.js' });
@@ -96,7 +96,8 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
     ok(g3.m.tastenDruck(ist).geschluckt === false && g3.L.senden.length === 0, 'ohne Bots: die Taste ist nicht belegt (gehört den Reitern)');
     // Sprache und Text
     const s = mk();
-    ok(s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'sprache' }) === null && s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'text' }) === null, 'sprachBefehl (Sprache und Textzeile): nav.sprung legt keinen Eintrag an');
+    const ps = s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'sprache' }), pt = s.m.sprachBefehl({ t: 'bot.befehl', an: 'navigation', befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'text' });
+    ok(ps && ps.befehl === 'nav.sprung' && ps.an === 'navigation' && ps.gilt && ps.gilt.key === 'nav.sprung:ziel=marke' && pt && pt.befehl === 'nav.sprung' && s.m.lies().ausstehend === 2, 'sprachBefehl (Sprache und Textzeile): nav.sprung legt je Befehl einen Eintrag an (BOT-06 B: sprechbar, der Server fragt nach)');
     ok(s.L.senden.length === 0, 'Sprache/Text senden nichts von nav.sprung');
     ok(BM.eintragFuerArgs('nav.sprung', { ziel: 'marke' }, BM.indexVon(KANON)) !== null && BM.eintragFuerArgs('bot.bestaetigen', {}, BM.indexVon(KANON)) === null, 'Kanon-Index der Tafel: nav.sprung ja, Ja/Nein (nurRueckfrage) nie');
     // ohne Kanon: Tafel „lädt“
