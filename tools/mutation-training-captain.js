@@ -11,11 +11,12 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-muta-training-captain-'));
 for (const rel of ['server', 'shared', 'content', 'public']) fs.cpSync(path.join(ROOT, rel), path.join(TMP, rel), { recursive: true });
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
-for (const f of ['test-training-captain.js', 'sim-training-captain.js', 'gen-tra-captain.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
+for (const f of ['test-training-captain.js', 'sim-training-captain.js', 'gen-tra-captain.js', 'tra-sprechformeln.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
 fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TMP, 'package.json'));
 const aufraeumen = () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* egal */ } };
 
 const TC = 'server/sim/training-captain.js', TR = 'server/sim/training.js', TE = 'server/sim/training-erkennung.js', GM = 'server/game.js';
+const AN = 'server/bots/annahme.js', GEN = 'tools/gen-tra-captain.js', SF = 'tools/tra-sprechformeln.js';   // TRA-03 P3: Rückfrage des Sprungs (Zählzeitpunkt, Quelle), Generator (Quellen, Hinweiszeit), Sprechformeln
 // [Datei, alter Text (genau einmal), neuer Text, Beschreibung]
 const MUTATIONEN = [
   [GM, 'if (!Training.botsVorStart(this)) return;', '', 'Bots-Setup entfernt (kein Bot vor dem Start)'],
@@ -32,6 +33,13 @@ const MUTATIONEN = [
   [TR, 'return game.arena.training.sprache && d.buchSprache ? d.buchSprache : d.buch;', 'return d.buch;', 'Variante wählt immer das Tafel-Buch'],
   [TE, "jumped(game) { if (!game.reise) markieren(game, 'sprung'); },", "jumped(game) { markieren(game, 'sprung'); },", 'Hops des Schnellsprungs zählen als normaler Sprung'],
   [TE, "if (typeof st === 'string' && st !== 'ok' && !T.repariere.some((r) => r.system === s))", "if (typeof st === 'string' && !T.repariere.some((r) => r.system === s))", 'Reparatur zählt auch für ein heiles System'],
+  // TRA-03 P3: Sprung per Sprache (Rückfrage), Quellen im Buch, Hinweiszeit, Sprechformeln
+  [AN, "return fuerBot(game, b, f.befehl, Object.assign({}, f.args, { art: f.schnell ? 'schnell' : 'falt' }), { an: f.an, quelle: f.quelle });", "return fuerBot(game, b, f.befehl, Object.assign({}, f.args, { art: f.schnell ? 'schnell' : 'falt' }), { an: f.an, quelle: 'menu' });", 'Bestätigung "Ja" zählt mit der Quelle menu statt der Quelle der Frage'],
+  [AN, "const msg = antwort(game, bot.botId, SPRUNG, 'rueckfrage');", "game.missionEvent('botBefehl', { befehl: SPRUNG, an: herkunft.an, quelle: herkunft.quelle, botId: bot.botId, args }); const msg = antwort(game, bot.botId, SPRUNG, 'rueckfrage');", 'Öffnen der Rückfrage zählt schon als Sprungbefehl'],
+  [AN, "if (name === SPRUNG && RUECKFRAGE_QUELLE(herkunft.quelle)) return sprungFragen(game, spieler, bot, args, herkunft);", "", 'nav.sprung per Text/Sprache springt ohne Rückfrage'],
+  [GEN, "const bef = (v, befehl) => eines(...v.quellen.map((q) => z(`bot_befehl:${befehl}:${q}`)));", "const bef = (v, befehl) => eines(...(befehl === 'nav.sprung' ? ['menu', 'taste'] : v.quellen).map((q) => z(`bot_befehl:${befehl}:${q}`)));", 'Generator: nav.sprung zählt wieder nur über Menü/Taste'],
+  [GEN, "const HINWEIS_MAX = 20;", "const HINWEIS_MAX = 45;", 'Generator: erster Hinweis erst nach 45 s'],
+  [SF, "namen: [Sektoren.hexName(h)] }; });", "namen: [Sektoren.hexName(h) + ' Nord'] }; });", 'Sprechformeln: Bojenname weicht vom Sektornamen der Sternkarte ab'],
 ];
 
 const FILTER = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((s) => s.toLowerCase());
