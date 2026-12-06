@@ -9,8 +9,11 @@
 //   Sprünge      normaler Sprung und Schnellsprung (Route), vorerkunden nötig, keine Zufallsbegegnung im Schnellsprung
 //   Tab          im Stand: tab:helm und tab:captain; Tab-Falle: Sicherheitsstopp am Szenenrand, nur ohne Mensch am Steuer und ohne Bot-Kurs
 //   Abzeichen    beide Varianten über den scripted Lauf (sim-training-captain.js), richtige Variante; Neustart behält die Bots
-//   Zwei Seiten  Befehle mit der Quelle der anderen Variante zählen nicht; nav.sprung nur menu/taste
-//   Hinweise     kein Hinweis solange man vorankommt; ein Hänger bekommt genau einen Hinweis; keine Doppelansage durch CONSOLE_HELP
+//   Zwei Seiten  Befehle mit der Quelle der anderen Variante zählen nicht; nav.sprung zählt wie alle sprechbaren Befehle über die Quellen der Variante (TRA-03 P3)
+//   Sprung       Tafel/Taste ohne Rückfrage; Sprache/Text: Rückfrage, das Ziel zählt erst nach "Ja" (nicht beim Öffnen, nicht nach "Nein"), mit der Quelle der Frage
+//   Abbruch      der Sprung-Schritt hängt nicht, wenn Livia den Ring nicht erreicht (sprungNachAbbruch, tools/sim-training-captain.js --abbruch): Tafel und Sprache
+//   Texte        genaue Eingabe je Ziel (Formeln aus tools/tra-sprechformeln.js), Checklistenzeilen höchstens ZIEL_MAX Zeichen, erster Hinweis je Schritt spätestens HINWEIS_MAX s
+//   Hinweise     Begleithinweise erlaubt, Hänger-Hinweise erst bei Stillstand; ein Hänger bekommt genau einen Hinweis; keine Doppelansage durch CONSOLE_HELP
 const fs = require('fs');
 const path = require('path');
 const Checker = require('../server/mission/checker.js');
@@ -22,6 +25,7 @@ const Station = require('../server/sim/station.js');
 const Lauf = require('../server/bots/lauf.js');
 const Crew = require('../server/sim/crew.js');
 const Sim = require('./sim-training-captain.js');
+const Gen = require('./gen-tra-captain.js');   // ZIEL_MAX, HINWEIS_MAX, Erzeugung
 
 let n = 0, fails = 0;
 const ok = (c, t) => { n++; if (c) console.log('  ok   ' + t); else { fails++; console.log('  FEHLER ' + t); } };
@@ -46,8 +50,9 @@ function bereit(seed, sprache) {
   return P;
 }
 // bis zum Schritt step (die Pflichtziele davor werden mit Sim-Handgriffen erfüllt)
-function bis(P, step) {
+function bis(P, step, sprache) {   // sprache: Sprachvariante (Quelle text, Navigation als "Livia" mit der botId b0)
   const g = P.g; const T = g.arena.training;
+  const Q = sprache ? 'text' : 'menu', NAV = sprache ? 'b0' : 'navigation';
   const stufen = ['stand', 'kurs', 'ziele', 'kampf', 'reparatur', 'sprung'];
   const ziel = stufen.indexOf(step);
   const im = () => stufen.indexOf(g.mission.step ? g.mission.step.id : 'sprung');
@@ -57,23 +62,23 @@ function bis(P, step) {
     P.run(2);
   }
   if (im() < ziel) {   // kurs -> ziele
-    Sim.befehlen(P, 'navigation', 'nav.kurs', 'menu', { ziel: 'marke' });
+    Sim.befehlen(P, NAV, 'nav.kurs', Q, { ziel: 'marke' });
     Sim.warten(P, 'Anflug', 120, () => P.hat('marke_erreicht'));
-    Sim.befehlen(P, 'navigation', 'nav.stopp', 'menu'); P.run(2);
+    Sim.befehlen(P, NAV, 'nav.stopp', Q); P.run(2);
   }
   if (im() < ziel) {   // ziele -> kampf
-    for (const k of Object.keys(T.uebung)) { P.cmd({ c: 'captain.anzeigeziel', id: T.uebung[k].id }); Sim.befehlen(P, 'ops', 'ops.ziel', 'menu', { ziel: 'markiert' }); P.run(1.5); }
+    for (const k of Object.keys(T.uebung)) { P.cmd({ c: 'captain.anzeigeziel', id: T.uebung[k].id }); Sim.befehlen(P, 'ops', 'ops.ziel', Q, { ziel: 'markiert' }); P.run(1.5); }
     P.run(2);
   }
   if (im() < ziel) {   // kampf -> reparatur
     P.run(1.5);
-    Sim.befehlen(P, 'navigation', 'nav.abstand', 'menu', { ziel: 'ziel', meter: 250 });
+    Sim.befehlen(P, NAV, 'nav.abstand', Q, { ziel: 'ziel', meter: 250 });
     const e = () => g.space.enemies.find((q) => q.id === T.uebung.b.id);
     Sim.warten(P, 'Schussposition', 60, () => { const z = e(); return z && Math.hypot(g.ship.x - z.x, g.ship.y - z.y) < 330; });
-    Sim.befehlen(P, 'ops', 'ops.scan', 'menu'); P.run(2);
-    Sim.befehlen(P, 'ops', 'ops.feuer_frei', 'menu');
+    Sim.befehlen(P, 'ops', 'ops.scan', Q); P.run(2);
+    Sim.befehlen(P, 'ops', 'ops.feuer_frei', Q);
     Sim.warten(P, 'Abschuss', 60, () => P.hat('abschuss'));
-    Sim.befehlen(P, 'ops', 'ops.feuer_halt', 'menu'); P.run(2);
+    Sim.befehlen(P, 'ops', 'ops.feuer_halt', Q); P.run(2);
   }
   return P;
 }
@@ -81,7 +86,6 @@ function bis(P, step) {
 // ---------- Bücher ----------
 section('Bücher: Checker, Katalog, Erzeugung, Quellen', () => {
   const katalog = Mission.catalog();
-  const Gen = require('./gen-tra-captain.js');
   for (const [id, quellen] of [['tra_captain', ['menu', 'taste']], ['tra_captain_sprache', ['text', 'sprache']]]) {
     const doc = lesen(id); const r = Checker.check(doc);
     ok(r.ok && !r.errors.length, id + ': Checker akzeptiert das Buch (' + (r.errors || []).map((e) => e.code).join(',') + ')');
@@ -90,12 +94,28 @@ section('Bücher: Checker, Katalog, Erzeugung, Quellen', () => {
     const text = JSON.stringify(doc);
     const ids = [...text.matchAll(/"id":"((?:bot_befehl|bot_quelle|bot_name|ziel_angewaehlt|repariert)[^"]*)"/g)].map((m) => m[1]);
     ok(ids.length > 10 && ids.every((x) => Erk.istZielId(x)), id + ': alle ' + ids.length + ' Ziel-Ids kennt die Erkennung');
-    const fremd = ids.filter((x) => /^(?:bot_befehl:[a-z.]+|bot_name|ziel_angewaehlt:[a-z]|repariert):(menu|taste|text|sprache)$/.test(x.replace(/^ziel_angewaehlt:[a-z]:/, 'ziel_angewaehlt:a:')) || /:(menu|taste|text|sprache)$/.test(x)).filter((x) => !quellen.includes(x.split(':').pop()));
-    ok(fremd.every((x) => /^bot_befehl:nav\.sprung:(menu|taste)$/.test(x)), id + ': Quellen nur ' + quellen.join('/') + ' (Ausnahme nav.sprung: menu/taste); fremde: ' + fremd.join(','));
+    const fremd = ids.filter((x) => /:(menu|taste|text|sprache)$/.test(x)).filter((x) => !quellen.includes(x.split(':').pop()));
+    ok(fremd.length === 0, id + ': Quellen nur ' + quellen.join('/') + ' (auch nav.sprung, TRA-03 P3); fremde: ' + fremd.join(','));
     const sprungIds = ids.filter((x) => /^bot_befehl:nav\.sprung/.test(x));
-    ok(sprungIds.length > 0 && sprungIds.every((x) => /:(menu|taste)$/.test(x)), id + ': nav.sprung nur über menu/taste');
-    const odas = Object.entries(doc.texte).filter(([k]) => /^(h\.|.*\.start|.*\.start2|ende|reparatur\.nochmal)/.test(k));
-    ok(odas.every(([, t]) => t.length <= 120), id + ': alle ' + odas.length + ' ODA-Zeilen höchstens 120 Zeichen');
+    ok(sprungIds.length > 0 && sprungIds.every((x) => quellen.includes(x.split(':').pop())), id + ': nav.sprung über die Quellen der Variante (' + sprungIds.join(',') + ')');
+    const odas = Object.entries(doc.texte).filter(([k]) => /^(h\.|a\.|e\.|.*\.start\d?$|ende|reparatur\.nochmal)/.test(k));
+    ok(odas.length > 40 && odas.every(([, t]) => t.length <= 120), id + ': alle ' + odas.length + ' ODA-Zeilen höchstens 120 Zeichen');
+    // TRA-03 P3: Checkliste kurz (1280 px, TRA-04 F4), keine Klammer am Ende (der Streifen an fremder Konsole streicht Klammern mit Eingabehinweis, test-training-hud), kein veralteter Sprung-Text
+    const zeilen = Object.entries(doc.texte).filter(([k]) => /^ziel\./.test(k));
+    const lang = zeilen.filter(([, t]) => t.length > Gen.ZIEL_MAX);
+    ok(zeilen.length >= 18 && lang.length === 0, id + ': ' + zeilen.length + ' Checklistenzeilen höchstens ' + Gen.ZIEL_MAX + ' Zeichen (längste ' + Math.max(...zeilen.map(([, t]) => t.length)) + ')' + (lang.length ? ': ' + lang.map(([k, t]) => k + '=' + t.length).join(',') : ''));
+    ok(zeilen.every(([k, t]) => !/\)$/.test(t) || k === 'ziel.tab'), id + ': keine Checklistenzeile endet mit einer Klammer (außer Tab)');
+    ok(!/nicht sprechbar|nur über Befehlstafel oder Taste/.test(JSON.stringify(doc.texte)), id + ': kein Text sagt mehr, der Sprung sei nicht sprechbar');
+    // erster Hinweis je Schritt spätestens HINWEIS_MAX s nach Schrittstart; zweite Zeilen und Erinnerungen (e.*) dürfen später kommen
+    const spaet = []; const ohne = [];
+    for (const st of doc.steps) {
+      const h = (st.timers || []).filter((t) => t.garantie === 'hinweis' && /^@h\./.test(t.oda) && !/2$/.test(t.oda));
+      if (!h.length || Math.min(...h.map((t) => t.at)) > Gen.HINWEIS_MAX) ohne.push(st.id);
+      for (const t of h) if (t.at > Gen.HINWEIS_MAX) spaet.push(st.id + ':' + t.oda + '@' + t.at);
+    }
+    ok(ohne.length === 0 && spaet.length === 0, id + ': jeder Schritt hat einen Hinweis h.* spätestens nach ' + Gen.HINWEIS_MAX + ' s, keiner später' + (ohne.concat(spaet).length ? ': ' + ohne.concat(spaet).join(',') : ''));
+    const ansagen = doc.steps.flatMap((st) => (st.rules || []).flatMap((r) => (r.do || []).filter((a) => a.oda && /^@a\./.test(a.oda)).map((a) => a.oda)));
+    ok(ansagen.length >= 9 && ansagen.every((a) => !!doc.texte[a.slice(1)]), id + ': ' + ansagen.length + ' Teilziel-Ansagen (Regeln), jede mit Text');
   }
   ok(!lesen('tra_captain').texte['ziel.name'] && !!lesen('tra_captain_sprache').texte['ziel.name'], 'Namensadresse ("Livia, …") nur in der Sprachvariante');
   const T = Training.TRAININGSMODI.training_captain;
@@ -351,7 +371,7 @@ section('Zwei Seiten: Quellen der Variante, Namensadresse, Gespräch', () => {
   ok(Spr.hat('bot_name:text') && Spr.objektiv('name') === true, 'Namensadresse (an = botId b0, "Livia, …") per Text: Ziel "Bot mit Namen ansprechen"');
   Sim.befehlen(Tafel, 'navigation', 'nav.kurs', 'taste', { ziel: 'marke' }); Tafel.run(1);
   ok(Tafel.objektiv('kurs') === true && Tafel.hat('bot_quelle:taste') && !Tafel.hat('bot_name'), 'Tafel-Variante: taste zählt, keine Namensadresse');
-  // nav.sprung per text/sprache: nur Rueckfrage (BOT-06 A), keine Ausfuehrung, kein botBefehl-Ereignis
+  // nav.sprung per text/sprache: nur Rueckfrage (BOT-06 A), keine Ausfuehrung, kein botBefehl-Ereignis (auch nicht in der Tafel-Variante, die text ohnehin nicht zählt)
   const ant = Tafel.befehl('navigation', 'nav.sprung', 'text', { ziel: 'marke' });
   ok(ant.join() === 'rueckfrage' && !Tafel.hat('bot_befehl:nav.sprung'), 'nav.sprung über text: Rückfrage und nicht gezählt');
   const ant2 = Spr.befehl('navigation', 'nav.sprung', 'sprache', { ziel: 'marke' });
@@ -374,22 +394,95 @@ section('Checkliste im HUD', () => {
   ok(S.g.mission.state.objectives.map((o) => o.id).join() === 'kurs,name,anflug,stopp', 'Sprachvariante, Schritt kurs: ' + S.g.mission.state.objectives.map((o) => o.id).join());
 });
 
+// ---------- Sprung: Quellen der Variante, Rückfrage, Zählzeitpunkt (TRA-03 P3) ----------
+section('Sprung: Tafel ohne Rückfrage, Sprache erst nach "Ja"', () => {
+  // bis zum Schritt sprung: Reparaturbefehl mit der Quelle der Variante, alles heil (ein beschädigter Antrieb flöge den Sprungpunkt nicht an), keine Zufallsbegegnung
+  const zumSprung = (sprache, q) => {
+    const P = bereit(3, sprache); const g = P.g; bis(P, 'reparatur', sprache); P.run(0.5);
+    Sim.befehlen(P, 'technik', 'tech.reparieren', q, { system: 'transfer' });
+    P.run(150, () => g.mission.step && g.mission.step.id === 'sprung');
+    for (const k of Object.keys(g.ship.systems)) g.ship.systems[k] = 'ok';
+    g.rng.chance = (pp) => pp > 0;
+    P.cmd({ c: 'captain.selectDest', dest: 'vaelen' }); P.run(1);
+    return P;
+  };
+  // Sprachvariante: Rückfrage, nicht gezählt, nach "Ja" gezählt mit der Quelle der Frage
+  { const P = zumSprung(true, 'text'); const g = P.g;
+    ok(g.mission.step.id === 'sprung' && P.objektiv('normal') === false, 'Sprachvariante: Schritt sprung, Ziel "normal" offen');
+    const frage = P.befehl('b0', 'nav.sprung', 'text', { ziel: 'marke' });
+    ok(frage.join() === 'rueckfrage' && !P.hat('bot_befehl:nav.sprung'), '"Livia, Sprung" (text): Livia fragt nach, nichts gezählt');
+    const txt = P.c.inbox.filter((m) => m.t === 'bot.antwort').slice(-1)[0];
+    ok(/bestätigen\?$/.test(txt.text || ''), 'die Rückfrage nennt den Sprung und fragt (' + txt.text + ')');
+    P.run(4);
+    ok(!P.hat('bot_befehl:nav.sprung') && P.objektiv('normal') === false && g.ship.scene === 'hafen', 'offene Rückfrage nach 4 s: weiter nichts gezählt, kein Sprung');
+    const ja = P.befehl('b0', 'bot.bestaetigen', 'text');
+    ok(ja.join() === 'ok' && P.hat('bot_befehl:nav.sprung') && P.hat('bot_befehl:nav.sprung:text') && !P.hat('bot_befehl:nav.sprung:sprache'), '"Ja": der Sprung zählt jetzt, mit der Quelle der Frage (text)');
+    Sim.warten(P, 'Sprung nach Vaelen', 150, () => g.ship.scene === 'vaelen' && !g.reise); P.run(3);
+    ok(P.objektiv('normal') === true && g.errors === 0, 'Sprachvariante: nach dem Sprung zählt das Ziel "normal" (Quelle text, Bestätigung)'); }
+  // "Nein": kein Sprung, nicht gezählt, Frage vorbei
+  { const P = zumSprung(true, 'text'); const g = P.g;
+    P.befehl('b0', 'nav.sprung', 'sprache', { ziel: 'marke' });
+    const nein = P.befehl('b0', 'bot.verwerfen', 'sprache');
+    ok(nein.join() === 'ok', '"Nein" verwirft die Rückfrage');
+    P.run(20);
+    ok(!P.hat('bot_befehl:nav.sprung') && g.ship.scene === 'hafen' && P.objektiv('normal') === false, 'nach "Nein": nichts gezählt, das Schiff springt nicht');
+    ok(P.befehl('b0', 'bot.bestaetigen', 'sprache').join() === 'abgelehnt', '"Ja" ohne offene Rückfrage: abgelehnt (keine_rueckfrage), nichts gezählt');
+    ok(!P.hat('bot_befehl:nav.sprung'), 'abgelehntes "Ja" zählt nicht');
+    // Menü/Taste zählen in der Sprachvariante nicht (Quelle der anderen Variante)
+    Sim.befehlen(P, 'b0', 'nav.sprung', 'taste', { ziel: 'marke' }); P.run(2);
+    ok(P.hat('bot_befehl:nav.sprung:taste') && P.objektiv('normal') === false, 'Sprachvariante: Shift+J (taste) springt zwar, zählt für das Ziel aber nicht'); }
+  // Tafelvariante: Menü und Taste ohne Rückfrage, sofort gezählt; text/sprache nicht
+  for (const q of ['menu', 'taste']) {
+    const P = zumSprung(false, q); const g = P.g;
+    const a = P.befehl('navigation', 'nav.sprung', q, { ziel: 'marke' });
+    ok(a.join() === 'ok' && P.hat('bot_befehl:nav.sprung:' + q), 'Tafelvariante ' + q + ': Sprung ohne Rückfrage, sofort gezählt');
+    Sim.warten(P, 'Sprung nach Vaelen', 150, () => g.ship.scene === 'vaelen' && !g.reise); P.run(3);
+    ok(P.objektiv('normal') === true && g.errors === 0, 'Tafelvariante ' + q + ': Ziel "normal" erfüllt');
+  }
+  { const P = zumSprung(false, 'menu');
+    ok(P.befehl('navigation', 'nav.sprung', 'text', { ziel: 'marke' }).join() === 'rueckfrage', 'Tafelvariante: text öffnet nur eine Rückfrage');
+    P.befehl('navigation', 'bot.bestaetigen', 'text'); P.run(2);
+    ok(P.hat('bot_befehl:nav.sprung:text') && P.objektiv('normal') === false, 'Tafelvariante: Sprung per text (nach "Ja") zählt nicht für das Ziel (Quelle der anderen Variante)'); }
+});
+
+// ---------- Abbruch: der Sprung-Schritt hängt nicht, wenn Livia den Ring nicht erreicht ----------
+section('Sprung nach abgebrochenem Anflug von Livia: lösbar (Tafel und Sprache)', () => {
+  // Messlauf mit allen Fällen: node tools/sim-training-captain.js --abbruch (17 Fälle); hier die tragenden
+  const faelle = [['tafel', 'menu', 'ziel', 'neu'], ['tafel', 'taste', 'absicht', 'neu'], ['tafel', 'taste', 'ring', 'hier'], ['tafel', 'menu', 'ziel', 'naechste'],
+    ['sprache', 'text', 'ziel', 'neu'], ['sprache', 'sprache', 'absicht', 'boje'], ['sprache', 'text', 'ring', 'hier'], ['sprache', 'text', 'ring', 'boje']];
+  for (const [variante, quelle, abbruch, erholung] of faelle) {
+    const r = Sim.sprungNachAbbruch({ seed: 3, variante, quelle, abbruch, erholung });
+    ok(r.imFlug && r.absichtEnde && r.ok, variante + '/' + quelle + ', Abbruch ' + abbruch + ', Erholung ' + erholung + ': Anflug abgebrochen (Absicht weg), Schritt danach gelöst (' + r.spruenge + ' Sprünge, ' + r.t + ' s)' + (r.grund ? ' – ' + r.grund : ''));
+  }
+});
+
 // ---------- Hinweise ----------
-section('Hinweise: nur bei Hängern, keine Doppelansage', () => {
+section('Hinweise: Begleitung früh, Hänger nur bei Stillstand, keine Doppelansage', () => {
   const P = bereit(3); const g = P.g;
   const odas = P.odas;   // seit dem Start mitgeschrieben (Sim.partie)
-  P.run(Math.max(0, 30 - g.time));
+  P.run(Math.max(0, 19 - g.time));
   const buch = lesen('tra_captain').texte;
-  const hinweise = (l) => l.filter((t) => Object.entries(buch).some(([k, v]) => /^h\./.test(k) && v === t));
-  ok(odas.length === 2 && odas[0] === buch['stand.start'] && odas[1] === buch['stand.start2'], 'die ersten 30 s: nur die zwei Einführungszeilen (' + odas.length + ' Zeilen, keine CONSOLE_HELP-Doppelung)');
-  ok(hinweise(odas).length === 0, 'solange kein Hänger: kein Hinweis');
-  P.run(Math.max(0, 43 - g.time));
-  ok(hinweise(odas).join() === buch['h.sprungziel'], 'nach 40 s Stillstand genau ein Hinweis (Sprungziel)');
+  const hinweise = (l) => l.filter((t) => Object.entries(buch).some(([k, v]) => /^[he]\./.test(k) && v === t));
+  ok(odas.length === 3 && odas[0] === buch['stand.start'] && odas[1] === buch['stand.start2'] && odas[2] === buch['stand.start3'], 'die ersten 19 s: nur die drei Einführungszeilen (' + odas.length + ' Zeilen, keine CONSOLE_HELP-Doppelung)');
+  ok(hinweise(odas).length === 0, 'vor Ablauf von ' + Gen.HINWEIS_MAX + ' s: kein Hinweis');
+  P.run(Math.max(0, 23 - g.time));
+  ok(hinweise(odas).join() === buch['h.sprungziel'], 'nach ' + Gen.HINWEIS_MAX + ' s Stillstand genau ein Hinweis (Sprungziel), als Begleitung formuliert (' + buch['h.sprungziel'].slice(0, 40) + '…)');
   P.run(40);
-  ok(hinweise(odas).filter((t) => t === buch['h.sprungziel']).length === 1 && hinweise(odas).includes(buch['h.marker']), 'jeder Hinweis nur einmal; der nächste Hänger (Marker) bekommt seinen');
-  // ein gelaufener Lauf ohne Hänger: kein Hinweis
-  const r = Sim.lauf({ seed: 7, variante: 'tafel' });
-  ok(r.ok && r.hinweise === 0, 'ein Lauf ohne Hänger (Seed 7): Abzeichen, kein einziger Hinweis (' + r.hinweise + ')');
+  ok(hinweise(odas).filter((t) => t === buch['h.sprungziel']).length === 1 && hinweise(odas).includes(buch['e.marker']), 'jeder Hinweis nur einmal; der nächste Hänger (Marker) bekommt seine Erinnerung');
+  // Hänger-Hinweis nach Teilziel: Sprungziel gewählt, dann kommt der Marker-Hinweis nach 20 s (nicht erst nach 70 s)
+  { const Q = bereit(3); const gq = Q.g; Q.cmd({ c: 'captain.selectDest', dest: 'splitter' }); Q.run(Math.max(0, 24 - gq.time));
+    ok(Q.odas.includes(buch['h.marker']) && !Q.odas.includes(buch['h.sprungziel']), 'Sprungziel gewählt: nach 20 s der Hinweis zum Marker (nicht der zum Sprungziel)'); }
+  // ein gelaufener Lauf ohne Hänger: höchstens Begleithinweise (Warten auf Livia, Titus, den Sprung), keine Hänger-Hinweise
+  const BEGLEIT = ['h.anflug', 'h.anflug2', 'h.scan', 'h.sprung'];
+  for (const variante of ['tafel', 'sprache']) {
+    const r = Sim.lauf({ seed: 7, variante });
+    ok(r.ok && r.hinweisIds.every((k) => BEGLEIT.includes(k)), variante + ': ein Lauf ohne Hänger (Seed 7): Abzeichen, nur Begleithinweise (' + r.hinweisIds.join(' ') + ')');
+  }
+  // Teilziel-Ansagen kommen sofort, auch im Lauf (Regel, einmal je Schritt)
+  const R = bereit(3); bis(R, 'reparatur');
+  ok(['a.anflug', 'a.ziel2', 'a.scan', 'a.frei', 'a.abschuss'].every((k) => R.odas.includes(buch[k])), 'Teilziel-Ansagen kommen im Lauf (kurs, ziele, kampf): ' + ['a.anflug', 'a.ziel2', 'a.scan', 'a.frei', 'a.abschuss'].filter((k) => !R.odas.includes(buch[k])).join(',') + ' fehlen');
+  const Q = bereit(3); bis(Q, 'kurs'); Sim.befehlen(Q, 'navigation', 'nav.kurs', 'menu', { ziel: 'marke' }); Sim.warten(Q, 'Anflug', 120, () => Q.hat('marke_erreicht')); Q.run(2);
+  ok(Q.odas.includes(buch['a.stopp']) && !Q.odas.includes(buch['e.stopp']), 'Marke erreicht, Stopp noch offen: die Ansage zum Stopp kommt sofort (nicht erst die Erinnerung nach 60 s)');
 });
 
 // ---------- Läufe: Abzeichen je Variante ----------

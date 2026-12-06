@@ -43,7 +43,11 @@
           "oda": "@stand.start2"
         },
         {
-          "at": 40,
+          "at": 12.5,
+          "oda": "@stand.start3"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "check": {
@@ -56,7 +60,108 @@
           "garantie": "hinweis"
         },
         {
-          "at": 70,
+          "at": 20,
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungziel_gewaehlt"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "marker"
+                  }
+                }
+              }
+            ]
+          },
+          "oda": "@h.marker",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 20,
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungziel_gewaehlt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "marker"
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "tab:helm"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "tab:captain"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "oda": "@h.tab",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 26,
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungziel_gewaehlt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "marker"
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "tab:helm"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "tab:captain"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "oda": "@h.tab2",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 45,
           "if": {
             "not": {
               "check": {
@@ -65,11 +170,11 @@
               }
             }
           },
-          "oda": "@h.marker",
+          "oda": "@e.marker",
           "garantie": "hinweis"
         },
         {
-          "at": 100,
+          "at": 70,
           "if": {
             "not": {
               "all": [
@@ -88,30 +193,7 @@
               ]
             }
           },
-          "oda": "@h.tab",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 106,
-          "if": {
-            "not": {
-              "all": [
-                {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "tab:helm"
-                  }
-                },
-                {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "tab:captain"
-                  }
-                }
-              ]
-            }
-          },
-          "oda": "@h.tab2",
+          "oda": "@e.tab",
           "garantie": "hinweis"
         }
       ],
@@ -221,7 +303,11 @@
           "oda": "@kurs.start"
         },
         {
-          "at": 40,
+          "at": 6.5,
+          "oda": "@kurs.start2"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "any": [
@@ -244,7 +330,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 90,
+          "at": 20,
           "if": {
             "all": [
               {
@@ -277,7 +363,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 96,
+          "at": 26,
           "if": {
             "all": [
               {
@@ -339,8 +425,80 @@
               }
             ]
           },
-          "oda": "@h.stopp",
+          "oda": "@e.stopp",
           "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.kurs:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.kurs:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "marke_erreicht"
+                  }
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.anflug"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "marke_erreicht"
+                }
+              },
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:nav.stopp:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:nav.stopp:taste"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.stopp"
+            }
+          ]
         }
       ],
       "objectives": [
@@ -517,7 +675,11 @@
           "oda": "@ziele.start"
         },
         {
-          "at": 45,
+          "at": 6.5,
+          "oda": "@ziele.start2"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "any": [
@@ -560,7 +722,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 100,
+          "at": 20,
           "if": {
             "all": [
               {
@@ -641,6 +803,176 @@
           },
           "oda": "@h.ziel2",
           "garantie": "hinweis"
+        },
+        {
+          "at": 60,
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:a:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:a:taste"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:b:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:b:taste"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:a:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:a:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:b:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:b:taste"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "oda": "@e.ziel2",
+          "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:a:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:a:taste"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:b:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "ziel_angewaehlt:b:taste"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:a:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:a:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:b:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "ziel_angewaehlt:b:taste"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.ziel2"
+            }
+          ]
         }
       ],
       "objectives": [
@@ -837,7 +1169,11 @@
           "oda": "@kampf.start"
         },
         {
-          "at": 40,
+          "at": 6.5,
+          "oda": "@kampf.start2"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "any": [
@@ -860,7 +1196,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 70,
+          "at": 20,
           "if": {
             "all": [
               {
@@ -903,7 +1239,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 100,
+          "at": 20,
           "if": {
             "all": [
               {
@@ -918,6 +1254,22 @@
                     "check": {
                       "name": "training_ziel",
                       "id": "bot_befehl:nav.abstand:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.scan:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.scan:taste"
                     }
                   }
                 ]
@@ -975,7 +1327,7 @@
               }
             ]
           },
-          "oda": "@h.abschuss",
+          "oda": "@e.abschuss",
           "garantie": "hinweis"
         },
         {
@@ -1008,7 +1360,7 @@
               }
             ]
           },
-          "oda": "@h.halt",
+          "oda": "@e.halt",
           "garantie": "hinweis"
         }
       ],
@@ -1024,6 +1376,166 @@
             {
               "do": "training_vergessen",
               "praefix": "bot_befehl:ops.feuer_halt"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.abstand:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.abstand:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.scan:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.scan:taste"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.scan"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.scan:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.scan:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.feuer_frei:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.feuer_frei:taste"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.frei"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.feuer_frei:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:ops.feuer_frei:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "abschuss"
+                  }
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.abschuss"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "abschuss"
+                }
+              },
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.feuer_halt:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:ops.feuer_halt:taste"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.halt"
             }
           ]
         }
@@ -1294,7 +1806,15 @@
           "oda": "@reparatur.start"
         },
         {
-          "at": 50,
+          "at": 6.5,
+          "oda": "@reparatur.start2"
+        },
+        {
+          "at": 12.5,
+          "oda": "@reparatur.start3"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "any": [
@@ -1317,7 +1837,7 @@
           "garantie": "hinweis"
         },
         {
-          "at": 56,
+          "at": 26,
           "if": {
             "not": {
               "any": [
@@ -1338,6 +1858,53 @@
           },
           "oda": "@h.reparieren2",
           "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:tech.reparieren:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:tech.reparieren:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "repariert:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "repariert:taste"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.reparatur"
+            }
+          ]
         }
       ],
       "objectives": [
@@ -1487,9 +2054,35 @@
           "oda": "@sprung.start2"
         },
         {
-          "at": 120,
+          "at": 12.5,
+          "oda": "@sprung.start3"
+        },
+        {
+          "at": 18.5,
+          "oda": "@sprung.start4"
+        },
+        {
+          "at": 20,
           "if": {
             "all": [
+              {
+                "not": {
+                  "any": [
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:nav.sprung:menu"
+                      }
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "bot_befehl:nav.sprung:taste"
+                      }
+                    }
+                  ]
+                }
+              },
               {
                 "not": {
                   "all": [
@@ -1548,13 +2141,29 @@
               }
             ]
           },
-          "oda": "@h.schnell",
+          "oda": "@h.sprungziel2",
           "garantie": "hinweis"
         },
         {
-          "at": 126,
+          "at": 20,
           "if": {
             "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:taste"
+                    }
+                  }
+                ]
+              },
               {
                 "not": {
                   "all": [
@@ -1613,7 +2222,169 @@
               }
             ]
           },
-          "oda": "@h.schnell2",
+          "oda": "@h.sprung",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 110,
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "schnellsprung"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "sprung"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "oda": "@e.verfehlt",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 116,
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "schnellsprung"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "sprung"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "oda": "@e.verfehlt2",
           "garantie": "hinweis"
         },
         {
@@ -1676,70 +2447,7 @@
               }
             ]
           },
-          "oda": "@h.schnell",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 246,
-          "if": {
-            "all": [
-              {
-                "all": [
-                  {
-                    "any": [
-                      {
-                        "check": {
-                          "name": "training_ziel",
-                          "id": "bot_befehl:nav.sprung:menu"
-                        }
-                      },
-                      {
-                        "check": {
-                          "name": "training_ziel",
-                          "id": "bot_befehl:nav.sprung:taste"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "check": {
-                      "name": "training_ziel",
-                      "id": "sprung"
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "all": [
-                    {
-                      "any": [
-                        {
-                          "check": {
-                            "name": "training_ziel",
-                            "id": "bot_befehl:nav.sprung:menu"
-                          }
-                        },
-                        {
-                          "check": {
-                            "name": "training_ziel",
-                            "id": "bot_befehl:nav.sprung:taste"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "check": {
-                        "name": "training_ziel",
-                        "id": "schnellsprung"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          "oda": "@h.schnell2",
+          "oda": "@e.schnell",
           "garantie": "hinweis"
         },
         {
@@ -1802,11 +2510,224 @@
               }
             ]
           },
-          "oda": "@h.normal",
+          "oda": "@e.normal",
           "garantie": "hinweis"
         }
       ],
       "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:menu"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "bot_befehl:nav.sprung:taste"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "schnellsprung"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "sprung"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.sprung"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "bot_befehl:nav.sprung:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "bot_befehl:nav.sprung:taste"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "schnellsprung"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "sprung"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.normal"
+            }
+          ]
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "bot_befehl:nav.sprung:menu"
+                        }
+                      },
+                      {
+                        "check": {
+                          "name": "training_ziel",
+                          "id": "bot_befehl:nav.sprung:taste"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "sprung"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:menu"
+                          }
+                        },
+                        {
+                          "check": {
+                            "name": "training_ziel",
+                            "id": "bot_befehl:nav.sprung:taste"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "check": {
+                        "name": "training_ziel",
+                        "id": "schnellsprung"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@a.schnell"
+            }
+          ]
+        },
         {
           "if": {
             "all": [
@@ -1953,54 +2874,79 @@
   "texte": {
     "buch.briefing": "Captain-Training: Du führst Livia (Navigation), Cassius (Ops) und Titus (Technik) mit Befehlstafel und Direkttasten.",
     "buch.belohnung": "Abzeichen Captain",
-    "stand.start": "Captain-Training: Du führst Livia (Navigation), Cassius (Ops) und Titus (Technik).",
-    "stand.start2": "Befehle über die Befehlstafel (B) und Direkttasten. Erst die Grundlagen im Stand.",
-    "kurs.start": "Navigation: Livia fliegt, wohin du sie schickst (Befehlstafel B, Navigation).",
+    "stand.start": "Willkommen an Bord, Captain. Du führst Livia (Navigation), Cassius (Ops) und Titus (Technik).",
+    "stand.start2": "Die Crew hört auf die Befehlstafel (B) und die Direkttasten. Erst üben wir die Grundlagen im Stand.",
+    "stand.start3": "Wir beginnen mit dem Sprungziel: Reiter 2 (Sternkarte), Sektor anklicken, Enter.",
+    "h.sprungziel": "Sprungziel: Reiter 2 (Sternkarte) der Captain-Konsole, Sektor anklicken, Enter. Das Ziel brauchen wir später.",
+    "h.marker": "Jetzt der Marker: Reiter 3 (Lagekarte), eine leere Stelle anklicken. Dorthin schickt Livia gleich das Schiff.",
+    "h.tab": "Zuletzt Tab: erst zum Steuer, dann weiter zurück zum Captain. Vorher Allstopp, das Schiff steht ja.",
+    "h.tab2": "Wer am Steuer steht, verdrängt Livia: ihr Kurs ist weg und das Schiff läuft weiter. Darum Allstopp vorher.",
+    "e.marker": "Der Marker fehlt noch: Reiter 3 (Lagekarte), leere Stelle anklicken, ein Stück vom Schiff entfernt.",
+    "e.tab": "Fehlt nur noch Tab: einmal rund bis zum Steuer und zurück zum Captain.",
+    "kurs.start": "Navigation: Livia fliegt, wohin du sie schickst, und bremst vor dem Ziel von selbst.",
+    "kurs.start2": "Gib ihr den Kurs: Tafel B, Navigation, Kurs, die Markierung. Die Marke hast du eben gesetzt.",
+    "a.anflug": "Livia fliegt los. Wir sehen zu: Sie bremst vor der Marke von selbst, du musst nichts tun.",
+    "a.stopp": "Marke erreicht. Jetzt sichern wir das Schiff: Shift+X oder Tafel B, Navigation, Alle Maschinen stopp.",
+    "h.kurs": "Noch kein Kurs? B drücken: Tafel B, Navigation, Kurs, die Markierung. Ohne Marker (Reiter 3) hätte Livia kein Ziel.",
+    "h.anflug": "Das dauert, Livia fliegt vorsichtig. Kommt sie gar nicht an: Marke neu setzen (Reiter 3), Kurs noch einmal geben.",
+    "h.anflug2": "Den Kurs gibst du genauso wie eben. Die neue Marke ersetzt die alte.",
+    "e.stopp": "Das Schiff läuft noch. Stopp: Shift+X oder Tafel B, Navigation, Alle Maschinen stopp.",
     "ziele.start": "Zwei Störrelais stehen still bei der Station und schießen nie. Cassius feuert erst auf dein Kommando.",
-    "kampf.start": "Kampf: Livia bringt das Schiff in Reichweite, Cassius schießt auf dein Kommando.",
-    "reparatur.start": "Mehrere Systeme sind beschädigt. Titus repariert von selbst, du bestimmst die Reihenfolge.",
-    "reparatur.nochmal": "Titus war schneller. Noch einmal: mehrere Systeme beschädigt, wähle eines für Titus.",
-    "sprung.start": "Zum Schluss Sprünge: ein Schnellsprung über mehrere Sektoren, ein normaler in einen Nachbarsektor.",
-    "sprung.start2": "Der Sprungbefehl geht nur über Befehlstafel oder Taste, nicht per Sprache.",
-    "ende": "Alle Aufgaben erledigt.",
-    "ziel.sprungziel": "Sprungziel wählen (Reiter 2, Sternkarte)",
-    "ziel.marker": "Marker setzen (Reiter 3, Lagekarte anklicken)",
-    "ziel.tab": "Tab zum Steuer und zurück (vorher Allstopp)",
-    "ziel.kurs": "Livia: Kurs auf die Markierung (Tafel oder Taste)",
-    "ziel.anflug": "Das Schiff erreicht die Markierung",
-    "ziel.stopp": "Livia: Alle Maschinen stopp (Shift+X oder Tafel)",
-    "ziel.ziel1": "Cassius: ein Störrelais anvisieren („Ziel markieren“)",
-    "ziel.scan": "Cassius: Scan befehlen (das Ziel muss in Reichweite sein)",
-    "ziel.ziel2": "Cassius: auch das andere Störrelais anvisieren",
-    "ziel.abstand": "Livia: Abstand zum Ziel befehlen (für den Schussbogen)",
-    "ziel.frei": "Cassius: Feuer frei (Shift+F oder Tafel)",
-    "ziel.abschuss": "Ein Störrelais abschießen",
-    "ziel.halt": "Cassius: Feuer einstellen (Shift+G oder Tafel)",
-    "ziel.reparieren": "Titus: ein beschädigtes System reparieren (bis es heil ist)",
-    "ziel.status": "Statusbericht abfragen (Shift+S), freiwillig",
-    "ziel.automatik": "Automatik: Bots zurück auf Standard, freiwillig",
-    "ziel.gespraech": "Mit einem Bot reden (Ö tippen, Ä sprechen), freiwillig",
-    "ziel.schnell": "Schnellsprung: Route über mehrere Sektoren, Livia: Sprung (Tafel/Taste)",
-    "ziel.normal": "Normaler Sprung in einen Nachbarsektor, Livia: Sprung (Tafel/Taste)",
-    "h.sprungziel": "Sprungziel: Reiter 2 (Sternkarte) der Captain-Konsole, Sektor wählen, Enter.",
-    "h.marker": "Marker: Reiter 3 (Lagekarte), leere Stelle anklicken, ein Stück vom Schiff entfernt.",
-    "h.tab": "Tab wechselt die Station: erst zum Steuer, dann weiter zurück zum Captain. Vorher Allstopp.",
-    "h.tab2": "Wer am Steuer steht, verdrängt Livia: ihr Kurs ist weg und das Schiff läuft weiter.",
-    "h.kurs": "Kurs: Tafel B, Navigation, Kurs, „die Markierung“. Ohne Marker hat Livia kein Ziel.",
-    "h.anflug": "Livia ist unterwegs. Etwas Geduld, das Schiff bremst vor der Marke von selbst.",
-    "h.anflug2": "Kommt es nicht an: Marke neu setzen (Reiter 3), dann den Kurs noch einmal geben.",
-    "h.stopp": "Stopp: Shift+X oder Tafel B, Navigation, Alle Maschinen stopp.",
-    "h.ziel1": "Ziel: in der Lagekarte (Reiter 3) ein Störrelais anklicken, dann Tafel B, Ops, Ziel markieren.",
-    "h.scan": "Scan: braucht Reichweite. Erst Livia näher ran, dann Tafel B, Ops, Scannen.",
+    "ziele.start2": "Erst anvisieren: Relais in der Lagekarte (Reiter 3) anklicken, dann Tafel B, Ops, Ziel markieren.",
+    "a.ziel2": "Eins ist erfasst. Jetzt das andere: Relais anklicken, dann wieder Tafel B, Ops, Ziel markieren.",
+    "h.ziel1": "Noch nichts anvisiert? Relais in Reiter 3 anklicken, dann Tafel B, Ops, Ziel markieren.",
     "h.ziel2": "Anderes Relais: in der Lagekarte anklicken, dann wieder Tafel B, Ops, Ziel markieren.",
-    "h.abstand": "Livia muss Cassius in den Schussbogen bringen: Tafel B, Navigation, Abstand, das Ziel.",
-    "h.frei": "Feuer frei: Shift+F oder Tafel B, Ops, Feuer frei. Bis dahin schießt Cassius nicht.",
-    "h.abschuss": "Kein Treffer? Cassius schießt nur im Bogen: Livia näher ran lassen (Abstand, kleinerer Wert).",
-    "h.halt": "Feuer einstellen: Shift+G oder Tafel B, Ops, Feuer einstellen.",
-    "h.reparieren": "Titus: Tafel B, Technik, Reparieren, ein System, das noch beschädigt ist.",
-    "h.reparieren2": "Ein System, das Titus schon repariert hat, zählt nicht.",
-    "h.schnell": "Schnellsprung: Reiter 2 (Sternkarte), einen Sektor über mindestens zwei Sprünge wählen, z. B. Boje B-7.",
-    "h.schnell2": "Dann Enter, danach Tafel B oder Taste, Navigation, Sprung (nicht sprechbar).",
-    "h.normal": "Normaler Sprung: einen Nachbarsektor wählen (Reiter 2, Enter), dann Tafel B, Navigation, Sprung."
+    "e.ziel2": "Das zweite Relais fehlt noch. Du brauchst beide, damit du später wählen kannst, worauf Cassius schießt.",
+    "kampf.start": "Kampf: Livia bringt das Schiff in Reichweite, Cassius schießt auf dein Kommando.",
+    "kampf.start2": "Erst in den Schussbogen: Tafel B, Navigation, Abstand, zum Ziel. Sonst ist Cassius außer Reichweite.",
+    "a.scan": "Livia fliegt hin. Ist das Ziel in Reichweite, scannt Cassius: Tafel B, Ops, Scannen.",
+    "a.frei": "Scan steht. Jetzt dein Kommando: Shift+F oder Tafel B, Ops, Feuer frei. Vorher schießt Cassius nie.",
+    "a.abschuss": "Cassius schießt. Treffer gibt es nur im Bogen: Hält Livia zu weit weg, den Abstand kleiner wählen.",
+    "a.halt": "Getroffen! Jetzt Feuer einstellen: Shift+G oder Tafel B, Ops, Feuer einstellen. Sonst schießt Cassius weiter.",
+    "h.abstand": "Livia muss uns in den Schussbogen bringen: Tafel B, Navigation, Abstand, zum Ziel.",
+    "h.scan": "Scan braucht Reichweite. Livia bringt uns hin, dann Tafel B, Ops, Scannen.",
+    "h.frei": "Bis zu deinem Kommando schießt Cassius nicht: Shift+F oder Tafel B, Ops, Feuer frei.",
+    "e.abschuss": "Kein Treffer? Cassius schießt nur im Bogen: Livia näher ran lassen (Abstand, kleinerer Wert).",
+    "e.halt": "Feuer einstellen: Shift+G oder Tafel B, Ops, Feuer einstellen.",
+    "reparatur.start": "Mehrere Systeme sind beschädigt. Titus repariert von selbst, du bestimmst die Reihenfolge.",
+    "reparatur.start2": "Sag Titus, was zuerst dran ist: Tafel B, Technik, Reparieren, Antrieb, oder ein anderes beschädigtes System.",
+    "reparatur.start3": "Danach, freiwillig: Shift+S (Statusbericht) und Tafel B, Alle, Automatik.",
+    "reparatur.nochmal": "Titus war schneller. Noch einmal: mehrere Systeme beschädigt, wähle eines für Titus.",
+    "a.reparatur": "Titus legt los und schweißt eins nach dem anderen. Wir warten, bis das System wieder läuft.",
+    "h.reparieren": "Noch kein Befehl? Tafel B, Technik, Reparieren, Antrieb, ein System, das beschädigt ist.",
+    "h.reparieren2": "Ein System, das Titus schon repariert hat, zählt nicht. Es muss noch beschädigt sein.",
+    "sprung.start": "Zum Schluss springen wir. Faltsprung: ein Hop in den Nachbarsektor. Schnellsprung: mehrere Hops am Stück.",
+    "sprung.start2": "Erst das Ziel: Reiter 2 (Sternkarte), Sektor wählen, Enter. Boje B-7 liegt zwei Hops weit, das gibt den Schnellsprung.",
+    "sprung.start3": "Dann springt Livia: Shift+J oder Tafel B, Navigation, Sprung. Sie fliegt zum Sprungring und lädt dort 8 s.",
+    "sprung.start4": "Die Tafel springt ohne Rückfrage, eine bewusste Eingabe braucht keine. Per Sprache fragt Livia vorher nach.",
+    "a.sprung": "Livia fliegt zum Sprungring und lädt den Antrieb. Wir warten, bis der Sprung läuft, das dauert bis zu einer Minute.",
+    "a.normal": "Das war der Schnellsprung: mehrere Hops am Stück. Jetzt ein einzelner Faltsprung: ein Nachbarsektor als Ziel.",
+    "a.schnell": "Faltsprung geschafft. Jetzt die Route: ein Ziel über mindestens zwei Hops wählen, B-7 vom Hafen aus.",
+    "h.sprungziel2": "Wir brauchen erst ein Ziel: Reiter 2 (Sternkarte), Sektor anklicken, Enter. Danach der Sprungbefehl.",
+    "h.sprung": "Livia lädt den Antrieb am Sprungring, 8 s. Danach springen wir. Ein Faltsprung dauert, der Schnellsprung hält nicht an.",
+    "e.verfehlt": "Springt Livia nicht? Ziel noch einmal wählen (Reiter 2), dann zum Ring: Tafel B, Navigation, Kurs, nächste Boje.",
+    "e.verfehlt2": "Die Randpfeile nennen den Sektor hinter jeder Boje, nächste ist nicht immer richtig. Am Ring: Shift+J.",
+    "e.schnell": "Schnellsprung: Sternkarte (Reiter 2), einen Sektor über mindestens zwei Hops wählen, z. B. Boje B-7, Enter.",
+    "e.normal": "Faltsprung: einen Nachbarsektor wählen (Reiter 2, Enter). Am Ring nutzt Livia das Ziel des Rings.",
+    "ende": "Alle Aufgaben erledigt. Gut gemacht, Captain: Deine Crew folgt dir.",
+    "ziel.sprungziel": "Sprungziel: Reiter 2, Sektor, Enter",
+    "ziel.marker": "Marker: Reiter 3, Lagekarte anklicken",
+    "ziel.tab": "Tab zum Steuer und zurück (vorher Allstopp)",
+    "ziel.kurs": "Tafel B, Navigation, Kurs, die Markierung",
+    "ziel.anflug": "Das Schiff erreicht die Markierung",
+    "ziel.stopp": "Stopp: Shift+X oder Tafel B, Navigation",
+    "ziel.ziel1": "Relais klicken, Tafel B, Ops, Ziel markieren",
+    "ziel.scan": "Scan befehlen: Tafel B, Ops, Scannen",
+    "ziel.ziel2": "Anderes Relais, Tafel B, Ops, Ziel markieren",
+    "ziel.abstand": "Livia: Abstand zum Ziel befehlen",
+    "ziel.frei": "Feuer frei: Shift+F oder Tafel B, Ops",
+    "ziel.abschuss": "Ein Störrelais abschießen",
+    "ziel.halt": "Feuer einstellen: Shift+G oder Tafel B",
+    "ziel.reparieren": "Tafel B, Technik, Reparieren, Antrieb",
+    "ziel.status": "Statusbericht abfragen: Shift+S",
+    "ziel.automatik": "Automatik: Tafel B, Alle, Automatik",
+    "ziel.gespraech": "Mit einem Bot reden: Ö tippen, Ä sprechen",
+    "ziel.schnell": "Schnellsprung: Ziel B-7, dann Shift+J",
+    "ziel.normal": "Faltsprung zum Nachbarn: Shift+J"
   }
 }
