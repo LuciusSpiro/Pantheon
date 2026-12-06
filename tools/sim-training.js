@@ -22,6 +22,7 @@ const Interior = require('../server/sim/interior.js');
 const Sprung = require('../server/sim/sprung.js');
 const Training = require('../server/sim/training.js');
 const Erk = require('../server/sim/training-erkennung.js');
+const Drift = require('../shared/drift.js');
 const BotSpieler = require('../server/bots/spieler.js');
 const { makeRng } = require('../server/util.js');
 
@@ -71,44 +72,85 @@ const bereit = (P) => !!P.g.ship.jump.ready;
 // Aktion höchstens alle `sek` Spielsekunden (ein Mensch tippt nicht 30-mal pro Sekunde)
 function gedrosselt(S, schluessel, g, sek, f) { if (g.time - (S[schluessel] || -99) >= sek) { S[schluessel] = g.time; f(); } }
 
-// ---------- Skript Fliegen: folgt der Checkliste Schritt für Schritt ----------
+// ---------- Skript Fliegen (TRA-03 P2a): spielt die Lektionsreihe im Normalfall ----------
+// Slalom fliegen (Wegpunkte durch die Tormitten), rechtzeitig rollen, F/G an den richtigen Ringen, andocken. Wie ein Mensch liest er das Spiel (Position, Brocken, Sprungbereitschaft) und folgt dem Schritt des Buchs.
+// Optionen je Lektion (Paket 2b spielt Fehlerwege und Varianten darüber): S.opt = o.optionen, z. B. { l3: { ohneRolle: 2 } } (die ersten 2 Versuche ohne Rolle).
+const opt = (S, lektion, schluessel, standard) => (S.opt && S.opt[lektion] && S.opt[lektion][schluessel] !== undefined ? S.opt[lektion][schluessel] : standard);
+// Wegpunkte der Reihe nach anfliegen (S[key] = Index): ein Punkt ist erledigt, wenn das Schiff ihm nahe kommt oder ihn auf dem Weg vom vorigen Punkt passiert hat; true, sobald der letzte erreicht ist
+function wegpunkte(P, S, key, pts, o) {
+  const s = P.g.ship; if (S[key] == null) S[key] = 0;
+  const r = (o && o.r) || 80;
+  const passiert = (i) => { if (i === 0) return false; const a = pts[i - 1], b = pts[i]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return ((s.x - b[0]) * (b[0] - a[0]) + (s.y - b[1]) * (b[1] - a[1])) / l > 0; };
+  while (S[key] < pts.length - 1 && (dist(s.x, s.y, pts[S[key]][0], pts[S[key]][1]) < r || passiert(S[key]))) S[key]++;
+  const p = pts[S[key]];
+  ansteuern(P, p[0], p[1], o);
+  return S[key] >= pts.length - 1 && dist(s.x, s.y, p[0], p[1]) < ((o && o.r) || 80);
+}
+const satz = (name) => Training.TRAININGSMODI.training_fliegen.brocken.hafen[name];
+// Slalom: erst um die Gasse herum nach Osten, dann gerade (y = Mittelwert der Tormitten, in jedem Tor mit Luft) von Ost nach West durch alle Tore
+function slalomPunkte() {
+  const sd = satz('slalom'); const b = (id) => sd.brocken.find((a) => a.id === id);
+  const mitten = sd.tore.map(([p, q]) => [(b(p).x + b(q).x) / 2, (b(p).y + b(q).y) / 2]);
+  const y = Math.round(mitten.reduce((s, m) => s + m[1], 0) / mitten.length);
+  return [[1000, 1000], [1450, 1010], [1950, 900], [1950, y], [1850, y]].concat(mitten.map((m) => [m[0], y]), [[mitten[4][0] - 150, y]]);
+}
+function slalom(P, S) { wegpunkte(P, S, 'sl', S.slPunkte || (S.slPunkte = slalomPunkte()), { stufe: 3, r: 45 }); }
+// Ausweichen: hinter die Startlinie, dann mit 3/4 nach Osten; die Rolle, wenn der Übungsbrocken keine ~170 mehr vor dem Bug liegt, weg von der Seite, auf der er gerade steht
+function ausweichen(P, S) {
+  const g = P.g; const s = g.ship; const T = g.arena.training; const sd = satz('ausweichen'); const A = T.ausw;
+  if (S.aPhase == null || (S.aPhase === 'lauf' && s.x > sd.brocken[0].x + 220)) { S.aPhase = 'weg'; S.aRolle = false; }
+  if (S.aPhase === 'weg') { if (dist(s.x, s.y, 760, 720) < 110 && S.aWeg) { S.aPhase = 'lauf'; S.aRolle = false; } else { S.aWeg = true; ansteuern(P, 760, 720, { stufe: 3 }); return; } }
+  ansteuern(P, 1950, sd.start.y, { stufe: 4 });
+  if (A && A.z === 'laeuft' && !S.aRolle) {
+    const u = Drift.jetzt(g.space.asteroids, g.time).find((o) => o.id === sd.uebung);
+    const dx = u.x - s.x; const seite = u.y - s.y;   // seite > 0: der Brocken steht südlich (y wächst nach unten)
+    if (dx < 170 && dx > -40) {
+      S.aRolle = true; S.aVersuch = (S.aVersuch || 0) + 1;
+      if (S.aVersuch > opt(S, 'l3', 'ohneRolle', 0)) P.cmd({ c: 'helm.dodge', dir: (seite > 0 ? -1 : 1) * (Math.cos(s.angle) >= 0 ? 1 : -1) });
+    }
+  }
+  if (!A || A.z !== 'laeuft') S.aRolle = false;
+}
 const ZUGEHOERIG = {   // je Buchschritt: was der Mensch jetzt tippt
-  a_hoch(P, S) {   // Platz nehmen, W (legt ab), dann vom Liegeplatz wegfliegen
+  l1_hoch(P, S) {   // Platz nehmen, W (legt ab), dann vom Liegeplatz wegfliegen
     P.sitz('helm');
     if (P.g.ship.docked) gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 }));
     else ansteuern(P, 1300, 760, { stufe: 3 });
   },
-  a_runter(P, S) { gedrosselt(S, 's', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: -1 })); },
-  a_ruder(P, S) { P.cmd({ c: 'helm.input', turn: S.richtung, thrust: 0 }); },
-  a_stopp(P, S) { halt(P); gedrosselt(S, 'x', P.g, 1, () => P.cmd({ c: 'helm.stop' })); },
-  a_rolle(P, S) { gedrosselt(S, 'r', P.g, 1, () => P.cmd({ c: 'helm.dodge', dir: S.richtung })); },
-  a_station(P, S) {   // erst weit weg (Ostseite des Hafens), dann wieder an die Station heran
+  l1_runter(P, S) { gedrosselt(S, 's', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: -1 })); },
+  l1_ruder(P, S) { P.cmd({ c: 'helm.input', turn: S.richtung, thrust: 0 }); },
+  l1_stopp(P, S) {   // mindestens 400 von der Station weg (Hafen-Ostseite), dann Allstopp und stehen bleiben
     const st = station(P); const s = P.g.ship;
-    if (!S.weg && dist(s.x, s.y, st.x, st.y) > 650) S.weg = true;
-    if (!S.weg) ansteuern(P, 1300, 760, { stufe: 4 });
-    else { const d = dist(s.x, s.y, st.x, st.y); ansteuern(P, st.x + 150, st.y, { stufe: 4, langsamAb: 300, maxSpeed: 40 }); if (d < 240) P.cmd({ c: 'helm.stop' }); }
+    if (!S.stoppFern && dist(s.x, s.y, st.x, st.y) < 480) ansteuern(P, 1150, 860, { stufe: 3 });
+    else { S.stoppFern = true; halt(P); gedrosselt(S, 'x', P.g, 1, () => P.cmd({ c: 'helm.stop' })); }
   },
-  b_sprungpunkt(P, S) { const p = Sprung.sprungpunkt(P.g, '0207'); ansteuern(P, p.x, p.y, { stufe: 4, langsamAb: 400, maxSpeed: 40 }); },   // Faltsprung der Übung: Vaelen-Karawane (0207), nicht der Splittergürtel
-  b_falt(P, S) { halt(P); if (bereit(P)) gedrosselt(S, 'f', P.g, 1, () => P.cmd({ c: 'helm.jump' })); },
-  b_zurueck(P, S) { if (bereit(P)) gedrosselt(S, 'f', P.g, 1, () => P.cmd({ c: 'helm.jump' })); },
-  b_schnell(P, S) {   // Ankunft im Hafen ist auf der Seite der Karawane: erst zur Sprungboje Richtung Gürtel (0306), dann G
+  l2_tor1: slalom, l2_tor2: slalom, l2_tor3: slalom, l2_tor4: slalom, l2_tor5: slalom,
+  l3_start: ausweichen, l3_fehl: ausweichen, l3_versuch: ausweichen,
+  l4_ring(P, S) { const p = Sprung.sprungpunkt(P.g, '0207'); ansteuern(P, p.x, p.y, { stufe: 4, langsamAb: 400, maxSpeed: 40 }); },   // Faltsprung der Übung: Vaelen-Karawane (0207), nicht der Splittergürtel
+  l4_falt(P, S) { halt(P); if (bereit(P)) gedrosselt(S, 'f', P.g, 1, () => P.cmd({ c: 'helm.jump' })); },
+  l4_zurueck(P, S) { if (bereit(P)) gedrosselt(S, 'f', P.g, 1, () => P.cmd({ c: 'helm.jump' })); },
+  l4_guertel(P, S) { if (bereit(P)) gedrosselt(S, 'f', P.g, 1, () => P.cmd({ c: 'helm.jump' })); },
+  l5_hin(P, S) {   // Ankunft im Hafen ist auf der Seite der Karawane: erst zur Sprungboje Richtung Gürtel (0306), dann G
     const p = Sprung.sprungpunkt(P.g, '0306');
     if (P.g.reise) return;
     if (bereit(P)) { halt(P); gedrosselt(S, 'g', P.g, 1, () => P.cmd({ c: 'helm.schnellsprung' })); } else ansteuern(P, p.x, p.y, { stufe: 4, langsamAb: 400, maxSpeed: 40 });
   },
-  b_rueckflug(P, S) { if (bereit(P) && !P.g.reise) gedrosselt(S, 'g', P.g, 1, () => P.cmd({ c: 'helm.schnellsprung' })); },
-  b_andocken(P, S) {
-    const d = P.g.mission.v; const l = require('../shared/locations.js').get('hafen').scene.dock; const s = P.g.ship;
+  l5_rueck(P, S) { if (bereit(P) && !P.g.reise) gedrosselt(S, 'g', P.g, 1, () => P.cmd({ c: 'helm.schnellsprung' })); },
+  l6_dock(P, S) {
+    const l = require('../shared/locations.js').get('hafen').scene.dock; const s = P.g.ship;
     ansteuern(P, l.x, l.y, { stufe: 4, langsamAb: 330, maxSpeed: 18 });
     if (dist(s.x, s.y, l.x, l.y) < 120 && s.speed > 18) P.cmd({ c: 'helm.stop' });
   },
-  b_ablegen(P, S) { halt(P); gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 })); },
+  l6_ablegen(P, S) { halt(P); gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 })); },
 };
+// Varianten desselben Handelns unter anderem Schritt-Namen (Wiederholungen, Nachholen)
+Object.assign(ZUGEHOERIG, { l4_ring_wieder: ZUGEHOERIG.l4_ring, l5_hin_neu: ZUGEHOERIG.l5_hin, l5_hin_wieder: ZUGEHOERIG.l5_hin, l5_rueck_neu: ZUGEHOERIG.l5_rueck, l5_rueck_wieder: ZUGEHOERIG.l5_rueck,
+  l5_heim: ZUGEHOERIG.l5_rueck, l5_heim_neu: ZUGEHOERIG.l5_rueck, l5_nach_hin: ZUGEHOERIG.l4_guertel, l5_nach_rueck: ZUGEHOERIG.l4_guertel });
 function skriptFliegen(P, S) {
   const id = P.schritt();
-  if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; if (id === 'a_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.weg = false; } }   // neuer Versuch: Skriptzustand zurück
+  if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; if (id === 'l1_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.stoppFern = false; S.sl = null; S.aPhase = null; S.aVersuch = 0; S.aWeg = false; } }   // neuer Versuch: Skriptzustand zurück
   if (P.g.time - S.schrittAb < S.reaktion) return;   // Lesezeit nach jedem neuen Schritt
-  if (id === 'a_ruder' && S.richtung == null) S.richtung = 1;
+  if (id === 'l1_ruder' && S.richtung == null) S.richtung = 1;
   const f = ZUGEHOERIG[id]; if (f) f(P, S);
 }
 
@@ -124,12 +166,12 @@ function lauf(modus, seed, o) {
   const maxS = o.maxS || 2400;
   const P = partie(modus, { seed, bots: K.bots, sprache: o.sprache });
   const rng = makeRng((seed * 2654435761) >>> 0);
-  const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0 };
+  const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: o.optionen || null };
   const g = P.g;
-  const R = { modus, seed, ok: false, grund: '', abzeichen: 0, zeit: 0, schritte: [], schritte2: [], ziele: [], hinweise: [], gegner: 0, brocken: 0, fehler: 0, neustartOk: false, ok2: false, schritteGleich: false };
-  const me0 = g.missionEvent.bind(g); g.missionEvent = (name, d) => { if (name === 'asteroid') R.brocken++; return me0(name, d); };   // jeder Brockentreffer der Lerche
+  const R = { modus, seed, ok: false, grund: '', abzeichen: 0, zeit: 0, schritte: [], schritte2: [], ziele: [], hinweise: [], gegner: 0, brocken: 0, brockenOrte: [], fehler: 0, neustartOk: false, ok2: false, schritteGleich: false };
+  const me0 = g.missionEvent.bind(g); g.missionEvent = (name, d) => { if (name === 'asteroid') { R.brocken++; R.brockenOrte.push(g.mission.state.stage + '@' + Math.round(g.ship.x) + ',' + Math.round(g.ship.y)); } return me0(name, d); };   // jeder Brockentreffer der Lerche
   const hinweisTexte = o.hinweisTexte || hinweisTexteDes(g);
-  let letzter = null; let erfolgT = null; let odaN = 0;
+  let letzter = null; let erfolgT = null; let odaN = 0; let schrittT0 = g.time;   // schrittT0: Beginn des aktuellen Schritts (Hinweise: nach wie vielen Sekunden im Schritt)
   if (K.mensch) P.sitz(K.mensch);
   const t0 = g.time; let zielN = 0;
   while (g.time - t0 < maxS) {
@@ -137,9 +179,9 @@ function lauf(modus, seed, o) {
     g.step();
     const stage = g.mission.state.stage;
     const vers = g.arena && g.arena.training ? g.arena.training.versuch : 0;
-    if (stage !== letzter && (vers === 1 || vers === 2)) { (vers === 1 ? R.schritte : R.schritte2).push({ id: stage, t: +(g.time - t0).toFixed(1) }); letzter = stage; }
+    if (stage !== letzter && (vers === 1 || vers === 2)) { (vers === 1 ? R.schritte : R.schritte2).push({ id: stage, t: +(g.time - t0).toFixed(1) }); letzter = stage; schrittT0 = g.time; }
     if (g.space.enemies.length) R.gegner = Math.max(R.gegner, g.space.enemies.length);
-    for (; odaN < P.odas.length; odaN++) if (hinweisTexte.has(P.odas[odaN].text)) R.hinweise.push({ t: +(P.odas[odaN].t - t0).toFixed(1), text: P.odas[odaN].text });
+    for (; odaN < P.odas.length; odaN++) if (hinweisTexte.has(P.odas[odaN].text)) R.hinweise.push({ t: +(P.odas[odaN].t - t0).toFixed(1), nach: +(P.odas[odaN].t - schrittT0).toFixed(1), schritt: letzter, text: P.odas[odaN].text });
     const T = g.arena && g.arena.training;
     if (T && T.versuch === 1 && Erk.ziele(g).length !== zielN) { zielN = Erk.ziele(g).length; R.ziele = Erk.ziele(g).slice(); }
     if (T && T.versuch === 1 && T.gemeldet && erfolgT == null) { erfolgT = g.time; R.zeit = +(g.time - t0).toFixed(1); R.ok = true; R.abzeichen = P.abzeichen().length; R.zieleAmEnde = Erk.ziele(g).slice(); }
@@ -181,8 +223,8 @@ function main(argv) {
   const maxS = Number(arg('--max-s', 2400));
   const t0 = Date.now();
   const alle = [];
-  for (const s of seeds) { const R = lauf(modus, s, { maxS }); alle.push(R); console.log(zeile(R)); if (argv.includes('--verbose')) { console.log('   schritte ' + R.schritte.map((x) => x.id + '@' + x.t).join(' ')); for (const h of R.hinweise) console.log('   HINWEIS ' + h.t + ' s: ' + h.text); } }
-  const ok = alle.filter((R) => R.ok && R.abzeichen === 1 && R.neustartOk && R.ok2 && R.schritteGleich && R.gegner === 0 && R.brocken === 0 && R.fehler === 0 && R.hinweise.length === 0).length;
+  for (const s of seeds) { const R = lauf(modus, s, { maxS }); alle.push(R); console.log(zeile(R)); if (argv.includes('--verbose')) { console.log('   schritte ' + R.schritte.map((x) => x.id + '@' + x.t).join(' ')); if (R.brockenOrte.length) console.log('   BROCKEN ' + R.brockenOrte.join(' ')); for (const h of R.hinweise) console.log('   HINWEIS ' + h.t + ' s (' + h.schritt + ' +' + h.nach + ' s): ' + h.text); } }
+  const ok = alle.filter((R) => R.ok && R.abzeichen === 1 && R.neustartOk && R.ok2 && R.schritteGleich && R.gegner === 0 && R.brocken === 0 && R.fehler === 0 && R.hinweise.every((h) => h.nach >= 19.5)).length;   // TRA-03 P2a: Hinweise gehören zum Buch (20 s nach Schrittstart), vorher darf keiner kommen
   const zeiten = alle.filter((R) => R.ok).map((R) => R.zeit).sort((a, b) => a - b);
   console.log(`\n${modus}: n = ${alle.length} Seeds, sauber durchgespielt ${ok}/${alle.length}; Spielzeit bis Abzeichen min ${zeiten[0]} / Median ${zeiten[Math.floor(zeiten.length / 2)]} / max ${zeiten[zeiten.length - 1]} s; Rechenzeit ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   process.exit(ok === alle.length ? 0 : 1);

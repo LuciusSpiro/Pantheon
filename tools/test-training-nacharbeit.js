@@ -6,7 +6,7 @@
 //   W3  Ein Mensch    Training mit zwei Menschen: Start abgelehnt, Lobby intakt; vorbelegte Bots in falscher Reihenfolge: Livia/Navigation, Cassius/Ops, Titus/Technik
 //   W4  Reparatur     der Wächter beschädigt neu, solange das Ziel offen ist (Sackgasse nach den drei festen Timern)
 //   N1  Sprachwahl    Captain mit Sprache: nach „Partie beenden“ bleibt die Wahl für den nächsten Start
-//   N2  Hinweise      h.reparieren feuert nicht, wenn der Befehl schon gegeben ist; b_schnell / b_rueckflug warten 90 s
+//   N2  Hinweise      h.reparieren feuert nicht, wenn der Befehl schon gegeben ist; jeder Hinweis des Fliegen-Buchs wartet mindestens 20 s im Schritt (früher b_schnell / b_rueckflug 90 s, TRA-03 P2a)
 //   N5  Weltstand     gewählter Weltstand: das Training legt keine Bots an
 const CONFIG = require('../shared/config.js');
 const { Game } = require('../server/game.js');
@@ -201,11 +201,16 @@ section('N2 Hinweise nur bei Hängern', () => {
   const text = Gen.buch('tafel').texte['h.reparieren'];
   ok(!P.odas.includes(text), 'Befehl gegeben: der Hinweis h.reparieren feuert nicht');
   const fl = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'content', 'regiebuecher', 'tra_fliegen.regiebuch.json'), 'utf8'));
-  for (const id of ['b_schnell', 'b_rueckflug']) {
+  // TRA-03 P2a: Bedeutungswechsel. Früher warteten b_schnell/b_rueckflug 90 s (lange Lektion mit Ladezeit); jetzt gilt für jeden Schritt die Regel
+  // „kein Hinweis vor 20 s im Schritt“ (Begleitung statt Drängen). Geprüft wird die Regel für alle Hinweise der Lektionsreihe, die Schnellsprung-Lektion zuerst.
+  for (const id of ['l5_hin', 'l5_rueck']) {
     const st = fl.steps.find((s) => s.id === id);
     const t = st.timers.find((x) => x.garantie === 'hinweis');
-    ok(t && t.at >= 90, id + ': Hinweis frühestens nach 90 s (' + (t && t.at) + ')');
+    ok(t && t.at >= 20, id + ': Hinweis frühestens nach 20 s (' + (t && t.at) + ')');
   }
+  const frueh = [];
+  for (const st of fl.steps) for (const t of st.timers || []) if (/^@hinweis\./.test(t.oda || '') && t.at < 20) frueh.push(st.id + ':' + t.oda);
+  ok(frueh.length === 0, 'kein Hinweis des Fliegen-Buchs vor 20 s im Schritt (' + frueh.join(', ') + ')');
 });
 
 // ---------- N5 ----------

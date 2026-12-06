@@ -1,6 +1,6 @@
 {
   "$schema": "../regiebuch/regiebuch.schema.json",
-  "_kommentar": "TRA-04 C: ERZEUGT von tools/gen-tra-fliegen.js (nicht von Hand ändern; node tools/gen-tra-fliegen.js). TRA-01 D: Training Fliegen (Abzeichen Fliegen), kopf.art intern: nie im Angebotsbrett, nie in der Kampagne. Rahmen und Start in server/sim/training.js (Tabelle TRAININGSMODI: vorerkunden, reise). Ein Schritt je Ziel, jeder Schritt zeigt die ganze Checkliste (Abschnitt A: Steuer im Hafen, B: Sprünge und Andocken); erreichte Ziele bleiben abgehakt (training_ziel ist dauerhaft). Der Hinweis-Timer eines Schritts zählt ab dem Schrittstart, also ab dem letzten erreichten Ziel: er feuert nur, wenn der Spieler dort hängt. Das Sprungziel setzt der Modus (training_sprungziel). Gegnerfrei: im Hafen, bei der Vaelen-Karawane (Faltsprung der Übung), bei B-7 und im Splittergürtel (nur Zwischenhalt des Schnellsprungs, kein Aufenthalt) spawnt nichts, Brocken treffen im Zwischenhalt nicht (gemessen, tools/test-training-fliegen.js); die Tabelle schaltet das Abfangen im Schnellsprung ab.",
+  "_kommentar": "TRA-04 C / TRA-03 P2a: ERZEUGT von tools/gen-tra-fliegen.js (nicht von Hand ändern; node tools/gen-tra-fliegen.js). TRA-01 D: Training Fliegen (Abzeichen Fliegen), kopf.art intern: nie im Angebotsbrett, nie in der Kampagne. Rahmen und Start in server/sim/training.js (Tabelle TRAININGSMODI: vorerkunden, reise, brocken, brockenSchaden, odaKommentareAus). Lektionsreihe mit Ausbilder-Stimme (der Ausbilder ist ODA): L1 Ablegen und Gefühl fürs Schiff, L2 Slalom, L3 Ausweichen, L4 Faltsprung, L5 Schnellsprung, L6 Rückkehr. Ein Schritt je Ziel, jeder Schritt zeigt die ganze Checkliste seiner Lektion; erreichte Ziele bleiben abgehakt (training_ziel ist dauerhaft) und bekommen eine Bestätigung des Ausbilders (ok.*). Jede Lektion beginnt mit einer Ansage (Timer bis 1 s), der Hinweis-Timer eines Schritts zählt ab dem Schrittstart (20 s) und begleitet nur, wenn das Ziel fehlt. Brockensätze und Satzwechsel an den Lektionsgrenzen (training_brocken). Das Sprungziel setzt der Modus (training_sprungziel). Schnellsprung zählt nur über das Ziel schnellsprung, nie über den Ortswechsel. Gegnerfrei: im Hafen, bei der Vaelen-Karawane (Faltsprung der Übung), bei B-7 und im Splittergürtel (nur Zwischenhalt des Schnellsprungs, kein Aufenthalt) spawnt nichts; die Tabelle schaltet das Abfangen im Schnellsprung ab und hält Brocken schildschonend.",
   "format": "regiebuch/1",
   "id": "tra_fliegen",
   "kopf": {
@@ -12,10 +12,12 @@
   },
   "erwartet": {
     "trainingFertig": false,
-    "hafenWeit": false,
-    "faltOk": false,
-    "schnellOk": false,
-    "dockOk": false
+    "hinOk": false,
+    "dockOk": false,
+    "slalomTreffer": false,
+    "fehl1": false,
+    "fehl2": false,
+    "fehl3": false
   },
   "buch": {
     "von": [
@@ -36,32 +38,31 @@
   },
   "steps": [
     {
-      "id": "a_hoch",
+      "id": "l1_hoch",
       "loc": "hafen",
+      "enter": [
+        {
+          "do": "training_brocken",
+          "satz": "keine"
+        }
+      ],
       "timers": [
         {
-          "at": 0.5,
-          "oda": "@intro.start"
+          "at": 1,
+          "oda": "@ansage.l1a"
         },
         {
-          "at": 45,
+          "at": 6,
+          "oda": "@ansage.l1b"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
-              "all": [
-                {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "tempo_hoch"
-                  }
-                },
-                {
-                  "not": {
-                    "near": {
-                      "station": 400
-                    }
-                  }
-                }
-              ]
+              "check": {
+                "name": "training_ziel",
+                "id": "tempo_hoch"
+              }
             }
           },
           "oda": "@hinweis.hoch",
@@ -73,117 +74,70 @@
           "id": "hoch",
           "text": "@ziel.hoch",
           "done": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
+            "check": {
+              "name": "training_ziel",
+              "id": "tempo_hoch"
+            }
           }
         },
         {
           "id": "runter",
           "text": "@ziel.runter",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "tempo_runter"
-            }
-          }
+          "done": false
         },
         {
           "id": "ruder",
           "text": "@ziel.ruder",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ruder"
-            }
-          }
+          "done": false
         },
         {
           "id": "stopp",
           "text": "@ziel.stopp",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
-          }
+          "done": false
         }
       ],
       "next": [
         {
           "if": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
+            "check": {
+              "name": "training_ziel",
+              "id": "tempo_hoch"
+            }
           },
-          "goto": "a_runter"
+          "goto": "l1_runter"
         }
       ],
       "skip": []
     },
     {
-      "id": "a_runter",
+      "id": "l1_runter",
       "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.hoch"
+        }
+      ],
       "timers": [
         {
-          "at": 45,
+          "at": 1,
+          "oda": "@ansage.l1c"
+        },
+        {
+          "at": 20,
           "if": {
-            "not": {
-              "check": {
-                "name": "training_ziel",
-                "id": "tempo_runter"
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "tempo_runter"
+                  }
+                }
+              },
+              {
+                "docked": false
               }
-            }
+            ]
           },
           "oda": "@hinweis.runter",
           "garantie": "hinweis"
@@ -201,23 +155,7 @@
         {
           "id": "hoch",
           "text": "@ziel.hoch",
-          "done": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
-          }
+          "done": true
         },
         {
           "id": "runter",
@@ -232,48 +170,12 @@
         {
           "id": "ruder",
           "text": "@ziel.ruder",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ruder"
-            }
-          }
+          "done": false
         },
         {
           "id": "stopp",
           "text": "@ziel.stopp",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
-          }
+          "done": false
         }
       ],
       "next": [
@@ -284,24 +186,40 @@
               "id": "tempo_runter"
             }
           },
-          "goto": "a_ruder"
+          "goto": "l1_ruder"
         }
       ],
       "skip": []
     },
     {
-      "id": "a_ruder",
+      "id": "l1_ruder",
       "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.runter"
+        }
+      ],
       "timers": [
         {
-          "at": 45,
+          "at": 1,
+          "oda": "@ansage.l1d"
+        },
+        {
+          "at": 20,
           "if": {
-            "not": {
-              "check": {
-                "name": "training_ziel",
-                "id": "ruder"
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "ruder"
+                  }
+                }
+              },
+              {
+                "docked": false
               }
-            }
+            ]
           },
           "oda": "@hinweis.ruder",
           "garantie": "hinweis"
@@ -319,33 +237,12 @@
         {
           "id": "hoch",
           "text": "@ziel.hoch",
-          "done": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
-          }
+          "done": true
         },
         {
           "id": "runter",
           "text": "@ziel.runter",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "tempo_runter"
-            }
-          }
+          "done": true
         },
         {
           "id": "ruder",
@@ -360,38 +257,7 @@
         {
           "id": "stopp",
           "text": "@ziel.stopp",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
-          }
+          "done": false
         }
       ],
       "next": [
@@ -402,24 +268,73 @@
               "id": "ruder"
             }
           },
-          "goto": "a_stopp"
+          "goto": "l1_stopp"
         }
       ],
       "skip": []
     },
     {
-      "id": "a_stopp",
+      "id": "l1_stopp",
       "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.ruder"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "allstopp"
+        }
+      ],
       "timers": [
         {
-          "at": 45,
+          "at": 1,
+          "oda": "@ansage.l1e"
+        },
+        {
+          "at": 20,
           "if": {
-            "not": {
-              "check": {
-                "name": "training_ziel",
-                "id": "allstopp"
+            "all": [
+              {
+                "check": {
+                  "name": "training_steht",
+                  "ab": 0
+                }
+              },
+              {
+                "near": {
+                  "station": 400
+                }
               }
-            }
+            ]
+          },
+          "oda": "@hinweis.stopp_nah",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 20,
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "all": [
+                    {
+                      "check": {
+                        "name": "training_steht",
+                        "ab": 0
+                      }
+                    },
+                    {
+                      "near": {
+                        "station": 400
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "docked": false
+              }
+            ]
           },
           "oda": "@hinweis.stopp",
           "garantie": "hinweis"
@@ -437,75 +352,33 @@
         {
           "id": "hoch",
           "text": "@ziel.hoch",
-          "done": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
-          }
+          "done": true
         },
         {
           "id": "runter",
           "text": "@ziel.runter",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "tempo_runter"
-            }
-          }
+          "done": true
         },
         {
           "id": "ruder",
           "text": "@ziel.ruder",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ruder"
-            }
-          }
+          "done": true
         },
         {
           "id": "stopp",
           "text": "@ziel.stopp",
           "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
             "all": [
               {
-                "flag": "hafenWeit"
+                "check": {
+                  "name": "training_ziel",
+                  "id": "allstopp"
+                }
               },
               {
-                "near": {
-                  "station": 260
+                "check": {
+                  "name": "training_steht",
+                  "ab": 400
                 }
               }
             ]
@@ -515,118 +388,554 @@
       "next": [
         {
           "if": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "allstopp"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_steht",
+                  "ab": 400
+                }
+              }
+            ]
           },
-          "goto": "a_rolle"
+          "goto": "l2_tor1"
         }
       ],
       "skip": []
     },
     {
-      "id": "a_rolle",
+      "id": "l2_tor1",
       "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.stopp"
+        },
+        {
+          "do": "training_brocken",
+          "satz": "slalom"
+        }
+      ],
       "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l2a"
+        },
+        {
+          "at": 6,
+          "oda": "@ansage.l2b"
+        },
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "slalom_tor:1"
+              }
+            }
+          },
+          "oda": "@hinweis.tor1",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "tor1",
+          "text": "@ziel.tor1",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:1"
+            }
+          }
+        },
+        {
+          "id": "tor2",
+          "text": "@ziel.tor2",
+          "done": false
+        },
+        {
+          "id": "tor3",
+          "text": "@ziel.tor3",
+          "done": false
+        },
+        {
+          "id": "tor4",
+          "text": "@ziel.tor4",
+          "done": false
+        },
+        {
+          "id": "tor5",
+          "text": "@ziel.tor5",
+          "done": false
+        }
+      ],
+      "on": {
+        "asteroid": [
+          {
+            "if": {
+              "not": {
+                "flag": "slalomTreffer"
+              }
+            },
+            "oda": "@kommentar.treffer1"
+          },
+          {
+            "if": {
+              "flag": "slalomTreffer"
+            },
+            "oda": "@kommentar.treffer2"
+          },
+          {
+            "setFlag": {
+              "slalomTreffer": true
+            }
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:1"
+            }
+          },
+          "goto": "l2_tor2"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l2_tor2",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.tor1"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "slalom_tor:2"
+              }
+            }
+          },
+          "oda": "@hinweis.tor2",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "tor1",
+          "text": "@ziel.tor1",
+          "done": true
+        },
+        {
+          "id": "tor2",
+          "text": "@ziel.tor2",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:2"
+            }
+          }
+        },
+        {
+          "id": "tor3",
+          "text": "@ziel.tor3",
+          "done": false
+        },
+        {
+          "id": "tor4",
+          "text": "@ziel.tor4",
+          "done": false
+        },
+        {
+          "id": "tor5",
+          "text": "@ziel.tor5",
+          "done": false
+        }
+      ],
+      "on": {
+        "asteroid": [
+          {
+            "if": {
+              "not": {
+                "flag": "slalomTreffer"
+              }
+            },
+            "oda": "@kommentar.treffer1"
+          },
+          {
+            "if": {
+              "flag": "slalomTreffer"
+            },
+            "oda": "@kommentar.treffer2"
+          },
+          {
+            "setFlag": {
+              "slalomTreffer": true
+            }
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:2"
+            }
+          },
+          "goto": "l2_tor3"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l2_tor3",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.tor2"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "slalom_tor:3"
+              }
+            }
+          },
+          "oda": "@hinweis.tor3",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "tor1",
+          "text": "@ziel.tor1",
+          "done": true
+        },
+        {
+          "id": "tor2",
+          "text": "@ziel.tor2",
+          "done": true
+        },
+        {
+          "id": "tor3",
+          "text": "@ziel.tor3",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:3"
+            }
+          }
+        },
+        {
+          "id": "tor4",
+          "text": "@ziel.tor4",
+          "done": false
+        },
+        {
+          "id": "tor5",
+          "text": "@ziel.tor5",
+          "done": false
+        }
+      ],
+      "on": {
+        "asteroid": [
+          {
+            "if": {
+              "not": {
+                "flag": "slalomTreffer"
+              }
+            },
+            "oda": "@kommentar.treffer1"
+          },
+          {
+            "if": {
+              "flag": "slalomTreffer"
+            },
+            "oda": "@kommentar.treffer2"
+          },
+          {
+            "setFlag": {
+              "slalomTreffer": true
+            }
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:3"
+            }
+          },
+          "goto": "l2_tor4"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l2_tor4",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.tor3"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "slalom_tor:4"
+              }
+            }
+          },
+          "oda": "@hinweis.tor4",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "tor1",
+          "text": "@ziel.tor1",
+          "done": true
+        },
+        {
+          "id": "tor2",
+          "text": "@ziel.tor2",
+          "done": true
+        },
+        {
+          "id": "tor3",
+          "text": "@ziel.tor3",
+          "done": true
+        },
+        {
+          "id": "tor4",
+          "text": "@ziel.tor4",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:4"
+            }
+          }
+        },
+        {
+          "id": "tor5",
+          "text": "@ziel.tor5",
+          "done": false
+        }
+      ],
+      "on": {
+        "asteroid": [
+          {
+            "if": {
+              "not": {
+                "flag": "slalomTreffer"
+              }
+            },
+            "oda": "@kommentar.treffer1"
+          },
+          {
+            "if": {
+              "flag": "slalomTreffer"
+            },
+            "oda": "@kommentar.treffer2"
+          },
+          {
+            "setFlag": {
+              "slalomTreffer": true
+            }
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:4"
+            }
+          },
+          "goto": "l2_tor5"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l2_tor5",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.tor4"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "slalom_tor:5"
+              }
+            }
+          },
+          "oda": "@hinweis.tor5",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "tor1",
+          "text": "@ziel.tor1",
+          "done": true
+        },
+        {
+          "id": "tor2",
+          "text": "@ziel.tor2",
+          "done": true
+        },
+        {
+          "id": "tor3",
+          "text": "@ziel.tor3",
+          "done": true
+        },
+        {
+          "id": "tor4",
+          "text": "@ziel.tor4",
+          "done": true
+        },
+        {
+          "id": "tor5",
+          "text": "@ziel.tor5",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:5"
+            }
+          }
+        }
+      ],
+      "on": {
+        "asteroid": [
+          {
+            "if": {
+              "not": {
+                "flag": "slalomTreffer"
+              }
+            },
+            "oda": "@kommentar.treffer1"
+          },
+          {
+            "if": {
+              "flag": "slalomTreffer"
+            },
+            "oda": "@kommentar.treffer2"
+          },
+          {
+            "setFlag": {
+              "slalomTreffer": true
+            }
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "slalom_tor:5"
+            }
+          },
+          "goto": "l3_start"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l3_start",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.tor5"
+        },
+        {
+          "do": "training_brocken",
+          "satz": "ausweichen"
+        }
+      ],
+      "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l3a"
+        },
+        {
+          "at": 6,
+          "oda": "@ansage.l3b"
+        },
+        {
+          "at": 12,
+          "oda": "@ansage.l3c"
+        },
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "ausgewichen"
+              }
+            }
+          },
+          "oda": "@hinweis.ausweichen1",
+          "garantie": "hinweis"
+        },
         {
           "at": 45,
           "if": {
             "not": {
               "check": {
                 "name": "training_ziel",
-                "id": "ausweichen"
+                "id": "ausgewichen"
               }
             }
           },
-          "oda": "@hinweis.rolle",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 20,
-          "if": {
-            "docked": true
-          },
-          "oda": "@hinweis.wieder_ab",
+          "oda": "@hinweis.ausweichen2",
           "garantie": "hinweis"
         }
       ],
       "objectives": [
         {
-          "id": "hoch",
-          "text": "@ziel.hoch",
-          "done": {
-            "all": [
-              {
-                "check": {
-                  "name": "training_ziel",
-                  "id": "tempo_hoch"
-                }
-              },
-              {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "runter",
-          "text": "@ziel.runter",
+          "id": "ausweichen",
+          "text": "@ziel.ausweichen",
           "done": {
             "check": {
               "name": "training_ziel",
-              "id": "tempo_runter"
+              "id": "ausgewichen"
             }
-          }
-        },
-        {
-          "id": "ruder",
-          "text": "@ziel.ruder",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ruder"
-            }
-          }
-        },
-        {
-          "id": "stopp",
-          "text": "@ziel.stopp",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
           }
         }
       ],
@@ -635,250 +944,391 @@
           "if": {
             "check": {
               "name": "training_ziel",
-              "id": "ausweichen"
+              "id": "ausgewichen"
             }
           },
-          "goto": "a_station"
+          "goto": "l4_ring"
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "vorbeigeflogen"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "brocken_treffer"
+                }
+              }
+            ]
+          },
+          "goto": "l3_fehl"
         }
       ],
       "skip": []
     },
     {
-      "id": "a_station",
+      "id": "l3_fehl",
+      "loc": "hafen",
+      "enter": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "vorbeigeflogen"
+            }
+          },
+          "oda": "@kommentar.vorbei"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "brocken_treffer"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "vorbeigeflogen"
+                  }
+                }
+              }
+            ]
+          },
+          "oda": "@kommentar.treffer"
+        },
+        {
+          "if": {
+            "flag": "fehl2"
+          },
+          "setFlag": {
+            "fehl3": true
+          }
+        },
+        {
+          "if": {
+            "flag": "fehl1"
+          },
+          "setFlag": {
+            "fehl2": true
+          }
+        },
+        {
+          "setFlag": {
+            "fehl1": true
+          }
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "vorbeigeflogen"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "brocken_treffer"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "ausgewichen"
+              }
+            }
+          },
+          "oda": "@hinweis.ausweichen3",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ausweichen",
+          "text": "@ziel.ausweichen",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "ausgewichen"
+            }
+          }
+        }
+      ],
+      "next": [
+        {
+          "if": true,
+          "goto": "l3_versuch"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l3_versuch",
       "loc": "hafen",
       "timers": [
         {
-          "at": 60,
+          "at": 3,
+          "oda": "@kommentar.wieder"
+        },
+        {
+          "at": 9,
+          "if": {
+            "flag": "fehl3"
+          },
+          "oda": "@kommentar.abstand"
+        },
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "ausgewichen"
+              }
+            }
+          },
+          "oda": "@hinweis.ausweichen3",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ausweichen",
+          "text": "@ziel.ausweichen",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "ausgewichen"
+            }
+          }
+        }
+      ],
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "ausgewichen"
+            }
+          },
+          "goto": "l4_ring"
+        },
+        {
+          "if": {
+            "any": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "vorbeigeflogen"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "brocken_treffer"
+                }
+              }
+            ]
+          },
+          "goto": "l3_fehl"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l4_ring",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.ausweichen"
+        },
+        {
+          "do": "training_brocken",
+          "satz": "keine"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "vaelen"
+        }
+      ],
+      "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l4a"
+        },
+        {
+          "at": 6,
+          "oda": "@ansage.l4b"
+        },
+        {
+          "at": 12,
+          "oda": "@ansage.l4c"
+        },
+        {
+          "at": 18,
+          "oda": "@ansage.l4d"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "all": [
                 {
-                  "flag": "hafenWeit"
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "sprungpunkt"
+                  }
                 },
                 {
-                  "near": {
-                    "station": 260
-                  }
+                  "dest": "vaelen"
                 }
               ]
             }
           },
-          "oda": "@hinweis.station",
+          "oda": "@hinweis.ring",
           "garantie": "hinweis"
         }
       ],
       "rules": [
         {
           "if": {
-            "not": {
-              "near": {
-                "station": 500
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
               }
-            }
+            ]
           },
           "do": [
             {
-              "setFlag": {
-                "hafenWeit": true
-              }
+              "oda": "@kommentar.falscher_ring"
             }
           ]
         }
       ],
       "objectives": [
         {
-          "id": "hoch",
-          "text": "@ziel.hoch",
+          "id": "ring",
+          "text": "@ziel.ring",
           "done": {
             "all": [
               {
                 "check": {
                   "name": "training_ziel",
-                  "id": "tempo_hoch"
+                  "id": "sprungpunkt"
                 }
               },
               {
-                "not": {
-                  "near": {
-                    "station": 400
-                  }
-                }
+                "dest": "vaelen"
               }
             ]
-          }
-        },
-        {
-          "id": "runter",
-          "text": "@ziel.runter",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "tempo_runter"
-            }
-          }
-        },
-        {
-          "id": "ruder",
-          "text": "@ziel.ruder",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ruder"
-            }
-          }
-        },
-        {
-          "id": "stopp",
-          "text": "@ziel.stopp",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "allstopp"
-            }
-          }
-        },
-        {
-          "id": "rolle",
-          "text": "@ziel.rolle",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "ausweichen"
-            }
-          }
-        },
-        {
-          "id": "station",
-          "text": "@ziel.station",
-          "done": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "next": [
-        {
-          "if": {
-            "all": [
-              {
-                "flag": "hafenWeit"
-              },
-              {
-                "near": {
-                  "station": 260
-                }
-              }
-            ]
-          },
-          "goto": "b_sprungpunkt"
-        }
-      ],
-      "skip": []
-    },
-    {
-      "id": "b_sprungpunkt",
-      "loc": "hafen",
-      "enter": [
-        {
-          "do": "training_sprungziel",
-          "ziel": "vaelen"
-        },
-        {
-          "oda": "@intro.sprung"
-        }
-      ],
-      "timers": [
-        {
-          "at": 60,
-          "if": {
-            "not": {
-              "check": {
-                "name": "training_ziel",
-                "id": "sprungpunkt"
-              }
-            }
-          },
-          "oda": "@hinweis.sprungpunkt",
-          "garantie": "hinweis"
-        }
-      ],
-      "objectives": [
-        {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
           }
         },
         {
           "id": "falt",
           "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
+          "done": false
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
-          }
+          "id": "zurueck",
+          "text": "@ziel.zurueck",
+          "done": false
         }
       ],
       "next": [
         {
           "if": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "dest": "vaelen"
+              }
+            ]
           },
-          "goto": "b_falt"
+          "goto": "l4_falt"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l4_guertel"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_falt",
+      "id": "l4_falt",
+      "enter": [
+        {
+          "oda": "@ok.ring"
+        }
+      ],
       "timers": [
         {
-          "at": 40,
+          "at": 20,
           "if": {
-            "not": {
-              "atLocation": "vaelen"
-            }
+            "all": [
+              {
+                "not": {
+                  "atLocation": "vaelen"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          },
+          "oda": "@hinweis.falt_ring",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 20,
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "atLocation": "vaelen"
+                }
+              },
+              {
+                "dest": "vaelen"
+              }
+            ]
           },
           "oda": "@hinweis.falt",
           "garantie": "hinweis"
@@ -886,80 +1336,73 @@
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
-          }
+          "id": "ring",
+          "text": "@ziel.ring",
+          "done": true
         },
         {
           "id": "falt",
           "text": "@ziel.falt",
           "done": {
-            "flag": "faltOk"
+            "atLocation": "vaelen"
           }
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
-          }
+          "id": "zurueck",
+          "text": "@ziel.zurueck",
+          "done": false
         }
       ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_f"
+          }
+        ]
+      },
       "next": [
         {
           "if": {
             "atLocation": "vaelen"
           },
-          "goto": "b_zurueck"
+          "goto": "l4_zurueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l4_guertel"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_zurueck",
+      "id": "l4_zurueck",
       "enter": [
         {
-          "setFlag": {
-            "faltOk": true
-          }
+          "oda": "@ok.falt"
         },
         {
           "do": "training_sprungziel",
           "ziel": "hafen"
-        },
-        {
-          "oda": "@intro.zurueck"
         }
       ],
       "timers": [
         {
-          "at": 40,
+          "at": 1,
+          "oda": "@ansage.l4e"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
               "atLocation": "hafen"
@@ -971,137 +1414,204 @@
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
-          }
+          "id": "ring",
+          "text": "@ziel.ring",
+          "done": true
         },
         {
           "id": "falt",
           "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
+          "done": true
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
+          "id": "zurueck",
+          "text": "@ziel.zurueck",
           "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
+            "atLocation": "hafen"
           }
         }
       ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_f"
+          }
+        ]
+      },
       "next": [
         {
           "if": {
             "atLocation": "hafen"
           },
-          "goto": "b_schnell"
+          "goto": "l5_hin"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_schnell",
+      "id": "l4_guertel",
       "enter": [
         {
-          "do": "training_sprungziel",
-          "ziel": "b7"
+          "oda": "@kommentar.guertel"
         },
         {
-          "oda": "@intro.schnell"
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
         }
       ],
       "timers": [
         {
-          "at": 90,
+          "at": 2,
+          "oda": "@kommentar.guertel_weg"
+        },
+        {
+          "at": 20,
           "if": {
             "not": {
-              "atLocation": "b7"
+              "atLocation": "hafen"
             }
           },
-          "oda": "@hinweis.schnell",
+          "oda": "@hinweis.guertel",
           "garantie": "hinweis"
         }
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
+          "id": "heim4",
+          "text": "@ziel.heim4",
           "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
+            "atLocation": "hafen"
+          }
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_f"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "atLocation": "hafen"
+          },
+          "goto": "l4_ring_wieder"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l4_ring_wieder",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@kommentar.wieder_hafen"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "vaelen"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "all": [
+                {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "sprungpunkt"
+                  }
+                },
+                {
+                  "dest": "vaelen"
+                }
+              ]
             }
+          },
+          "oda": "@hinweis.ring",
+          "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@kommentar.falscher_ring"
+            }
+          ]
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ring",
+          "text": "@ziel.ring",
+          "done": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "dest": "vaelen"
+              }
+            ]
           }
         },
         {
           "id": "falt",
           "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
+          "done": false
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
-          }
+          "id": "zurueck",
+          "text": "@ziel.zurueck",
+          "done": false
         }
       ],
       "next": [
         {
           "if": {
-            "atLocation": "b7"
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "dest": "vaelen"
+              }
+            ]
           },
-          "goto": "b_rueckflug"
+          "goto": "l4_falt"
         },
         {
           "if": {
@@ -1116,92 +1626,1051 @@
               }
             ]
           },
-          "goto": "b_zurueck"
+          "goto": "l4_guertel"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_rueckflug",
+      "id": "l5_hin",
       "enter": [
         {
-          "setFlag": {
-            "schnellOk": true
+          "oda": "@ok.zurueck"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "b7"
+        }
+      ],
+      "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l5a"
+        },
+        {
+          "at": 6,
+          "oda": "@ansage.l5b"
+        },
+        {
+          "at": 12,
+          "oda": "@ansage.l5c"
+        },
+        {
+          "at": 18,
+          "oda": "@ansage.l5d"
+        },
+        {
+          "at": 24,
+          "oda": "@ansage.l5e"
+        },
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "all": [
+                {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "sprungpunkt"
+                  }
+                },
+                {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                },
+                {
+                  "not": {
+                    "dest": "vaelen"
+                  }
+                }
+              ]
+            }
+          },
+          "oda": "@hinweis.hin1",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 40,
+          "if": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "sprungpunkt"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_route",
+                      "ziel": "b7"
+                    }
+                  },
+                  {
+                    "not": {
+                      "dest": "vaelen"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "oda": "@hinweis.hin2",
+          "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@ok.ring5"
+            }
+          ]
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
           }
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
+          "done": false
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l5_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "b7"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_heim"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_hin"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "b7"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_hin_neu",
+      "enter": [
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "b7"
+        },
+        {
+          "oda": "@kommentar.route_weg_b7"
+        },
+        {
+          "oda": "@kommentar.route_weg_warum"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "all": [
+                {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "sprungpunkt"
+                  }
+                },
+                {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                },
+                {
+                  "not": {
+                    "dest": "vaelen"
+                  }
+                }
+              ]
+            }
+          },
+          "oda": "@hinweis.hin1",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 40,
+          "if": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "sprungpunkt"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_route",
+                      "ziel": "b7"
+                    }
+                  },
+                  {
+                    "not": {
+                      "dest": "vaelen"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "oda": "@hinweis.hin2",
+          "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@ok.ring5"
+            }
+          ]
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
+          "done": false
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l5_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "b7"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_heim"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_hin"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "b7"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_hin_wieder",
+      "enter": [
+        {
+          "oda": "@kommentar.wieder_hin"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "b7"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "all": [
+                {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "sprungpunkt"
+                  }
+                },
+                {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                },
+                {
+                  "not": {
+                    "dest": "vaelen"
+                  }
+                }
+              ]
+            }
+          },
+          "oda": "@hinweis.hin1",
+          "garantie": "hinweis"
+        },
+        {
+          "at": 40,
+          "if": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "check": {
+                      "name": "training_ziel",
+                      "id": "sprungpunkt"
+                    }
+                  },
+                  {
+                    "check": {
+                      "name": "training_route",
+                      "ziel": "b7"
+                    }
+                  },
+                  {
+                    "not": {
+                      "dest": "vaelen"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "oda": "@hinweis.hin2",
+          "garantie": "hinweis"
+        }
+      ],
+      "rules": [
+        {
+          "if": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          },
+          "do": [
+            {
+              "oda": "@ok.ring5"
+            }
+          ]
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": {
+            "all": [
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprungpunkt"
+                }
+              },
+              {
+                "check": {
+                  "name": "training_route",
+                  "ziel": "b7"
+                }
+              },
+              {
+                "not": {
+                  "dest": "vaelen"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
+          "done": false
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l5_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "b7"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_heim"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_hin"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "b7"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "b7"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_rueck",
+      "enter": [
+        {
+          "oda": "@ok.hin"
+        },
+        {
+          "setFlag": {
+            "hinOk": true
+          }
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
+        }
+      ],
+      "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l5f"
+        },
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "schnellsprung"
+              }
+            }
+          },
+          "oda": "@hinweis.rueck",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": true
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "flag": "hinOk"
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l6_dock"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "hafen"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "hafen"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_rueck_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_rueck_neu",
+      "enter": [
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
         },
         {
           "do": "training_sprungziel",
           "ziel": "hafen"
         },
         {
-          "oda": "@intro.rueckflug"
+          "oda": "@kommentar.route_weg_hafen"
+        },
+        {
+          "oda": "@kommentar.route_weg_warum"
         }
       ],
       "timers": [
         {
-          "at": 90,
+          "at": 20,
           "if": {
             "not": {
-              "atLocation": "hafen"
+              "check": {
+                "name": "training_ziel",
+                "id": "schnellsprung"
+              }
             }
           },
-          "oda": "@hinweis.rueckflug",
+          "oda": "@hinweis.rueck",
           "garantie": "hinweis"
         }
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": true
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "flag": "hinOk"
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
           "done": {
             "check": {
               "name": "training_ziel",
-              "id": "sprungpunkt"
+              "id": "schnellsprung"
             }
-          }
-        },
-        {
-          "id": "falt",
-          "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
-        },
-        {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
           }
         }
       ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
       "next": [
         {
           "if": {
-            "atLocation": "hafen"
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
           },
-          "goto": "b_andocken"
+          "goto": "l6_dock"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_wieder"
         },
         {
           "if": {
@@ -1216,149 +2685,695 @@
               }
             ]
           },
-          "goto": "b_zurueck_b7"
+          "goto": "l5_nach_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "hafen"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "hafen"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_rueck_neu"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_zurueck_b7",
+      "id": "l5_rueck_wieder",
       "enter": [
         {
-          "do": "training_sprungziel",
-          "ziel": "b7"
+          "oda": "@kommentar.wieder_b7"
         },
         {
-          "oda": "@intro.zurueck_b7"
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
         }
       ],
       "timers": [
         {
-          "at": 40,
+          "at": 20,
           "if": {
             "not": {
-              "atLocation": "b7"
+              "check": {
+                "name": "training_ziel",
+                "id": "schnellsprung"
+              }
             }
           },
-          "oda": "@hinweis.zurueck_b7",
+          "oda": "@hinweis.rueck",
           "garantie": "hinweis"
         }
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
+          "id": "ring5",
+          "text": "@ziel.ring5",
+          "done": true
+        },
+        {
+          "id": "hin",
+          "text": "@ziel.hin",
+          "done": {
+            "flag": "hinOk"
+          }
+        },
+        {
+          "id": "rueck",
+          "text": "@ziel.rueck",
           "done": {
             "check": {
               "name": "training_ziel",
-              "id": "sprungpunkt"
+              "id": "schnellsprung"
             }
           }
-        },
-        {
-          "id": "falt",
-          "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
           }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l6_dock"
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
-          "id": "dock",
-          "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
-        },
-        {
-          "id": "ablegen",
-          "text": "@ziel.ablegen",
-          "done": {
+          "if": {
             "all": [
               {
-                "flag": "dockOk"
+                "atLocation": "hafen"
               },
               {
-                "docked": false
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "hafen"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "hafen"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_rueck_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_heim",
+      "enter": [
+        {
+          "oda": "@kommentar.heim"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "schnellsprung"
+              }
+            }
+          },
+          "oda": "@hinweis.heim",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "heim",
+          "text": "@ziel.heim",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "hafen"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "hafen"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_heim_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_heim_neu",
+      "enter": [
+        {
+          "do": "training_vergessen",
+          "praefix": "sprungpunkt"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
+        },
+        {
+          "oda": "@kommentar.route_weg_hafen"
+        },
+        {
+          "oda": "@kommentar.route_weg_warum"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "schnellsprung"
+              }
+            }
+          },
+          "oda": "@hinweis.heim",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "heim",
+          "text": "@ziel.heim",
+          "done": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          }
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_g"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "schnellsprung"
+            }
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "check": {
+                  "name": "training_ziel",
+                  "id": "sprung"
+                }
+              },
+              {
+                "not": {
+                  "check": {
+                    "name": "training_ziel",
+                    "id": "schnellsprung"
+                  }
+                }
+              }
+            ]
+          },
+          "goto": "l5_hin_wieder"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "atLocation": "splitter"
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              }
+            ]
+          },
+          "goto": "l5_nach_rueck"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "not": {
+                  "check": {
+                    "name": "training_route",
+                    "ziel": "hafen"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "check": "reise_laeuft"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "hafen"
+                }
+              },
+              {
+                "not": {
+                  "atLocation": "splitter"
+                }
+              }
+            ]
+          },
+          "goto": "l5_heim_neu"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l5_nach_hin",
+      "enter": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "sprung"
+            }
+          },
+          "oda": "@kommentar.nach_f"
+        },
+        {
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "sprung"
+              }
+            }
+          },
+          "oda": "@kommentar.nach_abbruch"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "hafen"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        }
+      ],
+      "timers": [
+        {
+          "at": 20,
+          "if": {
+            "not": {
+              "any": [
+                {
+                  "atLocation": "hafen"
+                },
+                {
+                  "atLocation": "b7"
+                }
+              ]
+            }
+          },
+          "oda": "@hinweis.nachholen",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
+        {
+          "id": "nachholen",
+          "text": "@ziel.nachholen",
+          "done": {
+            "any": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "atLocation": "b7"
               }
             ]
           }
         }
       ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_f"
+          }
+        ]
+      },
       "next": [
         {
           "if": {
             "atLocation": "b7"
           },
-          "goto": "b_rueckflug"
+          "goto": "l5_heim"
+        },
+        {
+          "if": {
+            "atLocation": "hafen"
+          },
+          "goto": "l5_hin_wieder"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_andocken",
-      "loc": "hafen",
+      "id": "l5_nach_rueck",
+      "enter": [
+        {
+          "if": {
+            "check": {
+              "name": "training_ziel",
+              "id": "sprung"
+            }
+          },
+          "oda": "@kommentar.nach_f"
+        },
+        {
+          "if": {
+            "not": {
+              "check": {
+                "name": "training_ziel",
+                "id": "sprung"
+              }
+            }
+          },
+          "oda": "@kommentar.nach_abbruch"
+        },
+        {
+          "do": "training_sprungziel",
+          "ziel": "b7"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "sprung"
+        },
+        {
+          "do": "training_vergessen",
+          "praefix": "schnellsprung"
+        }
+      ],
       "timers": [
         {
-          "at": 60,
+          "at": 20,
           "if": {
-            "docked": false
+            "not": {
+              "any": [
+                {
+                  "atLocation": "hafen"
+                },
+                {
+                  "atLocation": "b7"
+                }
+              ]
+            }
           },
-          "oda": "@hinweis.andocken",
+          "oda": "@hinweis.nachholen",
           "garantie": "hinweis"
         }
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
+          "id": "nachholen",
+          "text": "@ziel.nachholen",
           "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
+            "any": [
+              {
+                "atLocation": "hafen"
+              },
+              {
+                "atLocation": "b7"
+              }
+            ]
           }
+        }
+      ],
+      "on": {
+        "jumpReady": [
+          {
+            "oda": "@kommentar.bereit_f"
+          }
+        ]
+      },
+      "next": [
+        {
+          "if": {
+            "atLocation": "b7"
+          },
+          "goto": "l5_rueck_wieder"
         },
         {
-          "id": "falt",
-          "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
+          "if": {
+            "atLocation": "hafen"
+          },
+          "goto": "l5_hin_wieder"
+        }
+      ],
+      "skip": []
+    },
+    {
+      "id": "l6_dock",
+      "loc": "hafen",
+      "enter": [
+        {
+          "oda": "@ok.rueck"
+        }
+      ],
+      "timers": [
+        {
+          "at": 1,
+          "oda": "@ansage.l6a"
         },
         {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
+          "at": 20,
+          "if": {
+            "docked": false
+          },
+          "oda": "@hinweis.dock",
+          "garantie": "hinweis"
+        }
+      ],
+      "objectives": [
         {
           "id": "dock",
           "text": "@ziel.dock",
           "done": {
-            "flag": "dockOk"
+            "docked": true
           }
         },
         {
           "id": "ablegen",
           "text": "@ziel.ablegen",
-          "done": {
-            "all": [
-              {
-                "flag": "dockOk"
-              },
-              {
-                "docked": false
-              }
-            ]
-          }
+          "done": false
         }
       ],
       "next": [
@@ -1366,15 +3381,18 @@
           "if": {
             "docked": true
           },
-          "goto": "b_ablegen"
+          "goto": "l6_ablegen"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_ablegen",
+      "id": "l6_ablegen",
       "loc": "hafen",
       "enter": [
+        {
+          "oda": "@ok.dock"
+        },
         {
           "setFlag": {
             "dockOk": true
@@ -1383,7 +3401,11 @@
       ],
       "timers": [
         {
-          "at": 30,
+          "at": 1,
+          "oda": "@ansage.l6b"
+        },
+        {
+          "at": 20,
           "if": {
             "docked": true
           },
@@ -1393,35 +3415,9 @@
       ],
       "objectives": [
         {
-          "id": "sprungpunkt",
-          "text": "@ziel.sprungpunkt",
-          "done": {
-            "check": {
-              "name": "training_ziel",
-              "id": "sprungpunkt"
-            }
-          }
-        },
-        {
-          "id": "falt",
-          "text": "@ziel.falt",
-          "done": {
-            "flag": "faltOk"
-          }
-        },
-        {
-          "id": "schnell",
-          "text": "@ziel.schnell",
-          "done": {
-            "flag": "schnellOk"
-          }
-        },
-        {
           "id": "dock",
           "text": "@ziel.dock",
-          "done": {
-            "flag": "dockOk"
-          }
+          "done": true
         },
         {
           "id": "ablegen",
@@ -1443,14 +3439,17 @@
           "if": {
             "docked": false
           },
-          "goto": "b_fertig"
+          "goto": "l6_fertig"
         }
       ],
       "skip": []
     },
     {
-      "id": "b_fertig",
+      "id": "l6_fertig",
       "enter": [
+        {
+          "oda": "@ok.ablegen"
+        },
         {
           "setFlag": {
             "trainingFertig": true
@@ -1473,39 +3472,115 @@
     }
   },
   "texte": {
-    "buch.briefing": "Training Fliegen: Temporegler, Ruder, Allstopp, Ausweichrolle, Sprünge und Andocken, ohne Gegner.",
+    "buch.briefing": "Training Fliegen: Ablegen, Slalom, Ausweichen, Faltsprung, Schnellsprung und Andocken, ohne Gegner.",
     "buch.belohnung": "Abzeichen Fliegen",
-    "ziel.hoch": "Ablegen, Schub hoch (W)",
-    "ziel.runter": "Temporegler runter (S)",
+    "ziel.hoch": "Ablegen: Schub hoch (W)",
+    "ziel.runter": "Schub zurücknehmen (S)",
     "ziel.ruder": "Ruder legen (A / D)",
-    "ziel.stopp": "Allstopp (X)",
-    "ziel.rolle": "Ausweichrolle (Shift+A / D)",
-    "ziel.station": "Hafenstation anfliegen",
-    "ziel.sprungpunkt": "Sprungpunkt anfliegen",
-    "ziel.falt": "Faltsprung (F) zur Karawane",
-    "ziel.schnell": "Schnellsprung (G) zu B-7",
+    "ziel.stopp": "Allstopp, 400+ von der Station (X)",
+    "ziel.tor1": "Slalom: Tor 1 von 5",
+    "ziel.tor2": "Slalom: Tor 2 von 5",
+    "ziel.tor3": "Slalom: Tor 3 von 5",
+    "ziel.tor4": "Slalom: Tor 4 von 5",
+    "ziel.tor5": "Slalom: Tor 5 von 5",
+    "ziel.ausweichen": "Dem Brocken ausweichen (Shift+A / D)",
+    "ziel.ring": "Sprungring nach Vaelen anfliegen",
+    "ziel.falt": "Faltsprung nach Vaelen (F)",
+    "ziel.zurueck": "Faltsprung zurück zum Hafen (F)",
+    "ziel.heim4": "Zurück zum Hafen springen (F)",
+    "ziel.ring5": "Sprungring zum Gürtel anfliegen",
+    "ziel.hin": "Schnellsprung nach B-7 (G)",
+    "ziel.rueck": "Schnellsprung zurück zum Hafen (G)",
+    "ziel.nachholen": "Zurückspringen und neu starten (F)",
+    "ziel.heim": "Schnellsprung zum Hafen (G)",
     "ziel.dock": "Im Hafen andocken",
     "ziel.ablegen": "Wieder ablegen (W)",
-    "intro.start": "Fliegen üben. Steuerkonsole ganz vorn auf der Brücke: E. Dann W – Schub hoch, die Lerche legt ab.",
-    "intro.sprung": "Sprungübung. Ziel Vaelen-Karawane ist gesetzt. Steuer in den Ring der Sprungboje – der Randpfeil zeigt hin.",
-    "intro.zurueck": "Das Ziel Hafen ist gesetzt – gleich wieder F, wir bleiben nicht hier.",
-    "intro.schnell": "Neues Ziel: Boje B-7. Erst zur Sprungboje Richtung Gürtel (Randpfeil), dann G: alle Sektoren in einem Zug.",
-    "intro.zurueck_b7": "Du bist im Splittergürtel statt am Hafen. Das Ziel B-7 ist gesetzt: F springt zurück, dann G noch einmal.",
-    "intro.rueckflug": "Boje B-7. Das Ziel Hafen ist gesetzt – G holt uns über den Gürtel zurück.",
-    "hinweis.hoch": "Steuerkonsole vorn auf der Brücke: E. W gibt Schub, das erste W legt ab. Dann vom Liegeplatz wegfliegen.",
-    "hinweis.runter": "S nimmt eine Stufe zurück. Die Stufe steht am Temporegler.",
-    "hinweis.ruder": "A dreht nach links, D nach rechts. Kurz halten genügt.",
-    "hinweis.stopp": "X ist der Allstopp: Schub auf Null, das Schiff bremst von selbst.",
-    "hinweis.rolle": "Shift+A rollt nach links, Shift+D nach rechts – ein Ruck zur Seite, danach lädt die Rolle kurz.",
-    "hinweis.station": "Erst ein Stück von der Station wegfliegen, dann wieder heran: Abstand unter 260.",
-    "hinweis.sprungpunkt": "Der Randpfeil zeigt zur Sprungboje. Steuer in den Ring um die Boje; mehr Schub spart Zeit.",
-    "hinweis.falt": "Steht das Schiff im Ring, lädt der Sprungantrieb. Ist er voll, löst F den Faltsprung aus.",
-    "hinweis.zurueck": "Das Ziel Hafen steht. F springt zurück, sobald der Antrieb geladen ist.",
-    "hinweis.zurueck_b7": "Das Ziel B-7 steht. F springt zurück, sobald der Antrieb geladen ist.",
-    "hinweis.schnell": "Steuer in den Ring der Sprungboje Richtung Gürtel; ist der Antrieb voll, löst G die ganze Route aus.",
-    "hinweis.rueckflug": "G bringt uns über den Gürtel zurück zum Hafen, sobald der Antrieb geladen ist.",
-    "hinweis.andocken": "Der Liegeplatz liegt rechts der Station. Langsam heranfliegen, Temporegler runter – angedockt wird von selbst.",
-    "hinweis.ablegen": "W gibt Schub und legt ab.",
-    "hinweis.wieder_ab": "Wieder am Liegeplatz? W gibt Schub und legt ab, dann geht es weiter."
+    "ansage.l1a": "Wir fliegen heute selbst. Erst das Gefühl: Die Lerche ist träge, und wer das kennt, trifft später, wohin er will.",
+    "ansage.l1b": "Dafür sitzen wir an der Steuerkonsole ganz vorn auf der Brücke: E drücken. Dann W, Schub hoch, die Lerche legt ab.",
+    "hinweis.hoch": "Noch am Steg? Steuerkonsole vorn auf der Brücke: E; dann gibt W Schub, und die Lerche legt ab.",
+    "ok.hoch": "Abgelegt. Das erste W löst die Leinen, jedes weitere W gibt eine Stufe mehr Schub.",
+    "ansage.l1c": "Mehr Tempo ist nicht immer besser. Nimm mit S eine Stufe zurück und achte darauf, wie träge die Lerche reagiert.",
+    "hinweis.runter": "S an der Steuerkonsole nimmt eine Stufe Schub zurück; die Stufe steht am Temporegler, die Lerche gleitet nach.",
+    "ok.runter": "Gut. Sie bremst nicht sofort, sie gleitet noch ein Stück. Merk dir das für enge Stellen.",
+    "ansage.l1d": "Jetzt lenken: A dreht nach links, D nach rechts. Erst dreht sich die Nase, dann folgt der Kurs; das braucht Gefühl.",
+    "hinweis.ruder": "A dreht die Lerche nach links, D nach rechts; kurz halten genügt, die Nase folgt träge.",
+    "ok.ruder": "So fühlt sich Lenken an: erst die Drehung, dann der Kurs. Das brauchen wir gleich im Slalom.",
+    "ansage.l1e": "Zum Anhalten gibt es den Allstopp: Flieg mindestens 400 von der Station weg, dann X, und wir warten, bis sie steht.",
+    "hinweis.stopp": "X ist der Allstopp: Schub auf Null, die Lerche bremst von selbst. Wir brauchen dafür 400 Abstand zur Station.",
+    "hinweis.stopp_nah": "Wir stehen noch zu nah an der Station. Flieg weiter raus, mindestens 400, und drück dort noch einmal X.",
+    "hinweis.wieder_ab": "Wieder am Liegeplatz? W gibt Schub und legt ab, dann geht es weiter.",
+    "ok.stopp": "Sie steht. So bremsen wir, wenn es eng wird. Und eng wird es gleich: der Slalom.",
+    "ansage.l2a": "Slalom: Im Osten stehen fünf Tore aus je zwei Brocken. Wer hier sauber fliegt, kommt später überall durch.",
+    "ansage.l2b": "Wir fliegen sie von Ost nach West. Tor 1 liegt gut 1200 östlich der Station; vorsichtig, die Lerche ist träge.",
+    "hinweis.tor1": "Tor 1 liegt gut 1200 östlich der Station, etwa auf Höhe des Liegeplatzes. Ruhig mit Stufe ½ anfliegen.",
+    "hinweis.tor2": "Tor 2 folgt 150 weiter westlich, zwischen zwei Brocken. Früh eindrehen (A oder D), Tempo runter, wenn es eng wird.",
+    "hinweis.tor3": "Tor 3 folgt 150 weiter westlich, zwischen zwei Brocken. Früh eindrehen (A oder D), Tempo runter, wenn es eng wird.",
+    "hinweis.tor4": "Tor 4 folgt 150 weiter westlich, zwischen zwei Brocken. Früh eindrehen (A oder D), Tempo runter, wenn es eng wird.",
+    "hinweis.tor5": "Tor 5 ist das letzte, 150 weiter westlich, zwischen zwei Brocken. Früh eindrehen (A oder D), Tempo runter.",
+    "ok.tor1": "Tor 1 geschafft. Weiter nach Westen, das nächste Tor liegt 150 dahinter.",
+    "ok.tor2": "Tor 2 sitzt. Kurs halten und früh eindrehen, dann bleiben wir in der Mitte.",
+    "ok.tor3": "Tor 3 geschafft, die Hälfte haben wir. Das Tempo bestimmen wir, nicht die Lerche.",
+    "ok.tor4": "Tor 4 sitzt. Noch eins, dann ist die Gasse geschafft.",
+    "ok.tor5": "Slalom geschafft. Kurs halten und Tempo dosieren: genau das haben wir geübt.",
+    "kommentar.treffer1": "Ein Treffer: Der Schild fängt ihn ab und wirft uns zurück. Kein Schaden, aber wir wollen die Mitte der Tore treffen.",
+    "kommentar.treffer2": "Wieder ein Brocken. Tempo runter und früher eindrehen, dann bleiben wir in der Mitte.",
+    "ansage.l3a": "Ausweichen: Treibt uns ein Brocken vor den Bug, hilft Lenken oft zu spät. Dann ist die Rolle unsere Notbremse.",
+    "ansage.l3b": "Shift+A rollt nach links, Shift+D nach rechts: ein Ruck zur Seite, danach lädt die Rolle 7 s. Wir fliegen Stufe 3/4.",
+    "ansage.l3c": "Die Startlinie liegt 550 östlich der Station, auf Höhe des Liegeplatzes. Flieg mit 3/4 nach Osten darüber.",
+    "hinweis.ausweichen1": "Wir brauchen Anlauf: mit Stufe 3/4 von Westen über die Startlinie, 550 östlich der Station, dann Shift+A oder D.",
+    "hinweis.ausweichen2": "Shift+A oder Shift+D rollt das Schiff zur Seite, das ist die Notbremse vor dem Brocken, die Rolle zählt.",
+    "kommentar.vorbei": "Das war ein Vorbeiflug mit dem Ruder. Ruder ist Vorbeiflug, wir üben die Rolle: Shift+A oder Shift+D vor dem Brocken.",
+    "kommentar.treffer": "Getroffen. Der Schild hat es abgefangen. Die Rolle kam zu spät oder gar nicht; dafür ist sie die Notbremse.",
+    "kommentar.wieder": "Die Rolle lädt 7 s. Flieg hinter die Startlinie zurück und mit 3/4 noch einmal nach Osten, dann geht es von vorn los.",
+    "kommentar.abstand": "Wir machen es konkret: Liegt der Brocken keine 150 mehr vor dem Bug, sofort Shift+A oder D. Etwas früher schadet nicht.",
+    "hinweis.ausweichen3": "Neuer Versuch: hinter die Startlinie, Stufe 3/4, nach Osten darüber, und die Rolle gedrückt, wenn der Brocken nah ist.",
+    "ok.ausweichen": "Ausgewichen. Mit der Rolle haben wir uns Platz verschafft, ohne zu bremsen.",
+    "ansage.l4a": "Der Faltsprung ist das, was wir tun, wenn wir den Sektor wechseln: ein Sprung, sofort, in den Nachbarsektor.",
+    "ansage.l4b": "Der Antrieb braucht dafür 8 s Ladung, und das geht nur am Sprungpunkt: im Ring um die Boje am Sektorrand.",
+    "ansage.l4c": "Das Ziel kommt vom Ring, in dem wir stehen (Automatik); der Captain könnte es auch auf der Sternkarte wählen.",
+    "ansage.l4d": "Heute springen wir nach Vaelen und zurück. Der Ring nach Vaelen liegt unten am Südrand, der Randpfeil zeigt hin.",
+    "hinweis.ring": "Der Randpfeil zeigt zum Ring nach Vaelen, unten am Südrand. Flieg hinein: Im Ring lädt der Antrieb, 8 s.",
+    "kommentar.falscher_ring": "Achtung, das ist der Ring zum Gürtel: F springt von hier in den Gürtel. Nach Vaelen geht es am Ring unten.",
+    "ok.ring": "Im Ring. Hier lädt der Antrieb, und das Ziel Vaelen ist gesetzt. Bleib im Ring, bis er voll ist.",
+    "kommentar.bereit_f": "Antrieb geladen. Jetzt F: ein Sprung in den Nachbarsektor, sofort.",
+    "hinweis.falt": "Im Ring lädt der Antrieb 8 s; ist er geladen, löst F an der Steuerkonsole den Faltsprung nach Vaelen aus.",
+    "hinweis.falt_ring": "Wir stehen nicht mehr im Ring nach Vaelen, dort geht F woandershin. Zurück in den Ring unten am Südrand.",
+    "ok.falt": "Vaelen. Ein Sprung, ein Sektor: So ist der Faltsprung gedacht.",
+    "ansage.l4e": "Zurück geht es genauso: Antrieb laden, F. Das Ziel Hafen ist gesetzt, wir stehen schon im Ring.",
+    "hinweis.zurueck": "Das Ziel Hafen steht. Sobald der Antrieb geladen ist, springt F an der Steuerkonsole zurück in den Hafen.",
+    "kommentar.guertel": "Du standst am Ring zum Gürtel. Dort geht F in den Gürtel. Wir wollen nach Vaelen: der Ring unten.",
+    "kommentar.guertel_weg": "Kein Problem: Wir springen mit F zurück in den Hafen und nehmen dort den Ring nach Vaelen.",
+    "hinweis.guertel": "Wir stehen im Ring zurück zum Hafen: Ist der Antrieb geladen, löst F an der Steuerkonsole den Sprung aus.",
+    "kommentar.wieder_hafen": "Wieder im Hafen. Jetzt den Ring unten nehmen, nach Vaelen: Der Randpfeil zeigt hin.",
+    "ok.zurueck": "Zurück im Hafen. Der Faltsprung sitzt: ein Sprung, ein Sektor.",
+    "ansage.l5a": "Die Koordinaten für den Schnellsprung sind gesetzt: B-7. Flieg zur Boje und aktiviere den Schnellsprung, G.",
+    "ansage.l5b": "Der Schnellsprung ist eine schnelle Abfolge von Faltsprüngen: die ganze Route in einem Zug, 4 s je Sektor.",
+    "ansage.l5c": "Er beginnt wie F im Ring mit 8 s Ladung, führt aber nur über Sektoren, in denen wir schon waren.",
+    "ansage.l5d": "Die Zwischensektoren fliegen wir real durch; Gegner könnten uns abfangen, im Training sind sie aus.",
+    "ansage.l5e": "Wann welcher: F für den Nachbarsektor, G für eine Strecke über mehrere erkundete Sektoren. Mit nur einem geht G nicht.",
+    "hinweis.hin1": "Der Randpfeil zeigt zum Ring Richtung Gürtel, oben rechts. Im Ring lädt der Antrieb 8 s, dann löst G die Route aus.",
+    "hinweis.hin2": "Sind wir im Ring und der Antrieb geladen, startet G an der Steuerkonsole die ganze Route nach B-7 in einem Zug.",
+    "ok.ring5": "Im Ring, die Route nach B-7 steht. Der Antrieb lädt 8 s, dann G.",
+    "kommentar.bereit_g": "Antrieb geladen. Jetzt G: die ganze Route in einem Zug, 4 s je Sektor.",
+    "kommentar.route_weg_b7": "Die Route war weg. Ich habe das Ziel B-7 neu gesetzt.",
+    "kommentar.route_weg_hafen": "Die Route war weg. Ich habe das Ziel Hafen neu gesetzt.",
+    "kommentar.route_weg_warum": "Ein F in die falsche Richtung verwirft die Route. Wir fliegen zum richtigen Ring und nehmen G.",
+    "kommentar.nach_f": "Das war F, ein Sprung in den Nachbarsektor. Der Schnellsprung geht über die ganze Route, mit G. Das holen wir nach.",
+    "kommentar.nach_abbruch": "Die Reise ist abgebrochen, G wirkt unterwegs als Abbruch. Mit F zurück an den Anfang, dann holen wir sie nach.",
+    "hinweis.nachholen": "Wir stehen im Ring zurück: Ist der Antrieb geladen, springt F an der Steuerkonsole in den vorigen Sektor.",
+    "kommentar.wieder_b7": "Wieder in B-7. Noch einmal zurück, diesmal ganz mit G: Antrieb laden, dann G.",
+    "kommentar.heim": "Das waren Faltsprünge, kein Schnellsprung. Von hier holt uns G über den Gürtel in einem Zug zurück in den Hafen.",
+    "hinweis.heim": "Im Ring bei B-7: Ist der Antrieb geladen, bringt G an der Steuerkonsole die ganze Route zurück in den Hafen.",
+    "kommentar.wieder_hin": "Wieder im Hafen. Noch einmal hin, diesmal ganz mit G: Ring zum Gürtel, laden, G.",
+    "ok.hin": "B-7. Mehrere Sektoren in einem Zug, ohne anzuhalten: Das war der Schnellsprung.",
+    "ansage.l5f": "Zurück ebenso: Das Ziel Hafen ist gesetzt. Sobald der Antrieb geladen ist, G.",
+    "hinweis.rueck": "G an der Steuerkonsole bringt uns über den Gürtel zurück in den Hafen, sobald der Antrieb geladen ist.",
+    "ok.rueck": "Zurück im Hafen. Hin und zurück, beides mit G: Jetzt kennst du den Unterschied zu F.",
+    "ansage.l6a": "Zum Schluss das Andocken: Wer sauber anlegt, schont die Hülle. Langsam heran, der Rest geht von selbst.",
+    "hinweis.dock": "Der Liegeplatz liegt rechts der Station. Langsam heranfliegen, Temporegler runter: Angedockt wird von selbst.",
+    "ok.dock": "Fest. Sanft angelegt, so schonen wir Schiff und Nerven.",
+    "ansage.l6b": "Noch einmal ablegen, W: Dann ist das Training geschafft.",
+    "hinweis.ablegen": "W an der Steuerkonsole gibt Schub und legt ab.",
+    "ok.ablegen": "Abgelegt. Das war das Flugtraining: Du kannst die Lerche fliegen."
   }
 }

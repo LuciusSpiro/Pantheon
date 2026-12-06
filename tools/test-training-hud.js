@@ -220,6 +220,10 @@ section('R9: Eingabehinweise fallen weg, Ortsangaben bleiben (alle Ziel-Texte de
   const ERWARTET = {
     'Ablegen, Schub hoch (W)': 'Ablegen, Schub hoch', 'Temporegler runter (S)': 'Temporegler runter', 'Ruder legen (A / D)': 'Ruder legen', 'Allstopp (X)': 'Allstopp',
     'Ausweichrolle (Shift+A / D)': 'Ausweichrolle', 'Wieder ablegen (W)': 'Wieder ablegen',
+    // TRA-03 P2a: Ziel-Texte der Lektionsreihe Fliegen (Taste in Klammern fällt an fremder Konsole weg)
+    'Ablegen: Schub hoch (W)': 'Ablegen: Schub hoch', 'Schub zurücknehmen (S)': 'Schub zurücknehmen', 'Allstopp, 400+ von der Station (X)': 'Allstopp, 400+ von der Station', 'Dem Brocken ausweichen (Shift+A / D)': 'Dem Brocken ausweichen',
+    'Faltsprung nach Vaelen (F)': 'Faltsprung nach Vaelen', 'Faltsprung zurück zum Hafen (F)': 'Faltsprung zurück zum Hafen', 'Zurück zum Hafen springen (F)': 'Zurück zum Hafen springen', 'Schnellsprung nach B-7 (G)': 'Schnellsprung nach B-7',
+    'Schnellsprung zurück zum Hafen (G)': 'Schnellsprung zurück zum Hafen', 'Zurückspringen und neu starten (F)': 'Zurückspringen und neu starten', 'Schnellsprung zum Hafen (G)': 'Schnellsprung zum Hafen',
     'Sprungziel wählen (Reiter 2, Sternkarte)': 'Sprungziel wählen (Reiter 2, Sternkarte)', 'Marker setzen (Reiter 3, Lagekarte anklicken)': 'Marker setzen (Reiter 3, Lagekarte anklicken)',
     'Livia: Kurs auf die Markierung (Tafel oder Taste)': 'Livia: Kurs auf die Markierung', 'Livia: Kurs auf die Markierung (Text oder Sprache)': 'Livia: Kurs auf die Markierung',
     'Livia: Alle Maschinen stopp (Shift+X oder Tafel)': 'Livia: Alle Maschinen stopp', 'Livia: Alle Maschinen stopp (Text oder Sprache)': 'Livia: Alle Maschinen stopp',

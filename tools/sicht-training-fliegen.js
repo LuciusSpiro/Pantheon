@@ -47,12 +47,12 @@ async function main() {
     Interior.enterConsole(g, p, 'helm');
     await send({ t: 'cmd', c: 'helm.throttle', delta: 1 });
     await send({ t: 'cmd', c: 'helm.throttle', set: 4 });
-    for (let i = 0; i < 500 && g.mission.state.stage === 'a_hoch'; i++) await sleep(100);
+    for (let i = 0; i < 500 && g.mission.state.stage === 'l1_hoch'; i++) await sleep(100);
     console.log('Schritt nach Ablegen und Flug:', g.mission.state.stage, 'x', Math.round(g.ship.x));
     await send({ t: 'cmd', c: 'helm.stop' });
     await shot('2-erstes-ziel', 1200);
-    // Hänger: der Hinweis des Schritts feuert 45 s nach Schrittstart; vorgespult, damit die Sichtprüfung nicht 45 s wartet
-    g.mission.stepTime = 44.3;
+    // Hänger: der Hinweis des Schritts feuert 20 s nach Schrittstart (TRA-03 P2a); vorgespult, damit die Sichtprüfung nicht 20 s wartet
+    g.mission.stepTime = 19.3;
     const hinweis = g.mission.def.texte['hinweis.runter'];
     // ODA-Zeilen laufen nacheinander (auch Zeilen des Spiels wie „Abgelegt!“): warten, bis der Hinweis an der Reihe ist
     await page.waitForFunction((t) => window.Hud && Hud.oda.cur && Hud.oda.cur.text === t && Hud.oda.cur.shown >= t.length, hinweis, { timeout: 40000 });

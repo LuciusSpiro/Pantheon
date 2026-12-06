@@ -9,6 +9,8 @@
 //                                  Schilde voll, Ziele slalom/slalom_tor/ausgewichen/vorbeigeflogen/brocken_treffer vergessen. Idempotent
 //   training_route { ziel }        Prüfung (intern, TRA-03 P1): eine Schnellsprung-Route zum Ort ziel steht (game.reisePlan, wie selectDest sie anlegt)
 //   (training_marke entfällt: die Captain-Marke ist im Hauptschirm-Visier nicht sichtbar, Bericht TRA-03 P1 M3)
+//   training_steht { ab }          Prüfung (intern, TRA-03 P2a): das Schiff steht jetzt (nicht angedockt, Tempo höchstens STEHT_MAX) und ist mindestens ab px von der Station entfernt. Zustand, kein Ziel (nicht dauerhaft):
+//                                  Lektion 1 „Allstopp mindestens 400 von der Station“ ist so aus jeder Lage lösbar
 const E = () => require('../../sim/training-erkennung.js');
 const T = () => require('../../sim/training.js');
 
@@ -41,4 +43,12 @@ module.exports = (Registry) => {
     beschreibung: 'Eine Schnellsprung-Route zum Ort ziel steht (selectDest hat sie angelegt, noch nicht verfallen)',
     params: { ziel: { typ: 'loc', pflicht: true } },
     test: (m, a) => T().routeSteht(m.game, a.ziel) });
+  Registry.define({ id: 'training_steht', art: 'pruefung', intern: true,
+    beschreibung: 'Das Schiff steht (nicht angedockt) und ist mindestens ab px von der Station entfernt (Zustand jetzt, kein dauerhaftes Ziel; TRA-03 P2a)',
+    params: { ab: { typ: 'number', pflicht: true, min: 0 } },
+    test: (m, a) => {
+      const g = m.game; const s = g.ship; if (!s || s.docked) return false;
+      const st = require('../../sim/space.js').stationPoint(g);
+      return Math.abs(Number(s.speed) || 0) <= E().STEHT_MAX && Math.hypot(s.x - st.x, s.y - st.y) >= a.ab;
+    } });
 };

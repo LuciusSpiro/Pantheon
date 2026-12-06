@@ -18,15 +18,23 @@ const buch = (f) => (t) => { const crlf = t.includes('\r\n'); const d = JSON.par
 const schritt = (d, id) => d.steps.find((s) => s.id === id);
 
 const MUTATIONEN = [
-  { name: 'Ziel entfällt: Allstopp wird übersprungen (a_ruder -> a_rolle)', datei: BUCH, aendern: ersetzen('"goto": "a_stopp"', '"goto": "a_rolle"') },
+  { name: 'Ziel entfällt: Allstopp wird übersprungen (l1_ruder -> l2_tor1)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l1_ruder'); s.next.find((x) => x.goto === 'l1_stopp').goto = 'l2_tor1'; }) },
   { name: 'Flag trainingFertig wird nicht gesetzt', datei: BUCH, aendern: ersetzen('"trainingFertig": true', '"trainingFertig": false') },
-  { name: 'Hinweis ohne Timer (a_hoch hat keinen Hänger-Hinweis mehr)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'a_hoch'); s.timers = s.timers.filter((t) => !/^@hinweis\./.test(t.oda || '')); }) },
-  { name: 'Hinweis feuert zu früh (a_hoch nach 3 s statt 45 s)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'a_hoch'); s.timers.find((t) => t.oda === '@hinweis.hoch').at = 3; }) },
+  { name: 'Hinweis ohne Timer (l1_hoch hat keinen Hänger-Hinweis mehr)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l1_hoch'); s.timers = s.timers.filter((t) => !/^@hinweis\./.test(t.oda || '')); }) },
+  { name: 'Hinweis feuert zu früh (l1_hoch nach 3 s statt 20 s)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l1_hoch'); s.timers.find((t) => t.oda === '@hinweis.hoch').at = 3; }) },
   { name: 'vorerkunden entfernt: kein Schnellsprung hafen -> b7', datei: TRAINING, aendern: ersetzen("vorerkunden: { hexe: ['0206', '0306', '0406', '0405', '0207'], kanten: ['0206-0306', '0306-0406', '0306-0405', '0206-0207']", "vorerkundenX: { hexe: ['0206', '0306', '0406', '0405', '0207'], kanten: ['0206-0306', '0306-0406', '0306-0405', '0206-0207']") },
   { name: 'Abzeichen fehlt: Tabelle verweist auf ein unbekanntes Abzeichen', datei: TRAINING, aendern: ersetzen("sprachwahl: false, abzeichen: 'fliegen',", "sprachwahl: false, abzeichen: 'fliegenX',") },
   { name: 'Abfangen im Schnellsprung bleibt an (Tabellenfeld reise entfällt)', datei: TRAINING, aendern: ersetzen('reise: { feindChance: 0,', 'reiseX: { feindChance: 0,') },
-  { name: 'Der Modus setzt das Sprungziel nicht (b_sprungpunkt ohne training_sprungziel)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'b_sprungpunkt'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
-  { name: 'Rückweg ohne Sprungziel (b_rueckflug setzt das Ziel Hafen nicht)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'b_rueckflug'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
+  { name: 'Der Modus setzt das Sprungziel nicht (l4_ring ohne training_sprungziel)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_ring'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
+  { name: 'Rückweg ohne Sprungziel (l5_rueck setzt das Ziel Hafen nicht)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_rueck'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
+  // TRA-03 P2a: die vier Fehlerbilder der Lektionsreihe
+  { name: 'schnellOk über den Ort: l5_hin schließt ab, sobald die Lerche in B-7 ist (atLocation b7 statt Ziel schnellsprung)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l5_hin').next[0].if = { atLocation: 'b7' }; }) },
+  { name: 'Satz nicht gewechselt: l2_tor1 stellt den Slalom-Satz nicht', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l2_tor1'); s.enter = s.enter.filter((a) => a.do !== 'training_brocken'); }) },
+  { name: 'Ansage fehlt: Lektion 4 beginnt ohne Ansage (l4_ring)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_ring'); s.timers = (s.timers || []).filter((t) => !/^@ansage\./.test(t.oda || '')); }) },
+  { name: 'Zweig S1 fehlt: l4_falt kennt den Gürtel nicht (kein l4_guertel)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_falt'); s.next = s.next.filter((x) => x.goto !== 'l4_guertel'); }) },
+  { name: 'Route weg bleibt ohne neues Ziel (l5_hin_neu setzt Sprungziel b7 nicht neu)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_hin_neu'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
+  { name: 'Treffer im Slalom ohne Kommentar (l2_tor1 on.asteroid leer)', datei: BUCH, aendern: buch((d) => { delete schritt(d, 'l2_tor1').on; }) },
+  { name: 'Kein Kommentar bei F statt G (l5_nach_hin ohne kommentar.nach_f)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_nach_hin'); s.enter = s.enter.filter((a) => !(a.oda === '@kommentar.nach_f' || JSON.stringify(a).includes('kommentar.nach_f'))); }) },
 ];
 
 function lauf(m, i) {
@@ -36,7 +44,7 @@ function lauf(m, i) {
     const neu = m.aendern(original.toString('utf8'));
     if (neu === original.toString('utf8')) throw new Error('Mutation ändert nichts');
     fs.writeFileSync(pfad, neu);
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'test-training-fliegen.js')], { cwd: ROOT, encoding: 'utf8', timeout: 240000 });
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'test-training-fliegen.js')], { cwd: ROOT, encoding: 'utf8', timeout: 240000, env: Object.assign({}, process.env, { TRAINING_OHNE_DRIFT: '1' }) });
     const rot = r.status !== 0;
     const erster = ((r.stdout || '').split('\n').find((z) => /FEHLER/.test(z)) || (r.stderr || '').split('\n').find((z) => z.trim()) || '').trim();
     return { rot, erster };

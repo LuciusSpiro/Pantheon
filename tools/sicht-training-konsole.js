@@ -56,7 +56,7 @@ async function lauf(render, port) {
     Interior.enterConsole(g, p, 'helm');
     if (BUCH === 'fliegen') {
       await send({ t: 'cmd', c: 'helm.throttle', delta: 1 }); await send({ t: 'cmd', c: 'helm.throttle', set: 4 });
-      for (let i = 0; i < 600 && g.mission.state.stage === 'a_hoch'; i++) await sleep(100);
+      for (let i = 0; i < 600 && g.mission.state.stage === 'l1_hoch'; i++) await sleep(100);
       await send({ t: 'cmd', c: 'helm.stop' });
       console.log(render, 'Schritt nach Ablegen:', g.mission.state.stage);
     }
@@ -87,7 +87,7 @@ async function lauf(render, port) {
           // Der Hänger-Hinweis des Schritts feuert nur einmal (45 s nach Schrittstart, vorgespult): beim ersten Blick echt vom Server, danach spielt der Client dieselbe ODA-Zeile nach (Hud.pushOda, derselbe Weg)
           const hinweis = g.mission.def.texte['hinweis.runter'];
           const warte = (t) => page.waitForFunction((x) => window.Hud && Hud.oda.cur && Hud.oda.cur.text === x && Hud.oda.cur.shown >= x.length, t, { timeout: 90000 }).catch(() => console.log('Hinweis nicht erschienen'));
-          if (!hinweisEcht) { hinweisEcht = true; g.mission.stepTime = 44.3; } else await page.evaluate((t) => Hud.pushOda(t), hinweis);
+          if (!hinweisEcht) { hinweisEcht = true; g.mission.stepTime = 19.3; } else await page.evaluate((t) => Hud.pushOda(t), hinweis);
           await warte(hinweis);
           await shot(key + '-hinweis' + suffix, 300);
           if (voxel && bl === 'vorn') {   // die ODA verschwindet: dann steht der Hinweis in der Liste (nicht doppelt, aber auch nicht weg)

@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-muta-training-nacharbeit-'));
 for (const rel of ['server', 'shared', 'content', 'public']) fs.cpSync(path.join(ROOT, rel), path.join(TMP, rel), { recursive: true });
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
-for (const f of ['test-training-nacharbeit.js', 'test-training-fliegen.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js', 'gen-tra-fliegen.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
+for (const f of ['test-training-nacharbeit.js', 'test-training-fliegen.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js', 'gen-tra-fliegen.js', 'tra-sprechformeln.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
 fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TMP, 'package.json'));
 const aufraeumen = () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* egal */ } };
 
@@ -27,9 +27,10 @@ const MUTATIONEN = [
   [TR, "'sicherheitsstopp', 'reparaturnachlegen'],", "'sicherheitsstopp'],", 'W4: Wächter reparaturnachlegen entfernt (Sackgasse)', NA],
   [GM, "    Training.botsNachTrainingRaeumen(this);", "    Training.botsNachTrainingRaeumen(this); this.lobbyOpts.trainingSprache = false;", 'N1: Sprachwahl wird beim Weg in die Lobby zurückgesetzt', NA],
   [TR, "if (!istTraining(kind) || game.lobbyOpts.world) return true;", "if (!istTraining(kind)) return true;", 'N5: Weltstand gewählt, Training legt trotzdem Bots an', NA],
-  [GEN, "hint(50, nicht(bef(V, 'tech.reparieren')), 'h.reparieren')", "hint(50, nicht(alle(bef(V, 'tech.reparieren'), mitQuelle(V, 'repariert'))), 'h.reparieren')", 'N2a: Hinweis h.reparieren hängt wieder am Reparaturerfolg', NA],
-  [BUCH, '"at": 90,\n          "if": {\n            "not": {\n              "atLocation": "b7"', '"at": 40,\n          "if": {\n            "not": {\n              "atLocation": "b7"', 'N2b: Hinweis b_schnell wieder nach 40 s', NA],
-  [BUCH, '"do": "training_sprungziel",\n          "ziel": "vaelen"', '"do": "training_sprungziel",\n          "ziel": "splitter"', 'W5: Faltsprung der Übung wieder in den Splittergürtel', FL],
+  [GEN, "hint(HINWEIS_MAX, nicht(repBefehl), 'h.reparieren')", "hint(HINWEIS_MAX, nicht(alle(repBefehl, mitQuelle(V, 'repariert'))), 'h.reparieren')", 'N2a: Hinweis h.reparieren hängt wieder am Reparaturerfolg', NA],
+  // N2b (TRA-03 P2a): Bedeutungswechsel. Früher warteten b_schnell/b_rueckflug 90 s; jetzt gilt die Regel „Hinweis frühestens nach 20 s im Schritt“ für jeden Schritt (l6_dock stellvertretend, der Test prüft alle Hinweise)
+  [BUCH, '"at": 20,\n          "if": {\n            "docked": false\n          },\n          "oda": "@hinweis.dock"', '"at": 3,\n          "if": {\n            "docked": false\n          },\n          "oda": "@hinweis.dock"', 'N2b: Hinweis in l6_dock feuert schon nach 3 s statt 20 s', NA],
+  [BUCH, '"satz": "keine"\n        },\n        {\n          "do": "training_vergessen",\n          "praefix": "sprungpunkt"\n        },\n        {\n          "do": "training_sprungziel",\n          "ziel": "vaelen"', '"satz": "keine"\n        },\n        {\n          "do": "training_vergessen",\n          "praefix": "sprungpunkt"\n        },\n        {\n          "do": "training_sprungziel",\n          "ziel": "splitter"', 'W5: Faltsprung der Übung (l4_ring) wieder in den Splittergürtel', FL],
 ];
 
 const FILTER = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((s) => s.toLowerCase());
@@ -47,7 +48,7 @@ const FILTER = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((s) 
   if (process.argv.includes('--trocken')) { aufraeumen(); process.exit(0); }
 }
 
-const lauf = (test) => spawnSync(process.execPath, [test], { cwd: TMP, encoding: 'utf8', timeout: 600000 });
+const lauf = (test) => spawnSync(process.execPath, [test], { cwd: TMP, encoding: 'utf8', timeout: 600000, env: Object.assign({}, process.env, { TRAINING_OHNE_DRIFT: '1' }) });   // das Buch wird absichtlich geändert: die Drift-Prüfung (Buch gegen Generator) bleibt aus
 const basen = {};
 for (const t of [NA, FL]) {
   basen[t] = lauf(t);
