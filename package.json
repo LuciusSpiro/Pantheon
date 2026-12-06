@@ -447,6 +447,7 @@
     "mutation:training-brocken": "node tools/mutation-training-brocken.js",
     "test:training-brocken": "node tools/test-training-brocken.js",
     "mess:tra03": "node tools/mess-tra03.js",
+    "mess:tra03-sackgassen": "node tools/mess-tra03-sackgassen.js",
     "test:training-captain": "node tools/test-training-captain.js",
     "sim:training-captain": "node tools/sim-training-captain.js",
     "test:training-captain-mutation": "node tools/mutation-training-captain.js",

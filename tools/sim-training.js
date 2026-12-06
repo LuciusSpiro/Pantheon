@@ -99,8 +99,17 @@ function slalom(P, S) { wegpunkte(P, S, 'sl', S.slPunkte || (S.slPunkte = slalom
 function ausweichen(P, S) {
   const g = P.g; const s = g.ship; const T = g.arena.training; const sd = satz('ausweichen'); const A = T.ausw;
   if (S.aPhase == null || (S.aPhase === 'lauf' && s.x > sd.brocken[0].x + 220)) { S.aPhase = 'weg'; S.aRolle = false; }
+  if (S.aPhase === 'weg' && opt(S, 'l3', 'ausrichten', false)) {   // Paket 2b: sauberer Anlauf auf der Achse (y 700 + quer) von Westen: erst hinter die Startlinie, dann ruhig nach Osten, damit der Auslöser (höchstens 150 neben der Achse) greift
+    const ay = 700 + opt(S, 'l3', 'quer', 0); S.aWeg = true;
+    if (!S.aAnlauf) { if (dist(s.x, s.y, 760, ay) < 50) S.aAnlauf = true; else { ansteuern(P, 760, ay, { stufe: 3, langsamAb: 150, maxSpeed: 25 }); return; } }
+    if (s.x < 960 || Math.abs(s.y - ay) > 40) { ansteuern(P, 1000, ay, { stufe: 2 }); return; }
+    S.aPhase = 'lauf'; S.aRolle = false; S.aAnlauf = false;
+  }
   if (S.aPhase === 'weg') { if (dist(s.x, s.y, 760, 720) < 110 && S.aWeg) { S.aPhase = 'lauf'; S.aRolle = false; } else { S.aWeg = true; ansteuern(P, 760, 720, { stufe: 3 }); return; } }
-  ansteuern(P, 1950, sd.start.y, { stufe: 4 });
+  const nurRuder = opt(S, 'l3', 'nurRuder', false) && A && A.z === 'laeuft' && (S.aVersuch || 0) < opt(S, 'l3', 'ohneRolle', 0);   // Variante: nur lenken (Vorbeiflug), 420 nach Norden
+  if (opt(S, 'l3', 'zuFrueh', false) && !S.zf && !S.aVersuch && s.x > 900 && s.x < sd.start.x - 40) { S.zf = true; P.cmd({ c: 'helm.dodge', dir: 1 }); }   // Variante: Rolle vor der Startlinie
+  if (nurRuder) { const u = Drift.jetzt(g.space.asteroids, g.time).find((o) => o.id === sd.uebung); const u2 = Drift.jetzt(g.space.asteroids, g.time + 0.5).find((o) => o.id === sd.uebung); const seite = u2.y >= u.y ? -1 : 1; ansteuern(P, s.x + 300, u.y + seite * 260, { stufe: 4 }); }   // nur lenken: auf die Seite, von der der Brocken herkommt (hinter ihm vorbei)
+  else ansteuern(P, 1950, sd.start.y + opt(S, 'l3', 'quer', 0), { stufe: 4 });
   if (A && A.z === 'laeuft' && !S.aRolle) {
     const u = Drift.jetzt(g.space.asteroids, g.time).find((o) => o.id === sd.uebung);
     const dx = u.x - s.x; const seite = u.y - s.y;   // seite > 0: der Brocken steht südlich (y wächst nach unten)
@@ -151,6 +160,7 @@ function skriptFliegen(P, S) {
   if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; if (id === 'l1_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.stoppFern = false; S.sl = null; S.aPhase = null; S.aVersuch = 0; S.aWeg = false; } }   // neuer Versuch: Skriptzustand zurück
   if (P.g.time - S.schrittAb < S.reaktion) return;   // Lesezeit nach jedem neuen Schritt
   if (id === 'l1_ruder' && S.richtung == null) S.richtung = 1;
+  if (S.opt && S.opt.uebersteuern && S.opt.uebersteuern(P, S, id)) return;   // Paket 2b (mess-tra03-sackgassen): ein Fall übernimmt den Schritt
   const f = ZUGEHOERIG[id]; if (f) f(P, S);
 }
 

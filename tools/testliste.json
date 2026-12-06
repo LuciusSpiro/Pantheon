@@ -523,6 +523,7 @@
   {"id":"test-training-brocken","kette":"test","cmd":["tools/test-training-brocken.js"],"stufe":"fast","budget_s":25},
   {"id":"test-training-hud","kette":"test","cmd":["tools/test-training-hud.js"],"stufe":"fast","budget_s":15},
   {"id":"sim-training training_fliegen","kette":"test","cmd":["tools/sim-training.js","training_fliegen","--seeds","10"],"stufe":"fast","budget_s":60},
+  {"id":"mess-tra03-sackgassen --schnell","kette":"test","cmd":["tools/mess-tra03-sackgassen.js","--schnell"],"stufe":"fast","budget_s":20},
   {"id":"test-visier-lage","kette":"test","cmd":["tools/test-visier-lage.js"],"stufe":"fast","budget_s":6},
   {"id":"test-visier-skin","kette":"test","cmd":["tools/test-visier-skin.js"],"stufe":"fast","budget_s":8}
  ],
@@ -574,6 +575,7 @@
   {"datei":"tools/mutation-faden-forderung.js","grund":"Mutationsprobe auf Abruf (npm run test:faden-forderung-mutation), zu langsam und zu breit fuer die Kette"},
   {"datei":"tools/mutation-faden-nach2.js","grund":"Mutationsprobe auf Abruf (npm run test:faden-nach2-mutation), zu langsam und zu breit fuer die Kette"},
   {"datei":"tools/mutation-training-brocken.js","grund":"Mutationsprobe auf Abruf (npm run mutation:training-brocken), 15 Testlaeufe mit je einer Mutation (rund 90 s); nur der Ankercheck (--trocken) laeuft in der Kette check"},
+  {"datei":"tools/mess-tra03-sackgassen.js","grund":"TRA-03 P2b Messwerkzeug (npm run mess:tra03-sackgassen): Sackgassen-Beleg je Lektion (rund 40 Faelle, mit 3 Seeds rund 45 s) und Laenge des Normaldurchlaufs, schreibt die Tabelle; in der Kette nur der kurze Teil --schnell"},
   {"datei":"tools/mess-tra03.js","grund":"TRA-03 P1 Messwerkzeug (npm run mess:tra03 m1|m1b|m2): Wenderadius, Torbreite des Slaloms, Reaktionsfenster Ausweichen; Messung, kein Test"},
   {"datei":"tools/mutation-training-fliegen.js","grund":"Mutationsprobe auf Abruf (npm run mutation:training-fliegen), neun Testlaeufe mit je einer Mutation (rund eine Minute); nur der Ankercheck (--trocken) laeuft in der Kette check"},
   {"datei":"tools/mutation-faden-nach3.js","grund":"Mutationsprobe auf Abruf (npm run test:faden-nach3-mutation), zu langsam und zu breit fuer die Kette; nur der Ankercheck (--trocken) laeuft in der Kette check"},
