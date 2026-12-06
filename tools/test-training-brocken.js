@@ -223,6 +223,14 @@ section('Sätze: Wechsel, Neustart, Wiederbetreten, Schiff im Weg', () => {
   // Neustart: keine
   Training.neustart(g);
   ok(T.brockenSatz === 'keine' && g.space.asteroids.length === 0 && T.brockenOffen === false, 'Neustart: Satz keine, Szene ohne Brocken');
+  {   // Mutationslauf TRA-03: der Neustart selbst setzt den Satz zurück, nicht erst das Buch (l1_hoch setzt ebenfalls keine). Buchstart hier ausgeschaltet.
+    Training.brockenSetzen(g, 'slalom');
+    const start0 = g.mission.startMission, startAb0 = g.mission.startMissionAb;
+    g.mission.startMission = () => {}; g.mission.startMissionAb = () => {};
+    try { Training.neustart(g); } finally { g.mission.startMission = start0; g.mission.startMissionAb = startAb0; }
+    ok(T.brockenSatz === 'keine' && g.space.asteroids.length === 0, 'Neustart ohne Buchstart: der Rahmen selbst setzt Satz keine, Szene ohne Brocken');
+    Training.neustart(g);
+  }
   // Wiederbetreten: Satz bleibt für den Ort, andere Orte unverändert
   Training.brockenSetzen(g, 'slalom'); P.entsperrt();
   g.ship.x = 1000; g.ship.y = 1100; g.ship.vx = g.ship.vy = 0;

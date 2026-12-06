@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-muta-training-nacharbeit2-'));
 for (const rel of ['server', 'shared', 'content', 'public']) fs.cpSync(path.join(ROOT, rel), path.join(TMP, rel), { recursive: true });
 fs.mkdirSync(path.join(TMP, 'tools'), { recursive: true });
-for (const f of ['test-training-nacharbeit2.js', 'test-training-direktstart.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
+for (const f of ['test-training-nacharbeit2.js', 'test-training-direktstart.js', 'sim-training-captain.js', 'sim-training.js', 'gen-tra-captain.js', 'tra-sprechformeln.js']) fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(TMP, 'tools', f));
 fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TMP, 'package.json'));
 const aufraeumen = () => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* egal */ } };
 
@@ -27,8 +27,8 @@ const MUTATIONEN = [
   [GEN, "    enter: vergessen('bot_befehl:nav.kurs', 'bot_befehl:nav.stopp', 'marke_erreicht', 'bot_name'),", '', 'P1c: Schritt kurs vergisst die Befehle von vorher nicht'],
   [GEN, ".concat(vergessen('bot_befehl:tech.reparieren', 'repariert', 'bot_befehl:bot.status', 'bot_befehl:bot.automatik')),", ',', 'P1d: Schritt reparatur vergisst die Befehle von vorher nicht'],
   [GEN, "    enter: vergessen('bot_befehl:nav.sprung', 'sprung', 'schnellsprung'),\n", '', 'P1e: Schritt sprung vergisst die Sprünge von vorher nicht'],
-  [GEN, "'ziel.abstand': DAS('Livia: Abstand zum Ziel befehlen (für den Schussbogen)')", "'ziel.abstand': DAS('Livia: Abstand zum Ziel halten (Schussbogen)')", 'P4a: abstand verspricht wieder den Schussbogen'],
-  [GEN, "'ziel.scan': DAS('Cassius: Scan befehlen (das Ziel muss in Reichweite sein)')", "'ziel.scan': DAS('Cassius: das Ziel scannen (in Reichweite)')", 'P4b: scan verspricht wieder die Reichweite'],
+  [GEN, "'ziel.abstand': T(TB('abstand.ziel'), `Sag ${Z('abstand.ziel')}`),", "'ziel.abstand': DAS('Livia: Abstand zum Ziel halten (Schussbogen)'),", 'P4a: abstand nennt wieder keine Eingabe, verspricht den Schussbogen (TRA-03: Anker auf den neuen Text)'],
+  [GEN, "'ziel.scan': T(`Scan: ${TB('scan')}`, `Scan befehlen: ${Z('scan')}`),", "'ziel.scan': DAS('Cassius: das Ziel scannen (in Reichweite)'),", 'P4b: scan nennt wieder keine Eingabe, verspricht die Reichweite (TRA-03: Anker auf den neuen Text)'],
   [ME, "store.spracheEingeschaltet = true; botSpracheEinschalten();", "store.spracheEingeschaltet = true;", 'P2a: laufende Sprachvariante schaltet die Bot-Sprache nicht ein'],
   [ME, "if (S && typeof S.an === 'function' && typeof S.setze === 'function' && !S.an())", "if (S && typeof S.an === 'function' && typeof S.setze === 'function')", 'P2b: schaltet auch ein, wenn sie schon an ist'],
   [BS, "      if (wunsch || e.repeat) return;\n", "      if (e.repeat) return;\n", 'P2c: Meldung auch bei eingeschalteter Sprache'],
