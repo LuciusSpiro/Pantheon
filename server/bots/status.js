@@ -5,7 +5,10 @@
 const interior = require('../sim/interior.js');
 const { STOP, HALF, FULL } = require('./kern.js');
 const Lage = require('./bordlage.js');
-const Navziel = require('./navziel.js');
+// navziel.js (Bojenname) erst beim Aufruf laden: status.js haengt am Gespraech (gespraech-lage.js), navziel.js zieht ueber sim/space.js -> sprung.js -> kriegslage.js mittelbar
+// server/mission/llm.js nach; der Ladescan in tools/test-bot-gespraech.js verbietet das fuer gespraech*.js (BOT-06 C2).
+let navzielMod = null;
+const Navziel = () => navzielMod || (navzielMod = require('./navziel.js'));
 
 const MAX = 90;
 const STUFE = ['Stopp', 'Viertel Kraft', 'halbe Kraft', 'dreiviertel Kraft', 'volle Kraft'];   // Index = Stufe der Lerche (STOP .. FULL)
@@ -16,7 +19,7 @@ const PRIO = { fire: 'Feuer', breach: 'Leck' };
 const gross = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ZIEL = { marke: 'die Marke des Captains', ziel: 'das Ops-Ziel', basis: 'die Basis', 'boje:naechste': 'die nächste Boje' };
 // BOT-06 C Nacharbeit: Kurs auf eine bestimmte Sprungboje nennt den Sektor ("Kurs auf Boje Splitter."), der Server kennt ihn ueber die Kante; ohne bekannten Namen "die Boje"
-const kursWort = (g, z) => { const m = /^boje:([0-9]{4}-[0-9]{4})$/.exec(z); const n = m && Navziel.bojeName(g, m[1]); return n ? `Boje ${n}` : zielWort(z); };
+const kursWort = (g, z) => { const m = /^boje:([0-9]{4}-[0-9]{4})$/.exec(z); const n = m && Navziel().bojeName(g, m[1]); return n ? `Boje ${n}` : zielWort(z); };
 const zielWort = (z) => ZIEL[z] || (/^boje:/.test(z) ? 'die Boje' : 'das Objekt');   // BOT-06 C2: Kurs auf eine Boje
 
 const nav = (g, a, b) => {
