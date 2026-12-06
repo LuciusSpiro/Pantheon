@@ -89,7 +89,7 @@ function bauePult(skin, ship) {
   section('1. Daten und Abdeckung');
   const index = BM.indexVon(KANON);
   const keys = KT.map(BM.schluesselVon);
-  ok(index.size === KT.length + 1 && new Set(keys).size === keys.length, 'Schlüssel der Kanon-Einträge eindeutig (' + keys.length + ')');
+  ok(index.size === KT.length + 3 && new Set(keys).size === keys.length, 'Schlüssel der Kanon-Einträge eindeutig (' + keys.length + ')');
   const zIdx = new Map(BM.MENUE_ZUSATZ.map((e) => [BM.schluesselVon(e), e]));   // TRA-01 C3: nicht sprechbare Zusatz-Einträge der Tafel (nav.sprung), nicht im Kanon
   const platzHat = (k) => index.has(k) || zIdx.has(k), platzEintrag = (k) => index.get(k) || zIdx.get(k);
   const st2 = []; for (const r of Object.keys(TK.LAGE.stufe2)) for (const [f, k] of Object.entries(TK.LAGE.stufe2[r])) st2.push({ r, f, k });

@@ -1,6 +1,6 @@
 {
   "format": "bot-kanon/1",
-  "quelle": "Vertrag Bot-Befehle, Katalog v1 (2026-11-18), Spalte 'Beispiel gesprochen'. EINZIGE Quelle der Sprechformen: Taste, Menue und Sprache zeigen dieselbe feste Formulierung je Befehl und Argument; der Matcher (shared/bot-matcher.js) ist darauf optimiert, freie Formulierungen sind ein Zusatz. nav.sprung ist sprechbar, aber nur mit Rueckfrage (BOT-06: der Server fragt nach, bot.bestaetigen / bot.verwerfen beantworten sie). Eintraege mit nurRueckfrage gelten nur, solange eine Rueckfrage offen ist (nie in Tafel, Menue oder freier Sprache). hex:<id> und objekt:<id> sind per Sprache nicht waehlbar und kommen nicht vor.",
+  "quelle": "Vertrag Bot-Befehle, Katalog v1 (2026-11-18), Spalte 'Beispiel gesprochen'. EINZIGE Quelle der Sprechformen: Taste, Menue und Sprache zeigen dieselbe feste Formulierung je Befehl und Argument; der Matcher (shared/bot-matcher.js) ist darauf optimiert, freie Formulierungen sind ein Zusatz. nav.sprung ist sprechbar, aber nur mit Rueckfrage (BOT-06: der Server fragt nach, bot.bestaetigen / bot.verwerfen beantworten sie); Sprung waehlt wie das Spiel (Schnellsprung, wenn eine Route gilt, sonst Faltsprung), Faltsprung (art falt, ein Hop) und Schnellsprung (art schnell, ganze Route) waehlen die Art (BOT-06 C1; in der Tafel steht nur Sprung). Eintraege mit nurRueckfrage gelten nur, solange eine Rueckfrage offen ist (nie in Tafel, Menue oder freier Sprache). hex:<id> und objekt:<id> sind per Sprache nicht waehlbar und kommen nicht vor.",
   "hinweise": {
     "anzeige": "Sprechform, so wie die UI sie zeigt (1 bis 4 Woerter). Enthaelt sie {name}, wird sie je Eintrag in 'werte.<name>' mit dem 'wort' des Wertes ausgefuellt.",
     "args": "Argumente des Befehls. '{name}' steht fuer den Wert aus 'werte', alles andere ist ein fester Wert.",
@@ -41,6 +41,8 @@
     },
     { "befehl": "nav.andocken", "an": "navigation", "anzeige": "Andocken", "args": {}, "kurz": ["Dock an"] },
     { "befehl": "nav.sprung", "an": "navigation", "anzeige": "Sprung", "args": { "ziel": "marke" }, "kurz": ["Springen", "Sprung einleiten"] },
+    { "befehl": "nav.sprung", "an": "navigation", "anzeige": "Faltsprung", "args": { "art": "falt", "ziel": "marke" }, "kurz": ["Falt Sprung", "Faltsprung einleiten"] },
+    { "befehl": "nav.sprung", "an": "navigation", "anzeige": "Schnellsprung", "args": { "art": "schnell", "ziel": "marke" }, "kurz": ["Schnellsprung einleiten"] },
     { "befehl": "ops.ziel", "an": "ops", "anzeige": "Ziel markieren", "args": { "ziel": "markiert" }, "kurz": ["Markiertes Ziel"], "luecke": "Vertragsbeispiel 'Ziel markieren' ist fuer ops.ziel nicht eindeutig (naechstes | markiert | objekt:<id>); hier festgelegt auf ziel=markiert, Vertrag klaeren." },
     { "befehl": "ops.ziel", "an": "ops", "anzeige": "Nächstes Ziel", "args": { "ziel": "naechstes" }, "kurz": ["Nächster Gegner"] },
     { "befehl": "ops.feuer_frei", "an": "ops", "anzeige": "Feuer frei", "args": {}, "kurz": [] },

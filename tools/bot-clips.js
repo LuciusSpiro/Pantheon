@@ -82,7 +82,7 @@ const MANIFEST = 'clips.json';
 const MANIFEST_FORMAT = 'bot-clips/1';
 // BOT-02 B4: die Ansagen des Bord-Bots (bord.ansage.*) sind Vorlagen mit Werten (Untertitel, kein Clip). Alle anderen textIds, auch Ablehnungen (BOT-05 A3), haben Clips.
 // BOT-06 A: ohne Clip (nur Untertitel) auch die neuen Texte der Rueckfrage, bis die Stimmen auf Sleipnir neu erzeugt sind (nav.sprung.rueckfrage hat dynamischen Text mit Ziel)
-const OHNE_CLIP = /^(?:bord[.]ansage[.]|nav[.]sprung[.](?:rueckfrage|abgelehnt[.]kein_ziel)$|bot[.](?:bestaetigen|verwerfen)[.](?:ok|abgelehnt[.](?:keine_rueckfrage|veraltet))$)/;
+const OHNE_CLIP = /^(?:bord[.]ansage[.]|nav[.]sprung[.](?:rueckfrage|abgelehnt[.](?:kein_ziel|keine_route))$|bot[.](?:bestaetigen|verwerfen)[.](?:ok|abgelehnt[.](?:keine_rueckfrage|veraltet))$)/;
 
 /** Plan je Stimme: { stimme: { stimme, botId, profilId, dir, clips: { "<textId>.<i>": datei }, texte: { datei: text } } }. Reine Funktion, kein Netz, keine Dateien. */
 function clipPlan(texte, stimmen, opts = {}) {

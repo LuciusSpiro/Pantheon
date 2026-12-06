@@ -5,6 +5,7 @@ const Lauf = require('../lauf.js');
 
 const NICHT_JETZT = { ok: false, code: 'nicht_jetzt' };
 const KEIN_ZIEL = { ok: false, code: 'kein_ziel' };
+const KEINE_ROUTE = { ok: false, code: 'keine_route' };
 const SYSTEM = { ok: false, code: 'system' };
 const OK = { ok: true };
 
@@ -22,4 +23,4 @@ function vorab(game, bot, o) {
   return { agent };
 }
 
-module.exports = { NICHT_JETZT, KEIN_ZIEL, SYSTEM, OK, vorab };
+module.exports = { NICHT_JETZT, KEIN_ZIEL, KEINE_ROUTE, SYSTEM, OK, vorab };

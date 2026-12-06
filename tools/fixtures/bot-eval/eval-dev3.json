@@ -7731,8 +7731,14 @@
  },
  {
   "text": "Schnellsprung einleiten",
-  "art": "negativ",
-  "erwartet": null
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  }
  },
  {
   "text": "Spring zum Ziel",

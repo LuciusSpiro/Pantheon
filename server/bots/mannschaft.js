@@ -554,7 +554,9 @@ class BotMannschaft extends BotKern {
     if (!j.dest) { this.befehlVerwerfen('ziel_weg'); return false; }
     if (j.dest !== b.dest) { this.befehlVerwerfen('ziel_geaendert'); return false; }
     if (!Navziel.sprungGrundOffen(j.blockedReason)) { this.befehlVerwerfen('blockiert'); return false; }
-    if (j.ready) { this.cmd(Navziel.schnellRoute(this.game) ? 'helm.schnellsprung' : 'helm.jump'); return true; }
+    const cmd = Navziel.sprungBefehl(this.game, b.art);   // BOT-06 C1: art aus der Absicht (falt | schnell | ohne), dieselbe Entscheidung wie die Vorpruefung
+    if (!cmd) { this.befehlVerwerfen('route_weg'); return false; }   // Schnellsprung befohlen, die Route des Captains ist inzwischen weg
+    if (j.ready) { this.cmd(cmd); return true; }
     this.ausweichenImBefehl(S);
     this.flyClear(S);
     return true;

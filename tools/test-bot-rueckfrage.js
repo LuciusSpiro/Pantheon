@@ -5,7 +5,7 @@
 //  3. veraltet (Sprungziel geaendert), Schnellsprung (Text mit Spruengezahl)
 //  4. kein Ziel / nicht jetzt: keine Rueckfrage, konkreter Text; Sprungboje in Reichweite (Automatik), Captain-Wahl an der Boje
 //  5. menu/taste unveraendert: sofort ok, keine Rueckfrage; Notsprung bleibt unberuehrt
-//  6. Abstandsbeleg: in keiner Szene liegen zwei Sprungpunkte naeher als 2 x sprungpunktRadius beieinander
+//  6. BOT-06 C1: Faltsprung / Schnellsprung per Sprache (art falt | schnell): ein Hop bzw. ganze Route, keine_route ohne Route, art bis zur Ausfuehrung, veraltet bei Routenverlust
 //   node tools/test-bot-rueckfrage.js
 //   Mutationsproben: BOT_NAV_MUT=<name> node tools/test-bot-rueckfrage.js (muss rot sein, Namen und Wirkung in tools/mutation-bot-befehle-nav.js)
 const fs = require('fs');
@@ -28,10 +28,13 @@ const { STOP } = require('../server/bots/kern.js');
 // Mutationsproben (BOT_NAV_MUT, Namen und Wirkung in tools/mutation-bot-befehle-nav.js): jede muss diesen Test rot machen
 const MUT = process.env.BOT_NAV_MUT || '';
 const Befehle = require('../server/bots/befehle/index.js');
+const Navziel = require('../server/bots/navziel.js');
 if (MUT === 'sprache_direkt') { const alt = Rueckfrage.oeffnen; Rueckfrage.oeffnen = function (game, spieler, bot, befehl, args) { const r = alt.apply(this, arguments); Befehle.REGISTER.navigation['nav.sprung'](game, bot, args); return r; }; }   // Rueckfrage umgangen: die Sprache setzt die Absicht sofort
 if (MUT === 'bestaetigen_ohne_rueckfrage') { const alt = Rueckfrage.bestaetigen; Rueckfrage.bestaetigen = function (game, spieler) { const r = alt.apply(this, arguments); const b = game.players.find((p) => p.bot && p.rolle === 'navigation'); return r || { botId: b.botId, befehl: 'nav.sprung', args: { ziel: 'marke' }, quelle: 'sprache', an: 'navigation', dest: game.ship.jump.dest, schnell: null }; }; }   // ja ohne offene Rueckfrage fuehrt aus
 if (MUT === 'ablauf_ignoriert') Rueckfrage.setzeUhr = () => {};   // die Frist laeuft nicht ab (echte Uhr statt der des Tests)
 if (MUT === 'anderer_befehl_verwirft_nicht') { const alt = Rueckfrage.verwerfen; Rueckfrage.verwerfen = function () { return /rueckfrageVerwerfen/.test(new Error().stack) ? alt.apply(this, arguments) : null; }; }   // nur bot.verwerfen verwirft, andere Befehle nicht
+if (MUT === 'art_ignoriert') { const alt = Navziel.sprungBefehl; Navziel.sprungBefehl = function (game, art) { return alt.call(this, game, /sprungAusfuehren/.test(new Error().stack) ? undefined : art); }; }   // BOT-06 C1: die Ausfuehrung ignoriert die gemerkte art (immer wie ohne art)
+if (MUT === 'schnell_ohne_route') { const alt = Navziel.sprungBefehl; Navziel.sprungBefehl = function (game, art) { return art === 'schnell' ? 'helm.schnellsprung' : alt.apply(this, arguments); }; }   // BOT-06 C1: Schnellsprung ohne Route wird nicht abgelehnt
 if (MUT === 'veraltet_fehlt') { const alt = Rueckfrage.bestaetigen; Rueckfrage.bestaetigen = function (game, spieler) { const r = alt.apply(this, arguments); if (r) r.dest = game.ship.jump.dest; return r; }; }   // das gemerkte Ziel folgt dem aktuellen: keine veraltet-Pruefung
 
 let fails = 0, n = 0;
@@ -246,6 +249,83 @@ section('5 menu und taste springen sofort wie bisher; Notsprung bleibt unberuehr
   const Katalog = require('../server/bots/annahme.js').KATALOG;
   ok(!Array.from(Katalog.keys()).some((k) => /not/i.test(k)) && sende(P, 'nav.notsprung', {}, 'sprache').status === 'abgelehnt', 'Notsprung ist kein Bot-Befehl (unbekannt), keine Rueckfrage');
   ok(g.errors === 0, 'keine Spielfehler');
+}
+
+// ---------- 7 Faltsprung und Schnellsprung (BOT-06 C1) ----------
+section('7 Faltsprung / Schnellsprung: art wird gefragt, gemerkt und ausgefuehrt');
+const sprungArt = (P, art, quelle) => sende(P, 'nav.sprung', { ziel: 'marke', art }, quelle || 'sprache');
+const rfOffen = (P) => Rueckfrage.offen(P.g, P.g.players.find((p) => p.conn));
+const mitBefehlen = (P) => { const a = agent(P); const l = []; const c0 = a.cmd.bind(a); a.cmd = (c, x) => { l.push(c); return c0(c, x); }; return l; };
+{
+  // Route 0306,0406 geplant, die Lerche steht an der Boje des ersten Hops: Faltsprung = ein Hop, die Route rueckt vor
+  const P = partie(11); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  const bp = Sprung.sprungpunkt(g, '0306'); setze(P, bp.x - 60, bp.y + 30); lauf(P, 1);
+  ok(!!g.reisePlan && g.reisePlan.hops.join() === '0306,0406' && g.ship.jump.dest === ortHex('0306'), 'Vorbereitung: Route 0306,0406, an der Boje des ersten Hops, Sprungziel ' + g.ship.jump.dest);
+  const a = sprungArt(P, 'falt');
+  ok(a.status === 'rueckfrage' && a.text === `Faltsprung nach ${name(ortHex('0306'))}, bestätigen?` && a.text.length <= 90, 'Faltsprung bei Route: Rueckfrage nennt den ersten Hop, keinen Schnellsprung (' + a.text + ')');
+  ok(rfOffen(P) && rfOffen(P).art === 'falt' && rfOffen(P).args.art === 'falt' && rfOffen(P).schnell === null, 'die Rueckfrage speichert art falt (und keine Schnellroute)');
+  const befehle = mitBefehlen(P);
+  const b = ja(P, 'sprache');
+  ok(b.status === 'ok' && b.textId === 'nav.sprung.ok' && agent(P).absicht.befehl && agent(P).absicht.befehl.art === 'falt', 'ja: ok, die Absicht traegt art falt');
+  ok(sprungEreignisse(P).length === 1 && sprungEreignisse(P)[0].args.art === 'falt', 'botBefehl-Ereignis mit art falt');
+  lauf(P, 90, () => g.ship.scene !== 'hafen'); lauf(P, 12);
+  ok(g.ship.scene === ortHex('0306') && !g.reise && g.errors === 0, 'der Bot springt genau einen Hop (Szene ' + g.ship.scene + ')');
+  ok(befehle.includes('helm.jump') && !befehle.includes('helm.schnellsprung'), 'ausgefuehrt als helm.jump (' + [...new Set(befehle)].join(',') + ')');
+  ok(!!g.reisePlan && g.reisePlan.hops.join() === '0406', 'die Route bleibt wie im Spiel und rueckt um einen Hop vor (' + (g.reisePlan && g.reisePlan.hops.join()) + ')');
+}
+{
+  // Schnellsprung bei Route: ganze Route bis zum Ziel, auch von der Boje des ersten Hops aus
+  const P = partie(11); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  const bp = Sprung.sprungpunkt(g, '0306'); setze(P, bp.x - 60, bp.y + 30); lauf(P, 1);
+  const a = sprungArt(P, 'schnell', 'text');
+  ok(a.status === 'rueckfrage' && a.text === `Schnellsprung nach ${name(ortHex('0406'))}, 2 Sprünge, bestätigen?`, 'Schnellsprung bei Route: Text mit Ziel und Spruengezahl (' + a.text + ')');
+  ok(rfOffen(P).art === 'schnell' && rfOffen(P).schnell && rfOffen(P).schnell.hops.length === 2, 'die Rueckfrage speichert art schnell und die Route');
+  const befehle = mitBefehlen(P);
+  ok(ja(P, 'text').status === 'ok' && agent(P).absicht.befehl.art === 'schnell', 'ja: ok, die Absicht traegt art schnell');
+  lauf(P, 150, () => g.ship.scene !== 'hafen'); lauf(P, 12);
+  ok(g.ship.scene === 'b7' && g.errors === 0 && befehle.includes('helm.schnellsprung') && !befehle.includes('helm.jump'), 'ganze Route als helm.schnellsprung (Szene ' + g.ship.scene + '; ' + [...new Set(befehle)].join(',') + ')');
+}
+{
+  // Schnellsprung ohne Route: keine_route, keine Rueckfrage; Faltsprung ohne Route geht (ein Hop zum gewaehlten Ziel); ohne art wie bisher
+  const P = partie(7); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0306'); lauf(P, 1);
+  ok(!Navziel.schnellRoute(g), 'Vorbereitung: ein Ziel, keine Route mit zwei Hops');
+  const a = sprungArt(P, 'schnell');
+  ok(a.status === 'abgelehnt' && a.textId === 'nav.sprung.abgelehnt.keine_route' && /Route/.test(a.text || '') && rfOffen(P) === null && keineAbsicht(P), 'Schnellsprung ohne Route: abgelehnt keine_route, konkreter Text, keine Rueckfrage (' + a.text + ')');
+  ok(GRUENDE.befehle['nav.sprung'].includes('keine_route') && GRUENDE.gruende.keine_route === 'abgelehnt' && TEXTE['nav.sprung.abgelehnt.keine_route'].length === 2, 'gruende.json und texte.json kennen keine_route');
+  ok(sprungArt(P, 'schnell', 'taste').textId === 'nav.sprung.abgelehnt.keine_route' && keineAbsicht(P), 'auch per Taste/Menue mit art schnell: keine_route (kein stilles Falt)');
+  const f = sprungArt(P, 'falt');
+  ok(f.status === 'rueckfrage' && f.text === `Faltsprung nach ${name('splitter')}, bestätigen?`, 'Faltsprung ohne Route: Rueckfrage mit dem gewaehlten Ziel (' + f.text + ')');
+  nein(P, 'sprache');
+  const o = sprung(P, 'sprache');
+  ok(o.status === 'rueckfrage' && o.text === `Sprung nach ${name('splitter')}, bestätigen?` && rfOffen(P).art === null, 'Sprung ohne art wie bisher (art null)');
+}
+{
+  // Route nach der Frage weg: Schnellsprung bestaetigen -> veraltet, nichts ausgefuehrt; Faltsprung bleibt gueltig
+  const P = partie(11); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  sprungArt(P, 'schnell');
+  Sprung.selectDest(g, '0306'); lauf(P, 1);   // der Captain waehlt nur den ersten Hop: keine Route mehr
+  const v = ja(P, 'sprache');
+  ok(v.status === 'abgelehnt' && v.textId === 'bot.bestaetigen.abgelehnt.veraltet' && keineAbsicht(P) && rfOffen(P) === null && sprungEreignisse(P).length === 0, 'Route weg: bestaetigen -> veraltet (Premisse der Frage ist weg), nichts ausgefuehrt, Rueckfrage geschlossen');
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  sprungArt(P, 'falt');
+  Sprung.selectDest(g, '0306'); lauf(P, 1);
+  const w = ja(P, 'sprache');
+  ok(w.status === 'ok' && w.textId === 'nav.sprung.ok', 'Faltsprung bleibt gueltig, solange das Sprungziel (der eine Hop) gleich ist, auch wenn die Route inzwischen anders ist: ja fuehrt aus');
+}
+{
+  // Ausfuehrung: die Route verschwindet, nachdem der Schnellsprung bestaetigt wurde (Bot fliegt noch an): die Absicht endet mit route_weg, kein Falt-Ersatzsprung
+  const P = partie(11); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  sprungArt(P, 'schnell'); ja(P, 'sprache');
+  lauf(P, 0.5);
+  ok(agent(P).absicht.befehl && agent(P).absicht.befehl.art === 'schnell', 'Vorbereitung: Absicht nav.sprung art schnell, Bot fliegt an');
+  g.reisePlan = null;   // die Route des Captains ist weg (das Sprungziel bleibt)
+  lauf(P, 2);
+  ok(!agent(P).absicht.befehl && agent(P).befehlGrund === 'route_weg' && g.ship.scene === 'hafen', 'Route weg waehrend des Anflugs: Absicht endet (' + agent(P).befehlGrund + '), kein Sprung');
 }
 
 // ---------- 6 Abstandsbeleg ----------

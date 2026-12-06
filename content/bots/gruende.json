@@ -15,7 +15,8 @@
     "fehler": "abgelehnt",
     "nicht_jetzt": "abgelehnt",
     "keine_rueckfrage": "abgelehnt",
-    "veraltet": "abgelehnt"
+    "veraltet": "abgelehnt",
+    "keine_route": "abgelehnt"
   },
   "befehle": {
     "befehl": ["unbekannt", "phase", "rate"],
@@ -25,7 +26,7 @@
     "nav.ausweichen": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "nav.abstand": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "nav.andocken": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
-    "nav.sprung": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
+    "nav.sprung": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "keine_route", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "ops.ziel": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "ops.feuer_frei": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "kein_ziel", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],
     "ops.feuer_halt": ["unbekannt", "adressat", "quelle", "argument", "phase", "wartet", "nicht_jetzt", "rate", "kein_bot", "system", "fehler"],

@@ -8,6 +8,8 @@
 //   dockLage(game)           Liegeplatz der Szene, wenn die Crew hier andocken darf, sonst null
 //   stationLage(game)        Mitte der Station der Szene (sonst der Liegeplatz) oder null
 //   schnellRoute(game)       Schnellsprung-Route des Captains, wenn ihr erster Hop das aktuelle Sprungziel ist: { ziel, hops } oder null
+//   sprungBefehl(game, art)  BOT-06 C1: der Spielbefehl des Sprungs (eine Quelle fuer Rueckfrage, Vorpruefung und Ausfuehrung): art 'falt' = helm.jump (ein Hop), 'schnell' = helm.schnellsprung (nur mit schnellRoute, sonst null),
+//                            ohne art wie bisher: helm.schnellsprung, wenn schnellRoute gilt, sonst helm.jump
 //   sprungGrundOffen(grund)  ship.jump.blockedReason: true, wenn der Grund der Anflug selbst ist (Sprungpunkt anfliegen, ablegen, Abstand zur Station) und der Bot ihn beheben kann; sonst false (Stoersender, Antrieb, Aussenteam, Transfer, Missionssperre)
 // basis ist nur das Dock der aktuellen Szene (kein "naechste freundliche Station" ueber Sektorgrenzen): im fremden Sektor ist kein_ziel das richtige Ergebnis. Folgepunkt Reise (BOT-01 Bericht).
 const Locations = require('../../shared/locations.js');
@@ -66,7 +68,13 @@ function schnellRoute(game) {
   return p && Array.isArray(p.hops) && p.hops.length >= 2 && j.dest && Sektoren.ortVonHex(p.hops[0]) === j.dest ? { ziel: p.ziel, hops: p.hops.slice() } : null;
 }
 
+function sprungBefehl(game, art) {
+  if (art === 'falt') return 'helm.jump';
+  if (art === 'schnell') return schnellRoute(game) ? 'helm.schnellsprung' : null;
+  return schnellRoute(game) ? 'helm.schnellsprung' : 'helm.jump';
+}
+
 const SPRUNG_OFFEN = /^(Sprungpunkt|Erst ablegen|Zu nah an der Station)/;
 const sprungGrundOffen = (grund) => !grund || SPRUNG_OFFEN.test(grund);
 
-module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute };
+module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute, sprungBefehl };

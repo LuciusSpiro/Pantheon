@@ -991,6 +991,10 @@
   "Kein Sprungziel gewählt und keine Sprungboje in Reichweite.",
   "Wir haben kein Sprungziel, Käpt'n, und keine Boje in Reichweite."
  ],
+ "nav.sprung.abgelehnt.keine_route": [
+  "Keine Route gewählt, Käpt'n. Erst ein Ziel auf der Sternkarte wählen.",
+  "Ohne Route kein Schnellsprung, Käpt'n. Wählt erst ein Ziel auf der Sternkarte."
+ ],
  "nav.sprung.abgelehnt.nicht_jetzt": [
   "Im Moment nicht möglich, Käpt'n.",
   "Die Lage lässt das jetzt nicht zu."

@@ -3,9 +3,10 @@
 // und von navigation.js (nav.sprung) und annahme.js (Rueckfrage) genutzt.
 const Sprung = require('../../sim/sprung.js');
 const Navziel = require('../navziel.js');
-const { NICHT_JETZT, KEIN_ZIEL, vorab } = require('./gemeinsam.js');
+const { NICHT_JETZT, KEIN_ZIEL, KEINE_ROUTE, vorab } = require('./gemeinsam.js');
 
-// BOT-06 A: die Vorpruefung des Sprungs ohne Wirkung (setzt keine Absicht). { ok: true, agent, dest, schnell } | { ok: false, code }. schnell = { ziel, hops } nur, wenn die Schnellsprung-Route des Captains zum aktuellen Sprungziel gehoert (eine Quelle: Navziel.schnellRoute, auch die Ausfuehrung im Agenten nutzt sie); die Rueckfrage (rueckfrage.js) nennt damit Ziel und Sprungzahl, nav.sprung selbst nutzt dieselbe Pruefung.
+// BOT-06 A: die Vorpruefung des Sprungs ohne Wirkung (setzt keine Absicht). { ok: true, agent, dest, schnell, art } | { ok: false, code }. schnell = { ziel, hops } nur, wenn der Sprung die ganze Route fliegt (Navziel.sprungBefehl = helm.schnellsprung; dieselbe Entscheidung nutzt die Ausfuehrung im Agenten); die Rueckfrage (rueckfrage.js) nennt damit Ziel und Sprungzahl, nav.sprung selbst nutzt dieselbe Pruefung.
+// BOT-06 C1: args.art 'falt' (ein Hop, die Route bleibt wie im Spiel) oder 'schnell' (ganze Route; ohne gueltige schnellRoute abgelehnt keine_route); ohne art wie bisher (Schnellsprung, wenn die Route gilt). art kommt unveraendert mit zurueck.
 function sprungPruefen(game, bot, args) {
   const v = vorab(game, bot, { bewegt: true, aussenteam: true });
   if (v.fehler) return v.fehler;
@@ -14,7 +15,10 @@ function sprungPruefen(game, bot, args) {
   if (game.reise || Sprung.jammersPresent(game) || game.transfer.isBeaming(game)) return NICHT_JETZT;
   if (!j.dest) return KEIN_ZIEL;
   if (!Navziel.sprungGrundOffen(j.blockedReason)) return NICHT_JETZT;
-  return { ok: true, agent: v.agent, dest: j.dest, schnell: Navziel.schnellRoute(game) };
+  const art = args.art === 'falt' || args.art === 'schnell' ? args.art : null;
+  const cmd = Navziel.sprungBefehl(game, art);
+  if (!cmd) return KEINE_ROUTE;
+  return { ok: true, agent: v.agent, dest: j.dest, schnell: cmd === 'helm.schnellsprung' ? Navziel.schnellRoute(game) : null, art };
 }
 
 module.exports = { sprungPruefen };

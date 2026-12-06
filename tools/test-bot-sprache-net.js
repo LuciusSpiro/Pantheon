@@ -77,7 +77,7 @@ function erwartung(e, id) {
   const args = e.args || {}, namen = Object.keys(args);
   const fest = namen.filter((a) => !ph(args[a])), platz = namen.filter((a) => ph(args[a]));
   const key = fest.length ? e.befehl + ':' + fest[0] + '=' + args[fest[0]] : platz.length ? e.befehl + ':' + platz[0] : e.befehl;
-  const zusatz = BM.MENUE_ZUSATZ.find((z) => z.befehl === e.befehl);   // die Tafel nennt nav.sprung „Sprung (gewähltes Ziel)“ (Zusatz-Eintrag überschreibt die Kanon-Zeile)
+  const zusatz = BM.MENUE_ZUSATZ.find((z) => z.befehl === e.befehl && key === z.befehl + ':ziel=marke');   // die Tafel nennt nav.sprung „Sprung (gewähltes Ziel)“ (Zusatz-Eintrag überschreibt die Kanon-Zeile)
   const sagt = platz.length ? e.anzeige.replace('{' + ph(args[platz[0]])[1] + '}', e.werte[ph(args[platz[0]])[1]][id].wort) : e.anzeige;   // die Sprechform des Kanons (was der Captain sagt)
   return { key, wert: platz.length ? String(id) : null, sprech: zusatz ? zusatz.anzeige : sagt, sagt };
 }

@@ -8,7 +8,7 @@
 //                Woerter ab 7 Buchstaben: letzter Buchstabe weg, Buchstabendreher in der Mitte, Buchstabe in der Mitte weg, zwei Woerter
 //                zusammengezogen. Kurze Woerter (bis 6 Buchstaben, z. B. Kuppel, Sensor, Heck) bekommen nur Lexikonfehler.
 //   negativ      Beinahe-Treffer: fehlendes Argument, ungueltiger Wert, Verneinung, Frage, zwei Argumente, falsche Rolle, Fremdsprache,
-//                zu langer Text, Zusatzwoerter, nav.sprung mit Ziel und Notsprung (sprechbar ist nur 'Sprung'; BOT-06 A), Ja/Nein ausserhalb einer Rueckfrage, GEGENTEILE (Gegenteile, Zustandsmeldungen, Lautaehnliches, Wertgrenzen, Prototyp-Woerter)
+//                zu langer Text, Zusatzwoerter, nav.sprung mit Ziel und Notsprung (sprechbar sind nur Sprung, Faltsprung und Schnellsprung ohne Ziel; BOT-06 A/C1), Ja/Nein ausserhalb einer Rueckfrage, GEGENTEILE (Gegenteile, Zustandsmeldungen, Lautaehnliches, Wertgrenzen, Prototyp-Woerter)
 const fs = require('fs');
 const path = require('path');
 const M = require('../shared/bot-matcher.js');
@@ -54,7 +54,7 @@ const UNGUELTIG = {
   system: ['Kombüse', 'Lafette vier', 'Modul fünf', 'Sensor'],
 };
 
-const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Schnellsprung', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung'];
+const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung', 'Schnellnotsprung', 'Notfaltsprung', 'Faltsprung nach Hex fünf', 'Schnellsprung zur Basis', 'Faltsprung Schnellsprung'];
 
 // Beinahe-Treffer mit Gegenteil oder anderer Bedeutung (Review A3): Gegenteile (Andocken/Abdocken, Schilde rauf/runter, Reaktor an/aus, Kurs weg von),
 // Zustandsmeldungen statt Befehl (repariert), Lautaehnliches (Scanner, Spannen, Feuer Ops), Fragezeichen, Minus/Dezimal/Wertgrenzen, Prototyp-Woerter (constructor), mehrteilige Aeusserungen mit unerkanntem Rest.

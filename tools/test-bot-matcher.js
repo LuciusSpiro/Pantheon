@@ -47,6 +47,8 @@ const pos = [
   ['Sprung', b('nav.sprung', { ziel: 'marke' })],
   ['Springen', b('nav.sprung', { ziel: 'marke' })],
   ['Sprung einleiten', b('nav.sprung', { ziel: 'marke' })],
+  ['Faltsprung', b('nav.sprung', { art: 'falt', ziel: 'marke' })], ['Falt Sprung', b('nav.sprung', { art: 'falt', ziel: 'marke' })], ['Faltsprung einleiten', b('nav.sprung', { art: 'falt', ziel: 'marke' })], ['Livia, Faltsprung', b('nav.sprung', { art: 'falt', ziel: 'marke' }, 'b0')],
+  ['Schnellsprung', b('nav.sprung', { art: 'schnell', ziel: 'marke' })], ['Schnellsprung einleiten', b('nav.sprung', { art: 'schnell', ziel: 'marke' })], ['Livia, Schnellsprung', b('nav.sprung', { art: 'schnell', ziel: 'marke' }, 'b0')],
   ['Ziel markieren', b('ops.ziel', { ziel: 'markiert' })],
   ['Nächstes Ziel', b('ops.ziel', { ziel: 'naechstes' })],
   ['Markiertes Ziel anvisieren', b('ops.ziel', { ziel: 'markiert' })],
@@ -260,6 +262,12 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   assert(!info.befehle['bot.bestaetigen'] && !info.befehle['bot.verwerfen'] && !info.familien.includes('bot.bestaetigen') && !info.familien.includes('bot.verwerfen'), 'Ja/Nein (nurRueckfrage) haben ausserhalb einer Rueckfrage keine Sprechform');
   for (const t of ['Sprung zur Markierung', 'Springe zur Basis', 'Spring zur Markierung', 'Navigation, Sprung zur Basis', 'Schnellsprung Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung']) assert(M.match(t) === null, 'Sprung mit Ziel oder Notsprung per Sprache: ' + t);
   assert(M.match('Livia, Sprung') && M.match('Livia, Sprung').befehl === 'nav.sprung' && JSON.stringify(M.match('Livia, Sprung').args) === JSON.stringify({ ziel: 'marke' }), 'Livia, Sprung -> nav.sprung ziel marke');
+  // BOT-06 C1: Faltsprung/Schnellsprung treffen mit ihrer art, Sprung bleibt ohne art; Notsprung-Verwandte, Mischformen und Ziele bleiben null (keine Mehrdeutigkeit zwischen den drei Formen)
+  const art = (t) => { const r = M.match(t); return r && r.befehl === 'nav.sprung' ? (r.args.art || 'ohne') : (r ? 'anderer:' + r.befehl : null); };
+  assert(art('Sprung') === 'ohne' && art('Springen') === 'ohne' && art('Faltsprung') === 'falt' && art('Schnellsprung') === 'schnell' && art('Schnell Sprung') === 'ohne', 'C1: Sprung ohne art, Faltsprung falt, Schnellsprung schnell');
+  for (const t of ['Faltsprung Schnellsprung', 'Notfaltsprung', 'Schnellnotsprung', 'Faltsprung zur Basis', 'Schnellsprung zum Ziel', 'Falsprung Notfall', 'Kurssprung', 'Sprungfalt']) assert(M.match(t) === null, 'C1: bleibt null: ' + t);
+  assert(M.match('Faltspung') && M.match('Faltspung').args.art === 'falt' && M.match('Schnelsprung') && M.match('Schnelsprung').args.art === 'schnell', 'C1: Hoerfehler Faltspung/Schnelsprung treffen die richtige art');
+  n += 3;
   n += 4;
 }
 
@@ -314,6 +322,7 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   for (const delta of [1, -1]) je('tech.energie', 'system', ['engines', 'shields', 'weapons'], { delta });
   for (const b of ['tech.ueberladen', 'bord.rueckholen', 'bord.sensor', 'bord.kuppel', 'bot.status', 'bot.automatik', 'bot.bestaetigen', 'bot.verwerfen']) add(b);
   add('nav.sprung', { ziel: 'marke' });   // BOT-06 A: nav.sprung (nur Rueckfrage), Ja/Nein (nurRueckfrage)
+  add('nav.sprung', { art: 'falt', ziel: 'marke' }); add('nav.sprung', { art: 'schnell', ziel: 'marke' });   // BOT-06 C1: Faltsprung / Schnellsprung
 
   const formen = M.formen();
   const key = (f) => f.befehl + '|' + JSON.stringify(sortiert(f.args));

@@ -193,7 +193,7 @@ function sprungFragen(game, spieler, bot, args, herkunft) {
   let r, ursache = null;
   try { r = Befehle.sprungPruefen(game, bot, Object.assign({}, args)); } catch (e) { ursache = 'ausnahme: ' + (e && e.message); }
   if (ursache || !r || r.ok !== true) return ablehnung(game, bot, SPRUNG, r, ursache);
-  const f = Rueckfrage.oeffnen(game, spieler, bot, SPRUNG, args, herkunft.quelle, { an: herkunft.an, dest: r.dest, schnell: r.schnell });
+  const f = Rueckfrage.oeffnen(game, spieler, bot, SPRUNG, args, herkunft.quelle, { an: herkunft.an, dest: r.dest, schnell: r.schnell, art: r.art });
   const msg = antwort(game, bot.botId, SPRUNG, 'rueckfrage');
   const t = Rueckfrage.text(f);
   if (t) msg.text = t;
@@ -207,7 +207,8 @@ function rueckfrageBestaetigen(game, spieler, bot) {
   let r = null;
   try { r = b ? Befehle.sprungPruefen(game, b, Object.assign({}, f.args)) : null; } catch (e) { r = null; }
   const gleich = r && r.ok === true && r.dest === f.dest && (r.schnell ? r.schnell.ziel : null) === (f.schnell ? f.schnell.ziel : null);
-  if (!b || b !== bot || (r && r.ok === true && !gleich)) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'veraltet');
+  const routeWeg = !!r && r.ok === false && r.code === 'keine_route';   // BOT-06 C1: Schnellsprung gefragt, die Route des Captains ist inzwischen weg: die Lage hat sich geaendert (veraltet), keine neue Ablehnung
+  if (!b || b !== bot || routeWeg || (r && r.ok === true && !gleich)) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'veraltet');
   return fuerBot(game, b, f.befehl, f.args, { an: f.an, quelle: f.quelle });
 }
 function rueckfrageVerwerfen(game, spieler, bot) {

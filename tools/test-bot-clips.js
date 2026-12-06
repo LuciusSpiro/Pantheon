@@ -40,7 +40,7 @@ const TexteFiguren = require('../server/bots/texte-figuren.js');
 const FIGUREN = JSON.parse(fs.readFileSync(Clips.FIGUREN, 'utf8')).figuren;
 const KANON = require('../content/bots/kanon.json');
 // unabhaengige Erwartung: keinen Clip haben die Ansagen des Bord-Bots (Vorlagen mit Werten) und (BOT-06 A, bis die Stimmen neu erzeugt sind) die neuen Texte der Rueckfrage
-const NEU_OHNE_CLIP = ['nav.sprung.rueckfrage', 'nav.sprung.abgelehnt.kein_ziel', 'bot.bestaetigen.ok', 'bot.verwerfen.ok', 'bot.bestaetigen.abgelehnt.keine_rueckfrage', 'bot.verwerfen.abgelehnt.keine_rueckfrage', 'bot.bestaetigen.abgelehnt.veraltet'];
+const NEU_OHNE_CLIP = ['nav.sprung.rueckfrage', 'nav.sprung.abgelehnt.kein_ziel', 'nav.sprung.abgelehnt.keine_route', 'bot.bestaetigen.ok', 'bot.verwerfen.ok', 'bot.bestaetigen.abgelehnt.keine_rueckfrage', 'bot.verwerfen.abgelehnt.keine_rueckfrage', 'bot.bestaetigen.abgelehnt.veraltet'];
 const ohneClip = (id) => id.startsWith('bord.ansage.') || NEU_OHNE_CLIP.includes(id);
 const ansageIds = Object.keys(texte).filter(id => id.startsWith('bord.ansage.'));
 assert.ok(ansageIds.length >= 3 && ansageIds.every(id => Clips.OHNE_CLIP.test(id)) && NEU_OHNE_CLIP.every(id => texte[id]) && !Clips.OHNE_CLIP.test('nav.kurs.ok') && !Clips.OHNE_CLIP.test('bot.unklar') && !Clips.OHNE_CLIP.test('nav.kurs.abgelehnt.phase'), 'OHNE_CLIP trifft nur bord.ansage.* (Ablehnungen haben Clips)');

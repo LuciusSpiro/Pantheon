@@ -18,13 +18,16 @@
 //   ablauf_ignoriert             die Rueckfrage laeuft nach 12 s nicht ab
 //   anderer_befehl_verwirft_nicht  ein anderer Befehl (nav.stopp, bot.status, taste) laesst die Rueckfrage offen
 //   veraltet_fehlt               ein inzwischen geaendertes Sprungziel wird bei bot.bestaetigen nicht bemerkt
+// BOT-06 C1 (Test tools/test-bot-rueckfrage.js):
+//   art_ignoriert                die Ausfuehrung des Sprungs ignoriert die gemerkte art (Faltsprung fliegt die Route, Schnellsprung nur einen Hop)
+//   schnell_ohne_route           Schnellsprung ohne gueltige Route wird angenommen statt keine_route
 // --trocken: prueft nur, dass jede Mutation einen Angriffspunkt hat (Exporte vorhanden), ohne zu laufen.
 // Ohne Mutation laeuft der Test gruen (Gegenprobe). Dauer: je Lauf rund eine Minute.   node tools/mutation-bot-befehle-nav.js [--trocken] [name ...]
 const { spawnSync } = require('child_process');
 const path = require('path');
 const TEST_NAV = path.join(__dirname, 'test-bot-befehle-nav.js'), TEST_RF = path.join(__dirname, 'test-bot-rueckfrage.js');
 const alle = ['mensch', 'kein_ziel', 'abstand', 'wachposten_auf', 'jammer_reise_raus', 'ausweichen_im_befehl_raus', 'sprung_hex', 'sprung_blockiert_raus', 'schub_aussenteam', 'schub_ohne_fels', 'schub_rueckwaerts_wie_viertel', 'schub_rueckwaerts_vom_bug'];
-const RF = ['sprache_direkt', 'bestaetigen_ohne_rueckfrage', 'ablauf_ignoriert', 'anderer_befehl_verwirft_nicht', 'veraltet_fehlt'];
+const RF = ['sprache_direkt', 'bestaetigen_ohne_rueckfrage', 'ablauf_ignoriert', 'anderer_befehl_verwirft_nicht', 'veraltet_fehlt', 'art_ignoriert', 'schnell_ohne_route'];
 const trocken = process.argv.includes('--trocken');
 const namen = process.argv.slice(2).filter((x) => x !== '--trocken');
 const gewaehlt = namen.length ? namen : alle.concat(RF);

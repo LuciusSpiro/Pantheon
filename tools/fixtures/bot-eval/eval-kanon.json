@@ -2499,6 +2499,342 @@
   "form": "Sprung"
  },
  {
+  "text": "Faltsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "faltsprung.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Navigation, Faltsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Bitte Faltsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung bitte",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung, Navigation",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Navigation, bitte Faltsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Falt Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "falt sprung.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Navigation, Falt Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "faltsprung einleiten.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Navigation, Faltsprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprun",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltpsrung",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsrung",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "falt",
+    "ziel": "marke"
+   }
+  },
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Schnellsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "schnellsprung.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Navigation, Schnellsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Bitte Schnellsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung bitte",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung, Navigation",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Navigation, bitte Schnellsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "schnellsprung einleiten.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Navigation, Schnellsprung einleiten",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprun",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnelsprung",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
   "text": "Ziel markieren",
   "art": "positiv",
   "erwartet": {
@@ -13760,6 +14096,174 @@
   "form": "Sprung"
  },
  {
+  "text": "Nicht Faltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Auf keinen Fall Faltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Kannst du bitte Faltsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Warum Faltsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Wer soll Faltsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Technik, Faltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Please Faltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Vielleicht Faltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Wir sollten Faltsprung irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Faltsprung 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Faltsprung"
+ },
+ {
+  "text": "Nicht Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Auf keinen Fall Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Kannst du bitte Schnellsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Warum Schnellsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Wer soll Schnellsprung?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Technik, Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Please Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Vielleicht Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Wir sollten Schnellsprung irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnellsprung 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Schnellsprung"
+ },
+ {
   "text": "Nicht Ziel markieren",
   "art": "negativ",
   "erwartet": null,
@@ -19658,12 +20162,6 @@
   "form": "nav.sprung"
  },
  {
-  "text": "Schnellsprung",
-  "art": "negativ",
-  "erwartet": null,
-  "form": "nav.sprung"
- },
- {
   "text": "Navigation, Sprung zur Markierung",
   "art": "negativ",
   "erwartet": null,
@@ -19683,6 +20181,36 @@
  },
  {
   "text": "Notfallsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Schnellnotsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Notfaltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Faltsprung nach Hex fünf",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Schnellsprung zur Basis",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Faltsprung Schnellsprung",
   "art": "negativ",
   "erwartet": null,
   "form": "nav.sprung"

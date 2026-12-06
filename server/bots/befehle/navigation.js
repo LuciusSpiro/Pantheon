@@ -75,13 +75,14 @@ nav['nav.andocken'] = (game, bot) => {
 };
 
 // Sprung: nur ziel marke = das Sprungziel, das der Captain gewaehlt hat (ship.jump.dest); die Wahl bleibt beim Captain (captain.selectDest), die Registry waehlt nie ein Ziel und schreibt keinen Spielzustand.
+// BOT-06 C1: optionales Argument art (falt | schnell): Faltsprung = ein Hop, Schnellsprung = ganze Route (ohne Route keine_route); ohne art wie bisher.
 // hex:<id>, ziel, basis und objekt: kein_ziel. Der Bot fliegt zum Sprungpunkt und springt (helm.jump, bei gewaehlter Route helm.schnellsprung). Was die Lage verbietet (Reise laeuft, Stoersender, Aussenteam, Transfer,
 // Missionssperre, Antrieb ohne Energie): nicht_jetzt; nur der Anflug selbst (Navziel.sprungGrundOffen) ist kein Hindernis.
 
 nav['nav.sprung'] = (game, bot, args) => {
   const r = sprungPruefen(game, bot, args);
   if (!r.ok) return r;
-  r.agent.befehlSetzen('nav.sprung', args, { dest: r.dest });
+  r.agent.befehlSetzen('nav.sprung', args, { dest: r.dest, art: r.art });   // BOT-06 C1: die art (falt | schnell | null) gilt bis zur Ausfuehrung (mannschaft.js sprungAusfuehren)
   return OK;
 };
 
