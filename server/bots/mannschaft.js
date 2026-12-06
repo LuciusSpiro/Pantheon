@@ -28,8 +28,7 @@ const Ansagen = require('./ansagen.js');   // BOT-02 B4: Ansagen des Bord-Bots (
 const KERN_ROLLE = { navigation: 'helm', ops: 'weapons', technik: 'technik' };
 const STATION = { navigation: 'helm', ops: 'weapons', technik: 'technik' };
 const ROLLEN = Object.keys(KERN_ROLLE);
-const ANKUNFT_OBJEKT = 200;   // BOT-01 C2a: nav.kurs auf ein Objekt (Gegner, Mine, Fund, Station): Ankunftsabstand in px (steer)
-const ANKUNFT_BASIS = 150;   // nav.kurs auf die Basis: vor dem Liegeplatz anhalten (Andocken ab 80 px ist nav.andocken)
+// Ankunftsabstand von nav.kurs in px (BOT-01 C2a: Objekt 200, Basis 150: vor dem Liegeplatz anhalten, Andocken ab 80 px ist nav.andocken; BOT-06 C2: Boje 120): Navziel.ankunft
 const ANKUNFT_VORHALT = 60;   // steer wird auf diesen Abstand weniger gesteuert: es bremst vor dem Ziel auf Stufe STOPP und kommt nie ganz an, angekommen ist der Bot ab dem Ankunftsabstand
 const ABSTAND_STANDARD = 400;   // nav.abstand ohne meter: wie helmManeuver bisher
 const ABSTAND_TOLERANZ = 40;   // nav.abstand an einem festen Punkt (Station, Fund): so genau haelt der Bot den Abstand
@@ -514,7 +513,7 @@ class BotMannschaft extends BotKern {
     const o = Navziel.standort(this.game, b.ziel, 'kurs');
     if (!o) return this.zielWeg(S);
     this.ausweichenImBefehl(S);
-    const an = b.ziel.art === 'basis' ? ANKUNFT_BASIS : ANKUNFT_OBJEKT;
+    const an = Navziel.ankunft(b.ziel);
     this.steer(S, o.x, o.y, an - ANKUNFT_VORHALT, 130);
     if (dist(S.ship.x, S.ship.y, o.x, o.y) <= an) this.anhalten('angekommen');
     return true;

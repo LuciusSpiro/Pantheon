@@ -60,7 +60,7 @@ function bauen(o) {
   const timer = { liste: [], weg: [] };   // Fake-Timer (nur mit o.fakeTimer): der Test löst sie selbst aus
   const fake = o.fakeTimer ? { uhr: () => t, setTimeout: (f, ms) => { timer.liste.push({ f, ms }); return timer.liste.length; }, clearTimeout: (id) => { if (timer.liste[id - 1]) timer.liste[id - 1].f = null; } } : {};
   const env = Object.assign({
-    transport, matcher: () => M, stt: () => Promise.resolve(text.v),
+    transport, matcher: () => M, bojen: o.bojen, stt: () => Promise.resolve(text.v),
     mikrofon: { start: () => Promise.resolve({ stop: async () => ({ blob: { size: 5000 }, mime: 'audio/webm', dauerMs: 800 }), abbruch() {} }) },
     audio: { spiele: (urls) => { L.clips.push(urls); return Promise.resolve(null); }, stumm() {}, stopp() {} },
     anzeige: { aufnahme() {}, untertitel: (x, info) => { L.sprUntertitel.push({ text: x, info }); return L.sprUntertitel.length; }, untertitelWeg: (id) => timer.weg.push(id), meldung: (x) => L.meldung.push(x) },
@@ -436,6 +436,35 @@ for (const e of KANON.befehle) {
     const H = bauen({ fakeTimer: true }); await offen(H);
     ok(await H.kern.sendeText('Nein') === true && letzte(H).an === 'b0' && letzte(H).befehl === 'bot.verwerfen', '„Nein“ ohne Adresse: an b0');
   }
+
+  section('h) BOT-06 C2: Kurs auf Boje (Sprungbojen der Szene als Namen an den Matcher)');
+  {
+    let liste = [{ wert: 'boje:0206-0306', namen: ['Splittergürtel'] }, { wert: 'boje:0205-0206', namen: ['Boje B-7'] }];
+    const B = bauen({ bojen: () => liste });
+    const letzte = () => B.net.gesendet[B.net.gesendet.length - 1];
+    ok(await B.kern.sendeText('Livia, Kurs auf Boje Splittergürtel') === true && eq(letzte(), { t: 'bot.befehl', an: 'b0', befehl: 'nav.kurs', quelle: 'text', args: { ziel: 'boje:0206-0306' } }), '„Kurs auf Boje Splittergürtel“ sendet nav.kurs ziel boje:0206-0306 an b0');
+    B.net.ein(antwort('nav.kurs', 'ok'));
+    ok(B.menue.crew()[0].quittung === 'aye' && B.menue.giltVon('navigation') === null, 'Antwort ok: Quittung aye, kein „gilt“ (die dynamische Boje steht nicht in der Tafel: lieber nichts als falsch)');
+    ok(await B.kern.sendeText('Kurs auf Boje B sieben') === true && letzte().args.ziel === 'boje:0205-0206', '„Kurs auf Boje B sieben“ -> boje:0205-0206');
+    B.net.ein(antwort('nav.kurs', 'ok'));
+    liste = [];
+    const n1 = B.net.gesendet.length;
+    ok(await B.kern.sendeText('Kurs auf Boje Splittergürtel') === false && B.net.gesendet.length === n1, 'Die Liste wird je Aufruf gelesen: ohne bekannte Boje wird nichts gesendet (unklar)');
+    ok(await B.kern.sendeText('Kurs auf die nächste Boje') === true && eq(letzte().args, { ziel: 'boje:naechste' }), '„Kurs auf die nächste Boje“ braucht keine Namen');
+    B.net.ein(antwort('nav.kurs', 'ok'));
+    const gl = B.menue.giltVon('navigation');
+    ok(gl && gl.key === 'nav.kurs:ziel' && gl.wert === 'boje:naechste', 'nächste Boje: „gilt“ mit Schlüssel nav.kurs:ziel und Wert boje:naechste (Tafelfeld A)');
+    const C = bauen({});
+    const n2 = C.net.gesendet.length;
+    ok(await C.kern.sendeText('Kurs auf Boje Splittergürtel') === false && C.net.gesendet.length === n2, 'ohne env.bojen: keine Namensform (unklar)');
+    const win = (st, sm) => ({ Client: { state: st }, StarMap: sm });
+    const jp = [{ k: '0206-0306', n: '0306' }, { k: '0206-0307', n: '0307' }, { k: '0206-0207', n: '0207' }, { k: 'kaputt', n: '0100' }, null];
+    const sm = { bojeZielName: (st, b) => ({ '0206-0306': 'Splittergürtel', '0206-0307': 'Leer', '0206-0207': null }[b.k] || null) };
+    ok(eq(BS.bojenBrowser(win({ phase: 'play', space: { jp } }, sm)), [{ wert: 'boje:0206-0306', namen: ['Splittergürtel'] }]), 'bojenBrowser: nur bekannte Namen (nicht Leer, nicht unbekannt, nicht kaputte Kante) mit dem Namen der Oberfläche (StarMap.bojeZielName)');
+    ok(eq(BS.bojenBrowser(win({ phase: 'lobby', space: { jp } }, sm)), []) && eq(BS.bojenBrowser(win({ phase: 'play', space: { jp } }, undefined)), []) && eq(BS.bojenBrowser({}), []) && eq(BS.bojenBrowser(win({ phase: 'play' }, sm)), []), 'bojenBrowser: Lobby, ohne StarMap, ohne Client oder ohne space.jp: leer');
+    ok(eq(BS.bojenBrowser(win({ phase: 'play', space: { jp } }, { bojeZielName() { throw new Error('x'); } })), []), 'bojenBrowser: ein Fehler in StarMap macht keine Namen (kein Absturz)');
+  }
+
 
   console.log('\n' + (fails ? 'FEHLER: ' + fails + ' von ' + n : 'test-bot-sprache-net: ' + n + ' Pruefungen gruen'));
   process.exit(fails ? 1 : 0);

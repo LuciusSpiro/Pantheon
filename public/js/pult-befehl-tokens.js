@@ -75,7 +75,7 @@
     },
     // Stufe 3: Feld -> Wert-Id (Kanon werte.<arg>); ein Array sind Seiten (R blättert)
     stufe3: {
-      'nav.kurs:ziel': { Q: 'marke', W: 'ziel', E: 'basis' },
+      'nav.kurs:ziel': { Q: 'marke', W: 'ziel', E: 'basis', A: 'boje:naechste' },   // BOT-06 C2: Kurs auf die naechste Boje (Kanon werte.ziel); die Boje nach Namen gibt es nur per Sprache
       'nav.abstand:ziel': { Q: 'marke', W: 'ziel', E: 'basis' },
       'nav.schub:stufe': { Q: 'voll', W: 'dreiviertel', E: 'halb', A: 'viertel', S: 'rueckwaerts' },
       'ops.feuer_frei:waffen': { W: 'bug', A: 'bb', D: 'stb', X: 'torpedo', S: 'alle' },   // Kompass-Regel: W Bug, A Backbord, D Steuerbord, X Heck/Torpedo, S Mitte

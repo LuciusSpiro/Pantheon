@@ -1,10 +1,14 @@
 'use strict';
 // BOT-01 C2a: Ziele der Navigations-Befehle (Katalog v1: nav.kurs, nav.abstand, nav.andocken). Nur lesen, nie schreiben; kein Zustand.
 // Die Aufloesung nimmt das Vorhandene: Captain-Marke (CaptainZiel), Ops-Marke (ship.target), Dock und Station der Szene (Besitz.dockLage, Szenendaten), Objekte per space.resolveTarget.
-//   aufloesen(game, name)    name = marke | ziel | basis | objekt:<id> -> { art, id?, dock? } oder null (hex:<id> ist kein Ziel in der Szene: null)
+//   aufloesen(game, name)    name = marke | ziel | basis | objekt:<id> | boje:<kanteId> | boje:naechste -> { art, id?, dock? } oder null (hex:<id> ist kein Ziel in der Szene: null)
+//                            BOT-06 C2: boje:<kanteId> = die Sprungboje dieser Kante, nur wenn sie zu den bekannten Bojen der aktuellen Szene gehoert (Sprung.jpSnapshot, wie der Client sie kennt), als { art: 'boje', kante };
+//                            boje:naechste = die naechste Boje jeder Art (Sprungboje oder Navigationsboje der Szene), die weiter als der Ankunftsradius entfernt ist (nicht die, an der man steht), schon bei der Annahme
+//                            auf eine feste Boje gesetzt: { art: 'boje', kante } bzw. { art: 'fest', x, y } (Navigationsboje: nur Lage, ohne Namen)
 //                            marke (BOT-02 B5): der Positions-Marker des Captains (ship.markers.captain, Sh+X loescht ihn) als { art: 'punkt' }, sonst das Anzeigeziel (ship.capZiel) als Objekt;
 //                            der taktische Marker (ship.markers.tactical, Ops) und die Ops-Marke ship.target (name ziel) sind nicht marke
-//   standort(game, z)        aktuelle Lage des Ziels { x, y, typ, obj? } oder null (Ziel gibt es nicht mehr)
+//   standort(game, z)        aktuelle Lage des Ziels { x, y, typ, obj? } oder null (Ziel gibt es nicht mehr; eine Sprungboje, die nicht mehr bekannt ist, auch nicht)
+//   ankunft(z)               BOT-06 C2: Ankunftsradius von nav.kurs in px (Objekt 200, Basis 150, Boje 120: im Ring der Sprungboje, sprungpunktRadius 250, bleibt auch ein ausrollendes Schiff)
 //   dockLage(game)           Liegeplatz der Szene, wenn die Crew hier andocken darf, sonst null
 //   stationLage(game)        Mitte der Station der Szene (sonst der Liegeplatz) oder null
 //   schnellRoute(game)       Schnellsprung-Route des Captains, wenn ihr erster Hop das aktuelle Sprungziel ist: { ziel, hops } oder null
@@ -17,8 +21,11 @@ const Sektoren = require('../../shared/sektoren.js');
 const Space = require('../sim/space.js');
 const CaptainZiel = require('../sim/captainziel.js');
 const Besitz = require('../sim/besitz.js');
+const Sprung = require('../sim/sprung.js');   // nur lesen: jpSnapshot (bekannte Sprungbojen der Szene)
 
 const OBJEKT = /^objekt:(.+)$/;
+const BOJE = /^boje:(naechste|\d{4}-\d{4})$/;
+const ANKUNFT = { objekt: 200, basis: 150, boje: 120 };   // nav.kurs: Ankunftsabstand in px (steer, mannschaft.js kursAusfuehren); die Boje enger, damit die Lerche sicher im Ring der Sprungboje steht
 
 function ortHier(game) { const l = Locations.get(game.ship.scene); return l && l.scene ? l : null; }
 
@@ -40,6 +47,19 @@ function markerLage(game) {
   return m && Number.isFinite(m.x) && Number.isFinite(m.y) ? m : null;
 }
 
+// BOT-06 C2: Sprungbojen der Szene (bekannt, wie space.jp) und Navigationsbojen (scene.bojen, nur Lage) als Ziele mit Lage
+function sprungBojen(game) { return Sprung.jpSnapshot(game).filter((b) => Number.isFinite(b.x) && Number.isFinite(b.y)); }
+function navBojen(game) { const l = ortHier(game); return l && Array.isArray(l.scene.bojen) ? l.scene.bojen.filter((b) => b && Number.isFinite(b.x) && Number.isFinite(b.y)) : []; }
+function bojeAufloesen(game, was) {
+  if (was !== 'naechste') return sprungBojen(game).some((b) => b.k === was) ? { art: 'boje', kante: was } : null;
+  const sh = game.ship; let best = null;
+  const pruefe = (z, x, y) => { const d = Math.hypot(x - sh.x, y - sh.y); if (d > ankunft(z) && (!best || d < best.d)) best = { d, z }; };
+  for (const b of sprungBojen(game)) pruefe({ art: 'boje', kante: b.k }, b.x, b.y);
+  for (const b of navBojen(game)) pruefe({ art: 'fest', x: b.x, y: b.y }, b.x, b.y);
+  return best ? best.z : null;
+}
+const ankunft = (z) => (z && z.art === 'basis' ? ANKUNFT.basis : z && z.art === 'boje' ? ANKUNFT.boje : ANKUNFT.objekt);
+
 function aufloesen(game, name) {
   if (name === 'marke') {
     if (markerLage(game)) return { art: 'punkt' };
@@ -47,6 +67,8 @@ function aufloesen(game, name) {
   }
   if (name === 'ziel') { const t = game.ship.target; return t != null && Space.resolveTarget(game, t) ? { art: 'objekt', id: t } : null; }
   if (name === 'basis') return dockLage(game) ? { art: 'basis' } : null;
+  const bj = typeof name === 'string' ? BOJE.exec(name) : null;
+  if (bj) return bojeAufloesen(game, bj[1]);
   const m = typeof name === 'string' ? OBJEKT.exec(name) : null;
   if (m) return Space.resolveTarget(game, m[1]) ? { art: 'objekt', id: m[1] } : null;
   return null;   // hex:<id>: ein anderer Sektor, kein Ziel fuer Kurs und Abstand
@@ -56,6 +78,8 @@ function aufloesen(game, name) {
 function standort(game, z, fuer) {
   if (!z) return null;
   if (z.art === 'basis') { const p = fuer === 'abstand' ? stationLage(game) : dockLage(game); return p ? { x: p.x, y: p.y, typ: 'basis' } : null; }
+  if (z.art === 'fest') return { x: z.x, y: z.y, typ: 'boje' };   // Navigationsboje: feste Lage
+  if (z.art === 'boje') { const b = sprungBojen(game).find((q) => q.k === z.kante); return b ? { x: b.x, y: b.y, typ: 'boje' } : null; }   // keine bekannte Boje mehr (Szenenwechsel verwirft den Befehl ohnehin): wie ein verschwundenes Ziel
   if (z.art === 'punkt') { const m = markerLage(game); return m ? { x: m.x, y: m.y, typ: 'marke' } : null; }   // Marker weg (Sh+X): wie ein verschwundenes Objekt (ziel_weg); versetzt der Captain ihn, folgt der Bot
   const rt = Space.resolveTarget(game, z.id);
   return rt ? { x: rt.x, y: rt.y, typ: rt.type, obj: rt.obj } : null;
@@ -77,4 +101,4 @@ function sprungBefehl(game, art) {
 const SPRUNG_OFFEN = /^(Sprungpunkt|Erst ablegen|Zu nah an der Station)/;
 const sprungGrundOffen = (grund) => !grund || SPRUNG_OFFEN.test(grund);
 
-module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute, sprungBefehl };
+module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute, sprungBefehl, ankunft };

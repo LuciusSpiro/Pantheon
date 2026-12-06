@@ -56,6 +56,9 @@ const UNGUELTIG = {
 
 const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung', 'Schnellnotsprung', 'Notfaltsprung', 'Faltsprung nach Hex fünf', 'Schnellsprung zur Basis', 'Faltsprung Schnellsprung'];
 
+// BOT-06 C2: "Kurs auf Boje <Name>" gibt es nur mit den Namen der Szene (Option bojen); die Eval laeuft ohne sie: null
+const BOJEN_OHNE_NAMEN = ['Kurs auf Boje B-7', 'Kurs auf Boje Splittergürtel', 'Kurs auf Boje Ostia Nova', 'Boje B-7', 'Kurs auf Ostia Nova'];
+
 // Beinahe-Treffer mit Gegenteil oder anderer Bedeutung (Review A3): Gegenteile (Andocken/Abdocken, Schilde rauf/runter, Reaktor an/aus, Kurs weg von),
 // Zustandsmeldungen statt Befehl (repariert), Lautaehnliches (Scanner, Spannen, Feuer Ops), Fragezeichen, Minus/Dezimal/Wertgrenzen, Prototyp-Woerter (constructor), mehrteilige Aeusserungen mit unerkanntem Rest.
 const GEGENTEILE = [
@@ -239,6 +242,7 @@ function erzeuge() {
   }
   for (const t of GEGENTEILE) add(t, 'negativ', null, 'Gegenteil/Beinahe-Treffer');
   for (const t of SPRUNG) add(t, 'negativ', null, 'nav.sprung');
+  for (const t of BOJEN_OHNE_NAMEN) add(t, 'negativ', null, 'nav.kurs Boje ohne Namen');
   return faelle;
 }
 

@@ -7,15 +7,23 @@
     "kurz": "erlaubte Kurzformen/Synonyme (Stufe 1 gleicht sie wie die Hauptform ab); Schablonen {name} werden mit dem 'wort' ausgefuellt. Je Wert in 'werte' zusaetzlich 'kurz' mit ganzen Formen.",
     "an": "Rolle, die den Befehl ausfuehrt (navigation, ops, technik, bord, alle).",
     "nurRueckfrage": "true: Antwortform auf eine offene Rueckfrage des Servers (bot.bestaetigen, bot.verwerfen); der Matcher trifft sie nur mit gesetzter Option rueckfrage, Tafel und Menue zeigen sie nicht.",
-    "meter": "nav.abstand: optionale Angabe '<Zahl> Meter' hinter der Sprechform (args.meter)."
+    "meter": "nav.abstand: optionale Angabe '<Zahl> Meter' hinter der Sprechform (args.meter).",
+    "dynamisch": "Zeilen unter 'dynamisch' (BOT-06 C2) haben Werte, die erst zur Laufzeit feststehen (werte.<name>.quelle). Der Aufrufer des Matchers reicht die aktuellen Werte mit (match(text, { bojen: [{ wert, namen }] }), die Namen kommen aus der Szene), der Matcher bildet die Namensformen daraus; ohne Werte trifft die Zeile nie. Sie stehen NICHT in 'befehle' und damit nie in Tafel, Menue oder Katalogtabellen. 'muster' ist das Muster des Argumentwertes, das der Server (annahme.js) fuer jede Quelle annimmt; ob ein Wert gilt (bekannte Boje der Szene), prueft Navziel.aufloesen."
   },
+  "dynamisch": [
+    {
+      "befehl": "nav.kurs", "an": "navigation", "anzeige": "Kurs auf Boje {boje}", "args": { "ziel": "{boje}" }, "kurz": ["Kurs Boje {boje}", "Boje {boje}"],
+      "werte": { "boje": { "quelle": "dynamisch:sprungbojen", "muster": "^boje:\\d{4}-\\d{4}$" } }
+    }
+  ],
   "befehle": [
     {
       "befehl": "nav.kurs", "an": "navigation", "anzeige": "Kurs auf {ziel}", "args": { "ziel": "{ziel}" }, "kurz": ["Kurs {ziel}"],
       "werte": { "ziel": {
         "marke": { "wort": "die Markierung" },
         "ziel": { "wort": "das Ziel" },
-        "basis": { "wort": "die Basis", "kurz": ["Zurück zur Basis"] }
+        "basis": { "wort": "die Basis", "kurz": ["Zurück zur Basis"] },
+        "boje:naechste": { "wort": "nächste Boje", "kurz": ["Kurs auf die nächste Boje", "Nächste Boje"] }
       } }
     },
     { "befehl": "nav.stopp", "an": "navigation", "anzeige": "Alle Maschinen stopp", "args": {}, "kurz": ["Stopp", "Maschinen stopp"] },

@@ -267,6 +267,24 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   assert(art('Sprung') === 'ohne' && art('Springen') === 'ohne' && art('Faltsprung') === 'falt' && art('Schnellsprung') === 'schnell' && art('Schnell Sprung') === 'ohne', 'C1: Sprung ohne art, Faltsprung falt, Schnellsprung schnell');
   for (const t of ['Faltsprung Schnellsprung', 'Notfaltsprung', 'Schnellnotsprung', 'Faltsprung zur Basis', 'Schnellsprung zum Ziel', 'Falsprung Notfall', 'Kurssprung', 'Sprungfalt']) assert(M.match(t) === null, 'C1: bleibt null: ' + t);
   assert(M.match('Faltspung') && M.match('Faltspung').args.art === 'falt' && M.match('Schnelsprung') && M.match('Schnelsprung').args.art === 'schnell', 'C1: Hoerfehler Faltspung/Schnelsprung treffen die richtige art');
+  // BOT-06 C2: Kurs auf die naechste Boje (feste Zeile) und Kurs auf Boje <Name> (dynamische Zeile, Namen vom Aufrufer)
+  const BO = [{ wert: 'boje:0306-0406', namen: ['Boje B-7'] }, { wert: 'boje:0306-0305', namen: ['Splittergürtel'] }, { wert: 'boje:0306-0205', namen: ['Ostia Nova'] }];
+  const dyn = (t, o) => M.match(t, Object.assign({ bojen: BO }, o || {}));
+  const zielVon = (r) => (r && r.befehl === 'nav.kurs' && r.an === 'navigation' ? r.args.ziel : r ? 'anderer:' + r.befehl + '/' + r.an : null);
+  for (const t of ['Kurs auf die nächste Boje', 'Kurs nächste Boje', 'Kurs auf nächste Boje', 'Nächste Boje', 'Bitte Kurs auf die nächste Boje', 'Navigation, nächste Boje']) assert(zielVon(M.match(t)) === 'boje:naechste' && zielVon(dyn(t)) === 'boje:naechste', 'C2: feste Zeile: ' + t);
+  for (const t of ['Kurs auf Boje B-7', 'Kurs auf Boje B7', 'Kurs auf Boje B sieben', 'Kurs auf die Boje B-7', 'Kurs Boje B-7', 'Boje B-7', 'Kurs auf Boje Boje B-7', 'Kurs auf Boje b 7', 'Bitte Kurs auf Boje B-7', 'Navigation, Kurs auf Boje B-7']) assert(zielVon(dyn(t)) === 'boje:0306-0406', 'C2: Boje B-7 (Praefix Boje nur einmal verlangt, Ziffer, Zahlwort, zusammengeschrieben): ' + t);
+  assert(dyn('Livia, Kurs auf Boje B-7').an === 'b0' && dyn('Livia, Kurs auf Boje B-7').args.ziel === 'boje:0306-0406', 'C2: mit Figurname adressiert');
+  assert(zielVon(dyn('Kurs auf Boje Ostia Nova')) === 'boje:0306-0205' && zielVon(dyn('Kurs auf Boje Splittergürtel')) === 'boje:0306-0305' && zielVon(dyn('Kurs auf Boje Splittergurtel')) === 'boje:0306-0305', 'C2: mehrwortige Namen und Umlaut');
+  assert(zielVon(dyn('Kurs auf Boje Splitergürtel')) === 'boje:0306-0305' && dyn('Kurs auf Boje Splittergürtel').konfidenz >= 0.85, 'C2: ein Hoerfehler in einem langen Namen trifft ueber der Schwelle');
+  for (const t of ['Kurs auf Ostia Nova', 'Kurs auf B-7', 'Ostia Nova', 'Kurs auf Boje Atlantis', 'Kurs auf Boje', 'Kurs auf Boje B-8', 'Kurs auf Boje B-17', 'Kurs auf Boje C-7', 'Kurs auf Boje Splitt', 'Kurs auf Boje Ostia', 'Kurs auf Boje Ostia Nova Station', 'Nicht Kurs auf Boje B-7', 'Kurs auf Boje B-7 nicht', 'Kurs auf Boje B-7 500 Meter', 'Technik, Kurs auf Boje B-7', 'Kurs auf Boje B-7 und Feuer frei', 'Kurs auf Boje Boje', 'Wohin Kurs auf Boje B-7', 'Sprung Boje B-7']) assert(dyn(t) === null, 'C2: bleibt null: ' + t);
+  assert(M.match('Kurs auf Boje B-7') === null && M.match('Kurs auf Boje B-7', { bojen: [] }) === null && M.match('Kurs auf Boje Ostia Nova', {}) === null && M.match('Kurs auf Boje B-7', { bojen: [{ wert: 'boje:0306-0406' }, { namen: ['B-7'] }, null, { wert: 'x', namen: [5] }] }) === null, 'C2: ohne Option, mit leerer oder kaputter Liste trifft die dynamische Zeile nie');
+  assert(M.formen().every((f) => !/[{}]/.test(f.anzeige + f.kurz.join('')) && !/boje/i.test(f.anzeige + f.kurz.join('')) === (f.args.ziel !== 'boje:naechste')), 'C2: formen() (Tafel, Menue) enthaelt keine dynamische Zeile, nur die feste naechste Boje');
+  // Namensaehnlichkeit: zwei Bojen mit gleichem oder aehnlichem Namen werden nie geraten
+  const AEHN = [{ wert: 'boje:0306-0405', namen: ['Ceres Depot'] }, { wert: 'boje:0306-0305', namen: ['Ceres Depo'] }];
+  assert(zielVon(M.match('Kurs auf Boje Ceres Depot', { bojen: AEHN })) === 'boje:0306-0405' && zielVon(M.match('Kurs auf Boje Ceres Depo', { bojen: AEHN })) === 'boje:0306-0305', 'C2: der genau gesprochene Name gewinnt gegen den aehnlichen');
+  assert(M.match('Kurs auf Boje Ceres Depoh', { bojen: AEHN }) === null, 'C2: gleich ungenau zu zwei Namen: null statt raten');
+  assert(M.match('Kurs auf Boje Ostia Nova', { bojen: [{ wert: 'boje:a', namen: ['Ostia Nova'] }, { wert: 'boje:b', namen: ['Ostia Nova'] }] }) === null && M.match('Kurs auf Boje B-7', { bojen: [{ wert: 'boje:a', namen: ['Boje B-7'] }, { wert: 'boje:b', namen: ['B 7'] }] }) === null, 'C2: zwei Bojen mit gleichem Namen (auch B-7 und B 7): null');
+  assert(zielVon(M.match('Kurs auf Boje B-7', { bojen: [{ wert: 'boje:a', namen: ['B-17'] }, { wert: 'boje:b', namen: ['Boje B-7'] }] })) === 'boje:b', 'C2: B-7 ist nicht B-17');
   n += 3;
   n += 4;
 }
@@ -306,7 +324,7 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   const je = (befehl, name, werte, fest) => { for (const w of werte) add(befehl, Object.assign({ [name]: w }, fest)); };
   const SYS = ['reactor', 'engines', 'shields', 'transfer', 'thruster_port', 'thruster_stbd', 'emitter_bow', 'emitter_stbd', 'emitter_aft', 'emitter_port',
     'weapon_bow', 'battery_port', 'battery_stbd', 'weapons', 'lafette_1', 'lafette_2', 'lafette_3', 'lafette_5', 'lafette_7', 'lafette_9', 'modul_1', 'modul_2', 'modul_3', 'modul_4'];
-  je('nav.kurs', 'ziel', ['marke', 'ziel', 'basis']);
+  je('nav.kurs', 'ziel', ['marke', 'ziel', 'basis', 'boje:naechste']);   // BOT-06 C2: boje:naechste ist eine feste Zeile; "Kurs auf Boje <Name>" steht in kanon.dynamisch (nicht in formen())
   add('nav.stopp');
   je('nav.schub', 'stufe', ['rueckwaerts', 'viertel', 'halb', 'dreiviertel', 'voll']);
   add('nav.ausweichen');

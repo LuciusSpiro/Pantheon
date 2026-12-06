@@ -125,6 +125,7 @@
 
   // ------------------------------------------------------------------ Kern
   // BOT-05 B2 (Gespräch): env.partie() -> { bots: [{ botId, name }] } (leer/fehlt = keine Bots: Gesprächstasten tun nichts), anzeige.untertitel(text, { botId?, sprecher?, dauerS? }) und anzeige.untertitelWeg?(kennung); der Matcher liefert figurAnrede(text) -> { botId, name } | null.
+  // BOT-06 C2: env.bojen?() -> [{ wert: 'boje:<kante>', namen: [Name] }]: die bekannten Sprungbojen der Szene fuer "Kurs auf Boje <Name>" (Option bojen des Matchers); fehlt sie, gibt es diese Sprechform nicht.
   // env: { transport: { send(obj) -> bool, onMessage(fn) -> abmelden }, matcher: () -> { match } | Promise, stt: (blob, mime) -> Promise<text>,
   //        mikrofon: { start() -> Promise<{ stop() -> Promise<{ blob, mime, dauerMs }>, abbruch() }> }, audio: { spiele(urls, { start?, ende? }) -> Promise<url|null>, stumm(bool), stopp() },
   //        vorSenden?(msg) -> Vermerk (BotMenue.sprachBefehl: legt den Eintrag für Quittung und „gilt“ an, BEVOR gesendet wird), verworfen?(vermerk) (Sendefehler: Eintrag zurück), siehe menueAnschluss,
@@ -233,7 +234,14 @@
 
     async function matcher() { try { return (await env.matcher()) || null; } catch (e) { return null; } }
     // BOT-06 B: solange der Server eine Rückfrage offen hat, darf der Matcher auch Ja/Nein erkennen ({ rueckfrage: true }); sonst bleibt der Aufruf wie immer (match(text) ohne Option)
-    async function gleiche(text) { const m = await matcher(); if (!m) return { fehlt: true }; try { return { res: (rueckfrageOffen() ? m.match(text, { rueckfrage: true }) : m.match(text)) || null }; } catch (e) { return { res: null }; } }
+    // BOT-06 C2: die bekannten Sprungbojen der Szene mit ihren Namen (env.bojen() -> [{ wert: 'boje:<kante>', namen }], ohne Szene leer) gehen als Option bojen an den Matcher ("Kurs auf Boje <Name>"); ohne Bojen und ohne Rueckfrage bleibt der Aufruf match(text)
+    function matchOptionen() {
+      const o = {}; if (rueckfrageOffen()) o.rueckfrage = true;
+      let b = []; try { b = env.bojen ? env.bojen() || [] : []; } catch (e) { b = []; }
+      if (Array.isArray(b) && b.length) o.bojen = b;
+      return Object.keys(o).length ? o : null;
+    }
+    async function gleiche(text) { const m = await matcher(); if (!m) return { fehlt: true }; try { const o = matchOptionen(); return { res: (o ? m.match(text, o) : m.match(text)) || null }; } catch (e) { return { res: null }; } }
 
     // gemeinsamer Teil beider Sprechtasten (Befehl und Gespräch): Schranken (zu kurz, Stille), STT; liefert { text, tStt0, tText } oder null (mit Meldung). beiStille läuft, wenn die Stille-Schranke greift (Messmodus).
     async function aufnahmeText(aufn, beiStille) {
@@ -733,6 +741,19 @@
     if (!st || st.phase !== 'play' || !Array.isArray(st.players)) return { bots: [] };
     return { bots: st.players.filter((p) => p && p.bot && typeof p.botId === 'string' && p.botId).map((p) => ({ botId: p.botId, name: typeof p.name === 'string' ? p.name : '' })) };
   }
+  // BOT-06 C2: die bekannten Sprungbojen der Szene (Snapshot space.jp) mit dem Namen, den die Oberflaeche zeigt (StarMap.bojeZielName: nur bekannte Ziele, kein Wissen ueber unerkundete Sektoren); ohne Namen keine Sprechform
+  function bojenBrowser(win) {
+    const st = win.Client && win.Client.state;
+    const jp = st && st.phase === 'play' && st.space && Array.isArray(st.space.jp) ? st.space.jp : [];
+    const SM = win.StarMap;
+    const out = [];
+    for (const b of jp) {
+      if (!b || typeof b.k !== 'string' || !/^[0-9]{4}-[0-9]{4}$/.test(b.k)) continue;
+      let n = null; try { n = SM && SM.bojeZielName ? SM.bojeZielName(st, b) : null; } catch (e) { n = null; }
+      if (typeof n === 'string' && n.trim() && n !== 'Leer' && n !== '?') out.push({ wert: 'boje:' + b.k, namen: [n.trim()] });
+    }
+    return out;
+  }
   function ladeMatcher(win) {
     if (ladeMatcher.p) return ladeMatcher.p;
     const gefunden = () => win.Shared_BotMatcher || win.BotMatcher || null;
@@ -892,7 +913,7 @@
     let kern = null;
     const anzeige = anzeigeHud(win, (t) => kern.sendeText(t), (dd) => kern.messeWeiter(dd), (t) => kern.sendeGespraechText(t));
     const env = {
-      transport, matcher: () => ladeMatcher(win), partie: () => partieBrowser(win), stt: sttBrowser(win), mikrofon: mikrofonBrowser(win), audio: audioBrowser(win), anzeige,
+      transport, matcher: () => ladeMatcher(win), partie: () => partieBrowser(win), bojen: () => bojenBrowser(win), stt: sttBrowser(win), mikrofon: mikrofonBrowser(win), audio: audioBrowser(win), anzeige,
       ladeManifest: (url) => win.fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null),   // BOT-05 A3: clips.json je Stimme, null = Namensregel
       ...(transport.netz === true ? menueAnschluss(() => win.PultBefehl && win.PultBefehl.menue) : {}),   // nur am Spielnetz: nur dort erreichen die Antworten das Menü
       postMessung: (sit, eintrag) => win.fetch('/api/bot-messung', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sitzung: sit, eintrag }) }).then((r) => { if (!r.ok) throw new Error('messung ' + r.status); }),
@@ -940,5 +961,5 @@
   const netAntworten = () => !!(instanz && instanz.transport && instanz.transport.netz === true);
   // BOT-06 B: ein anderer Weg (Tafel, Taste, Shift+J über BotMenue) hat einen Bot-Befehl gesendet: eine offene Rückfrage der Sprache schließt (ohne Sprache: nichts)
   const befehlGesendetExtern = (msg) => { try { return !!(instanz && instanz.kern.befehlGesendet(msg)); } catch (e) { return false; } };
-  return { erzeuge, spitzeAusSamples, pegelAbdeckungReicht, PEGEL_MIN, PEGEL_START_MAX_MS, PEGEL_LUECKE_MAX_MS, PEGEL_ABDECKUNG_MIN, PEGEL_TAKT_MS, clipKandidaten, clipFuerText, netAntworten, erwartungErfuellt, befehlGesendet: befehlGesendetExtern, RUECKFRAGE_S, transportNet, menueAnschluss, mockUrlErlaubt, TEXT, MAX_MS, STIMMEN, CLIP_BASIS, transportWebSocket, transportNetStub, partieBrowser, anzeigeHud, sprecherName, startHinweis, UNKLAR_DAUER_S, mikrofonBrowser, audioBrowser, sttBrowser, starte, stoppe, laeuft: () => !!instanz };
+  return { erzeuge, bojenBrowser, spitzeAusSamples, pegelAbdeckungReicht, PEGEL_MIN, PEGEL_START_MAX_MS, PEGEL_LUECKE_MAX_MS, PEGEL_ABDECKUNG_MIN, PEGEL_TAKT_MS, clipKandidaten, clipFuerText, netAntworten, erwartungErfuellt, befehlGesendet: befehlGesendetExtern, RUECKFRAGE_S, transportNet, menueAnschluss, mockUrlErlaubt, TEXT, MAX_MS, STIMMEN, CLIP_BASIS, transportWebSocket, transportNetStub, partieBrowser, anzeigeHud, sprecherName, startHinweis, UNKLAR_DAUER_S, mikrofonBrowser, audioBrowser, sttBrowser, starte, stoppe, laeuft: () => !!instanz };
 });

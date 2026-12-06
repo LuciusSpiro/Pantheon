@@ -40,7 +40,7 @@ function baueKatalog() {
     k.n++;
     for (const [name, wert] of Object.entries(e.args || {})) {
       let a = k.args.get(name);
-      if (!a) { a = { werte: new Set(), muster: [], n: 0 }; k.args.set(name, a); }
+      if (!a) { a = { werte: new Set(), muster: [], offen: [], n: 0 }; k.args.set(name, a); }   // offen: Muster, die fuer jede Quelle gelten (dynamische Kanon-Zeilen, BOT-06 C2)
       a.n++;
       const m = /^\{(\w+)\}$/.exec(String(wert));
       if (m) for (const w of Object.keys((e.werte || {})[m[1]] || {})) a.werte.add(w); else a.werte.add(String(wert));
@@ -48,6 +48,14 @@ function baueKatalog() {
     if (e.meter) k.meter = true;
   }
   for (const k of kat.values()) for (const a of k.args.values()) a.pflicht = a.n === k.n;   // Pflicht = in jeder Sprechform des Befehls vorhanden
+  // BOT-06 C2: dynamische Kanon-Zeilen (kanon.dynamisch, z. B. Kurs auf Boje <Name>): das Muster ihres Wertes (werte.<name>.muster) gilt fuer jede Quelle, auch Sprache und Text
+  for (const d of KANON.dynamisch || []) {
+    const k = kat.get(d.befehl);
+    for (const [name, wert] of Object.entries(d.args || {})) {
+      const m = /^\{(\w+)\}$/.exec(String(wert)), w = m && d.werte && d.werte[m[1]], a = k && k.args.get(name);
+      if (a && w && typeof w.muster === 'string') a.offen.push(new RegExp(w.muster));
+    }
+  }
   for (const [name, k] of kat) {   // freie Ziele: objekt:<id> / hex:<id> (nicht sprechbar: gelten nur bei Quelle menu/taste, siehe pruefeWert)
     if (name === 'nav.kurs' || name === 'nav.abstand' || name === 'nav.sprung') k.args.get('ziel').muster.push(HEX_ODER_OBJEKT_ID);
     if (name === 'ops.ziel') k.args.get('ziel').muster.push(OBJEKT_ID);
@@ -65,7 +73,7 @@ function pruefeWert(name, spec, v, menue) {
   if (typeof v !== 'string' && !(typeof v === 'number' && Number.isFinite(v))) return undefined;
   const s = String(v);
   if (name === 'delta') return hat(DELTA, s) && spec.werte.has(String(DELTA[s])) ? DELTA[s] : undefined;
-  return spec.werte.has(s) || (menue && spec.muster.some((re) => re.test(s))) ? s : undefined;
+  return spec.werte.has(s) || spec.offen.some((re) => re.test(s)) || (menue && spec.muster.some((re) => re.test(s))) ? s : undefined;
 }
 // Liefert eine normalisierte Kopie der args oder null (abgelehnt argument). Die Registry sieht nie das Original.
 function pruefeArgs(k, args, menue) {

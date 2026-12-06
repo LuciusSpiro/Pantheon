@@ -21,6 +21,10 @@
 //   eines anderen Befehls traegt. Einwort-Formen (nach Fuellwoertern, z. B. "Dock an") tolerieren Auslassen/Einfuegen/Dreher/gleichklingenden Tausch, keine Phonetik allein.
 //   Stufe 2: Zusammenziehen ohne Phonetik (>= 0,9), 'stamm*' nur mit Verbendung (e, en, n, ne, nen, st), Imperativ Plural (-t) nur als erstes Wort ("Waffen repariert" = Meldung).
 // Nicht per Sprache waehlbar: hex:<id>, objekt:<id>, Notsprung. nav.sprung ist sprechbar (BOT-06): der Server fragt nach, erst Ja fuehrt aus.
+// Dynamische Zeilen (BOT-06 C2, kanon.json "dynamisch", z. B. "Kurs auf Boje B-7"): ihre Werte stehen erst zur Laufzeit fest. Der Aufrufer reicht sie mit: match(text, { bojen: [{ wert: 'boje:<kante>', namen: ['Splittergürtel'] }] }); ohne
+//   die Option (oder ohne Eintraege) trifft die Zeile nie. Der Matcher bildet die Namensformen aus dem Namen (kein Woerterbuch): Wort fuer Wort Ziffer und Zahlwort ("B-7" = b7 = b sieben), zusammengeschrieben, ein fuehrendes "Boje" im Namen
+//   ist optional. Die Aeusserung muss die Form "[Kurs auf] Boje <Name>" haben (ohne das Wort Boje nie); der Namensabgleich ist strenger als der Kanon: kurze oder ziffernhaltige Namen nur exakt, laengere ab Schwelle, zwei Bojen mit
+//   gleichem oder aehnlichem Namen (Abstand < Marge) -> null, ein Treffer der festen Sprechformen daneben -> null.
 // Rueckfrage-Modus (BOT-06 B): match(text, { rueckfrage: true }) prueft zuerst die Antwortformen Ja/Nein (Kanon-Zeilen mit nurRueckfrage: bot.bestaetigen, bot.verwerfen; Stufe 1 gegen genau diese
 //   Formen, "ja" ist hier kein Fuellwort, "nein" keine Negation), trifft keine, laeuft der normale Abgleich ohne sie. Ohne die Option sind Ja/Nein nie ein Befehl (weder Kanon noch Familie enthaelt sie, Test):
 //   "Ja" allein ist ausserhalb einer Rueckfrage unklar. Der Client setzt die Option nur, solange der Server eine Rueckfrage offen hat.
@@ -31,6 +35,7 @@
   'use strict';
 
   const SCHWELLE = 0.85;
+  const DYN_OPTION = { 'dynamisch:sprungbojen': 'bojen' };   // Quelle einer dynamischen Zeile (kanon.json werte.<name>.quelle) -> Option von match()
   const MARGE = 0.05;            // Abstand zwischen bestem und zweitbestem (anderen) Treffer, sonst null
   const METER_MIN = 1, METER_MAX = 100000;   // sinnvoller Bereich der Meterangabe, sonst null
   const MAX_TOKENS = 10;         // laengere Texte sind Plaudern
@@ -258,7 +263,23 @@
     const kenn = [];
     for (const b of Object.keys(fam)) for (const gr of fam[b].familie) if (gr.length === 1 && gr[0].w.length > 3) kenn.push(gr[0]);   // kurze Familienwoerter (los, aus) sind Fuellsel am Satzende   // Mehrwortgruppen (feuer aus) nur als Ganzes, ihre Einzelwoerter (aus) sind kein Befehlsbeleg
     for (const k of Object.keys(slots)) for (const al of slots[k].aliase) for (const w of al.toks) kenn.push({ w, stamm: false, strikt: true });
-    return { fuell, fuellRueck, neg, frage, modal, fremd, adressen, hinten, formen, rueckFormen, fam, slots, kenn };
+    // BOT-06 C2: dynamische Zeilen: je Vorlage (anzeige, kurz) der feste Vorspann vor dem Platzhalter am Ende; Vorlagen mit Text nach dem Platzhalter gibt es nicht
+    const dynamisch = [];
+    for (const d of (kanon && kanon.dynamisch) || []) {
+      const key = Object.keys(d.args || {}).find((k) => typeof d.args[k] === 'string' && /^\{[a-z_]+\}$/.test(d.args[k]));
+      const platz = key ? d.args[key].slice(1, -1) : null, w = platz && d.werte && d.werte[platz];
+      const opt = w && DYN_OPTION[w.quelle];
+      if (!key || !opt) continue;
+      const praefixe = [];
+      for (const t of [d.anzeige].concat(d.kurz || [])) {
+        const i = t.indexOf('{' + platz + '}');
+        if (i < 0 || t.slice(i + platz.length + 2).trim()) continue;
+        const pre = tokens(t.slice(0, i)).filter((x) => !fuell.has(x));
+        if (pre.length) praefixe.push(pre);
+      }
+      dynamisch.push({ befehl: d.befehl, an: d.an, arg: key, opt, praefixe });
+    }
+    return { fuell, fuellRueck, neg, frage, modal, fremd, adressen, hinten, formen, rueckFormen, fam, slots, kenn, dynamisch };
   }
   // Ist das Wort Teil eines Alias, dessen Wert zu einem Argument des Befehls passt? Grob: Wort kommt in irgendeinem Slot-Alias vor, dessen Wert
   // (als Text) in den Argumenten des Befehls steht.
@@ -516,6 +537,71 @@
     return { rest: toks, meter: null };
   }
 
+  // ---------- Dynamische Zeilen (BOT-06 C2) ----------
+  // Zahlwoerter einer Zahl 0..99 (fuer Namen wie "B-7": b sieben)
+  function zahlWoerter(n) {
+    const wo = (tab, v) => Object.keys(tab).filter((k) => tab[k] === v);
+    if (n === 0) return ['null'];
+    if (n < 10) return wo(EINER, n);
+    if (n < 20 || n % 10 === 0) return wo(ZEHNER, n);
+    const z = wo(ZEHNER, n - (n % 10))[0], e = n % 10 === 1 ? 'ein' : wo(EINER, n % 10)[0];
+    return z && e ? [e + 'und' + z] : [];
+  }
+  // Alternativen eines Namenswortes: das Wort selbst, Ziffer -> Zahlwort, Zahlwort -> Ziffer (nur bis 99)
+  function ziffernAlt(t) {
+    const alt = [t];
+    if (/^[0-9]{1,2}$/.test(t)) alt.push(...zahlWoerter(Number(t)));
+    else { const z = zahlwort(t); if (z != null && z < 100) alt.push(String(z)); }
+    return alt;
+  }
+  // Kompakte Formen eines Namens (Woerter ohne Fuellwoerter, zusammengeschrieben, je Wort Ziffer/Zahlwort); ein fuehrendes "Boje" ist auch weglassbar ("Boje B-7" -> "b7" und "bojeb7")
+  function namenFormen(g, name) {
+    const toks = tokens(name).filter((t) => !g.fuell.has(t));
+    const varianten = [toks]; if (toks[0] === 'boje') varianten.push(toks.slice(1));
+    const out = new Set();
+    for (const v of varianten) {
+      if (!v.length) continue;
+      let kompakt = [''];
+      for (const t of v) { const neu = []; for (const k of kompakt) for (const a of ziffernAlt(t)) neu.push(k + a); kompakt = neu.slice(0, 64); }
+      for (const k of kompakt) out.add(k);
+    }
+    return out;
+  }
+  // Aehnlichkeit zweier kompakter Namensformen: gleich = 1; sonst nur lange Formen ohne Ziffer nach Abstand (kurze Namen und Nummern werden nie geraten)
+  function formSim(a, b) {
+    if (a === b) return 1;
+    if (a.length < 7 || b.length < 7 || /[0-9]/.test(a) || /[0-9]/.test(b)) return 0;
+    return wortSim(a, b, true);
+  }
+  // Treffer einer dynamischen Zeile: { befehl, an, args, konf } | 'mehrdeutig' | null. toks: Text ohne Adressierung und Fuellwoerter.
+  function dynamischTreffer(g, toks, mz, opts, schwelle) {
+    if (!g.dynamisch.length || mz.meter != null) return null;
+    const beste = new Map();   // Zeile|Wert -> { z, wert, s }
+    for (const z of g.dynamisch) {
+      const liste = opts && Array.isArray(opts[z.opt]) ? opts[z.opt] : [];
+      for (const pre of z.praefixe) {
+        if (toks.length <= pre.length || !pre.every((p, i) => wortSim(toks[i], p) >= SCHWELLE)) continue;
+        const rest = toks.slice(pre.length).join('');
+        for (const b of liste) {
+          if (!b || typeof b.wert !== 'string' || !Array.isArray(b.namen)) continue;
+          for (const nm of b.namen) {
+            if (typeof nm !== 'string') continue;
+            for (const f of namenFormen(g, nm)) {
+              const s = formSim(rest, f);
+              if (s < schwelle) continue;
+              const key = z.befehl + '|' + b.wert, alt = beste.get(key);
+              if (!alt || s > alt.s) beste.set(key, { z, wert: b.wert, s });
+            }
+          }
+        }
+      }
+    }
+    if (!beste.size) return null;
+    const l = Array.from(beste.values()).sort((a, b) => b.s - a.s);
+    if (l.length > 1 && l[0].s - l[1].s < MARGE) return 'mehrdeutig';
+    return { befehl: l[0].z.befehl, an: l[0].z.an, args: { [l[0].z.arg]: l[0].wert }, konf: l[0].s };
+  }
+
   // ---------- match ----------
   // Mehrteilige Aeusserung ("Maschinen aus, Stopp", "Anlegen und andocken", "Nach Hause, Kurs auf die Basis"): erst der ganze Text, sonst
   // die Teile (Komma/Satzzeichen/"und"). Gilt nur, wenn mindestens ein Teil trifft, alle treffenden Teile denselben Befehl mit denselben
@@ -630,7 +716,10 @@
     let befehl, hanAn, args, konf;
     const s1 = stufe1(g, toks, mz, schwelle);
     if (s1 === 'mehrdeutig') return null;
-    if (s1) { befehl = s1.p.befehl; hanAn = s1.p.an; args = Object.assign({}, s1.p.args); konf = Math.round(s1.score * 1000) / 1000; }
+    const dyn = dynamischTreffer(g, toks, mz, opts, schwelle);   // BOT-06 C2: Zeilen mit Werten zur Laufzeit (nur mit der Option des Aufrufers)
+    if (dyn === 'mehrdeutig' || (dyn && s1)) return null;
+    if (dyn) { befehl = dyn.befehl; hanAn = dyn.an; args = dyn.args; konf = Math.round(dyn.konf * 1000) / 1000; }
+    else if (s1) { befehl = s1.p.befehl; hanAn = s1.p.an; args = Object.assign({}, s1.p.args); konf = Math.round(s1.score * 1000) / 1000; }
     else {
       const s2 = stufe2(g, toks, mz);
       if (!s2 || s2 === 'mehrdeutig') return null;

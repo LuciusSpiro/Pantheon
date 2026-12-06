@@ -429,6 +429,226 @@
   "form": "Kurs auf die Basis"
  },
  {
+  "text": "Kurs auf nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "kurs auf nächste boje.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Navigation, Kurs auf nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Bitte Kurs auf nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje bitte",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje, Navigation",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Navigation, bitte Kurs auf nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "kurs nächste boje.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Navigation, Kurs nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf die nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "kurs auf die nächste boje.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Navigation, Kurs auf die nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "nächste boje.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Navigation, Nächste Boje",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Cours auf nächste Boje",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächst Boje",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nähcste Boje",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf näcste Boje",
+  "art": "stt-fehler",
+  "erwartet": {
+   "befehl": "nav.kurs",
+   "args": {
+    "ziel": "boje:naechste"
+   }
+  },
+  "form": "Kurs auf nächste Boje"
+ },
+ {
   "text": "Alle Maschinen stopp",
   "art": "positiv",
   "erwartet": {
@@ -12464,7 +12684,7 @@
   "form": "nav.kurs zwei Argumente"
  },
  {
-  "text": "Kurs auf die Markierung und die Basis",
+  "text": "Kurs auf die Markierung und nächste Boje",
   "art": "negativ",
   "erwartet": null,
   "form": "nav.kurs zwei Argumente"
@@ -13026,6 +13246,90 @@
   "art": "negativ",
   "erwartet": null,
   "form": "Kurs auf die Basis"
+ },
+ {
+  "text": "Nicht Kurs auf nächste Boje",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje nicht",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Auf keinen Fall Kurs auf nächste Boje",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kannst du bitte Kurs auf nächste Boje?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Warum Kurs auf nächste Boje?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Wer soll Kurs auf nächste Boje?",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Technik, Kurs auf nächste Boje",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje, Technik",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Please Kurs auf nächste Boje",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje und ich glaube wir sollten danach noch einen Kaffee holen",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Vielleicht Kurs auf nächste Boje",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje wäre gut",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Wir sollten Kurs auf nächste Boje irgendwann",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
+ },
+ {
+  "text": "Kurs auf nächste Boje 500 Meter",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "Kurs auf nächste Boje"
  },
  {
   "text": "Nicht Alle Maschinen stopp",
@@ -20214,5 +20518,35 @@
   "art": "negativ",
   "erwartet": null,
   "form": "nav.sprung"
+ },
+ {
+  "text": "Kurs auf Boje B-7",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.kurs Boje ohne Namen"
+ },
+ {
+  "text": "Kurs auf Boje Splittergürtel",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.kurs Boje ohne Namen"
+ },
+ {
+  "text": "Kurs auf Boje Ostia Nova",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.kurs Boje ohne Namen"
+ },
+ {
+  "text": "Boje B-7",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.kurs Boje ohne Namen"
+ },
+ {
+  "text": "Kurs auf Ostia Nova",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.kurs Boje ohne Namen"
  }
 ]
