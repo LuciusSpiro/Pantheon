@@ -57,8 +57,11 @@ const FILTER = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((s) 
   if (process.argv.includes('--trocken')) { aufraeumen(); process.exit(0); }
 }
 
-const lauf = () => spawnSync(process.execPath, ['tools/test-training-captain.js'], { cwd: TMP, encoding: 'utf8', timeout: 600000 });
-const basis = lauf();
+// GEN-Mutationen ändern den Generator, nicht die Bücher: in der Kopie werden die Bücher danach neu erzeugt, damit die FACHLICHEN Prüfungen greifen (nicht nur die Drift-Prüfung).
+// Die Drift-Prüfung ist dafür per TRAINING_OHNE_DRIFT abgeschaltet (der Test sagt es in einer Zeile); bei allen anderen Mutationen bleibt sie an.
+const lauf = (ohneDrift) => spawnSync(process.execPath, ['tools/test-training-captain.js'], { cwd: TMP, encoding: 'utf8', timeout: 600000, env: Object.assign({}, process.env, ohneDrift ? { TRAINING_OHNE_DRIFT: '1' } : { TRAINING_OHNE_DRIFT: '' }) });
+const neuErzeugen = () => spawnSync(process.execPath, ['tools/gen-tra-captain.js'], { cwd: TMP, encoding: 'utf8' });
+const basis = lauf(false);
 console.log(`Mutationsprobe Captain-Training (${MUTATIONEN.length} Mutationen, Kopie in ${TMP})\n  Ausgangslage: ${basis.status === 0 ? 'gruen' : 'ROT (Abbruch)'}`);
 if (basis.status !== 0) { console.log((basis.stdout || '').split('\n').filter((l) => /FEHLER/.test(l)).slice(0, 5).join('\n') + (basis.stderr || '').slice(0, 400)); aufraeumen(); process.exit(1); }
 let gelaufen = 0, erkannt = 0, ueberlebt = 0, abstuerze = 0;
@@ -70,12 +73,14 @@ for (const [datei, alt, neu, was] of MUTATIONEN) {
   const nl = orig.includes('\r\n');
   const text = nl ? orig.replace(/\r\n/g, '\n') : orig;
   fs.writeFileSync(f, nl ? text.replace(alt, () => neu).replace(/\n/g, '\r\n') : text.replace(alt, () => neu));
-  const r = lauf();
+  let r;
+  if (datei === GEN) { const g = neuErzeugen(); r = g.status === 0 ? lauf(true) : g; } else r = lauf(false);   // Generator kaputt: Absturz, zählt nicht
   const fz = (r.stdout || '').split('\n').filter((l) => /FEHLER/.test(l) && !/FEHLER Ausnahme/.test(l));
   if (r.status === 0) { ueberlebt++; console.log(`  UEBERLEBT  ${was}`); }
   else if (fz.length) { erkannt++; console.log(`  erkannt    ${was}  <- ${fz[0].trim().slice(0, 110)}`); }
   else { abstuerze++; console.log(`  ABSTURZ    ${was}  (Exit ${r.status}, zählt nicht)  ${((r.stderr || '') + (r.stdout || '')).split('\n').filter((l) => /Error/.test(l))[0] || ''}`.slice(0, 220)); }
   fs.writeFileSync(f, orig);
+  if (datei === GEN) neuErzeugen();   // Bücher der Kopie wieder auf den Stand des echten Generators
 }
 aufraeumen();
 console.log(`\nMUTATION-TRAINING-CAPTAIN: ${gelaufen} Mutationen, erkannt ${erkannt}, überlebt ${ueberlebt}, Abstürze ${abstuerze}`);

@@ -25,7 +25,8 @@ const Station = require('../server/sim/station.js');
 const Lauf = require('../server/bots/lauf.js');
 const Crew = require('../server/sim/crew.js');
 const Sim = require('./sim-training-captain.js');
-const Gen = require('./gen-tra-captain.js');   // ZIEL_MAX, HINWEIS_MAX, Erzeugung
+const Gen = require('./gen-tra-captain.js');   // ZIEL_MAX, Erzeugung
+const HINWEIS_GRENZE = 20;   // Abnahme 7 (TRA-03): erster Hinweis je Schritt spätestens nach 20 s. Bewusst NICHT Gen.HINWEIS_MAX: sonst zieht eine Änderung im Generator die Grenze mit und der Test bleibt grün
 
 let n = 0, fails = 0;
 const ok = (c, t) => { n++; if (c) console.log('  ok   ' + t); else { fails++; console.log('  FEHLER ' + t); } };
@@ -104,16 +105,24 @@ section('Bücher: Checker, Katalog, Erzeugung, Quellen', () => {
     const zeilen = Object.entries(doc.texte).filter(([k]) => /^ziel\./.test(k));
     const lang = zeilen.filter(([, t]) => t.length > Gen.ZIEL_MAX);
     ok(zeilen.length >= 18 && lang.length === 0, id + ': ' + zeilen.length + ' Checklistenzeilen höchstens ' + Gen.ZIEL_MAX + ' Zeichen (längste ' + Math.max(...zeilen.map(([, t]) => t.length)) + ')' + (lang.length ? ': ' + lang.map(([k, t]) => k + '=' + t.length).join(',') : ''));
-    ok(zeilen.every(([k, t]) => !/\)$/.test(t) || k === 'ziel.tab'), id + ': keine Checklistenzeile endet mit einer Klammer (außer Tab)');
+    ok(zeilen.every(([, t]) => !/\)$/.test(t)), id + ': keine Checklistenzeile endet mit einer Klammer');
     ok(!/nicht sprechbar|nur über Befehlstafel oder Taste/.test(JSON.stringify(doc.texte)), id + ': kein Text sagt mehr, der Sprung sei nicht sprechbar');
     // erster Hinweis je Schritt spätestens HINWEIS_MAX s nach Schrittstart; zweite Zeilen und Erinnerungen (e.*) dürfen später kommen
     const spaet = []; const ohne = [];
     for (const st of doc.steps) {
       const h = (st.timers || []).filter((t) => t.garantie === 'hinweis' && /^@h\./.test(t.oda) && !/2$/.test(t.oda));
-      if (!h.length || Math.min(...h.map((t) => t.at)) > Gen.HINWEIS_MAX) ohne.push(st.id);
-      for (const t of h) if (t.at > Gen.HINWEIS_MAX) spaet.push(st.id + ':' + t.oda + '@' + t.at);
+      if (!h.length || Math.min(...h.map((t) => t.at)) > HINWEIS_GRENZE) ohne.push(st.id);
+      for (const t of h) if (t.at > HINWEIS_GRENZE) spaet.push(st.id + ':' + t.oda + '@' + t.at);
     }
-    ok(ohne.length === 0 && spaet.length === 0, id + ': jeder Schritt hat einen Hinweis h.* spätestens nach ' + Gen.HINWEIS_MAX + ' s, keiner später' + (ohne.concat(spaet).length ? ': ' + ohne.concat(spaet).join(',') : ''));
+    ok(ohne.length === 0 && spaet.length === 0, id + ': jeder Schritt hat einen Hinweis h.* spätestens nach ' + HINWEIS_GRENZE + ' s (feste Grenze), keiner später' + (ohne.concat(spaet).length ? ': ' + ohne.concat(spaet).join(',') : ''));
+    // TRA-03 P3 Nacharbeit (Designer-Review): Hinweise begleiten und fragen nicht nach; "Sektor" statt "Hop"; keine Prüflogik im Spielertext
+    const hinweise = Object.entries(doc.texte).filter(([k]) => /^h\./.test(k));
+    const schlecht = hinweise.filter(([, t]) => /^(Noch kein|Noch am|Wieder)\b/.test(t));
+    ok(hinweise.length >= 15 && schlecht.length === 0, id + ': kein Hinweis h.* beginnt mit „Noch kein“, „Noch am“, „Wieder“ (' + hinweise.length + ' geprüft)' + (schlecht.length ? ': ' + schlecht.map(([k]) => k).join(',') : ''));
+    const hop = Object.entries(doc.texte).filter(([, t]) => /\bHops?\b/i.test(t));
+    ok(hop.length === 0, id + ': kein Spielertext enthält „Hop“ (Sektor)' + (hop.length ? ': ' + hop.map(([k]) => k).join(',') : ''));
+    const logik = Object.entries(doc.texte).filter(([k, t]) => /^(h|a|e|ziel)\./.test(k) && /\bzählt\b|Ziel erfüllt/.test(t));
+    ok(logik.length === 0, id + ': keine Prüflogik im Spielertext („zählt“, „Ziel erfüllt“)' + (logik.length ? ': ' + logik.map(([k]) => k).join(',') : ''));
     const ansagen = doc.steps.flatMap((st) => (st.rules || []).flatMap((r) => (r.do || []).filter((a) => a.oda && /^@a\./.test(a.oda)).map((a) => a.oda)));
     ok(ansagen.length >= 9 && ansagen.every((a) => !!doc.texte[a.slice(1)]), id + ': ' + ansagen.length + ' Teilziel-Ansagen (Regeln), jede mit Text');
   }
@@ -121,7 +130,9 @@ section('Bücher: Checker, Katalog, Erzeugung, Quellen', () => {
   const T = Training.TRAININGSMODI.training_captain;
   ok(T.buch === 'tra_captain' && T.buchSprache === 'tra_captain_sprache' && JSON.stringify(T.bots) === '["navigation","ops","technik"]' && T.konsole === 'captain' && T.vorerkunden.hexe.includes('0406'), 'Tabelle: buch, buchSprache, bots, konsole, vorerkunden');
   const abw = Gen.erzeugen().filter((e) => fs.readFileSync(e.datei, 'utf8').replace(/\r\n/g, '\n') !== e.inhalt);
-  ok(abw.length === 0, 'Bücher entsprechen der Erzeugung (node tools/gen-tra-captain.js)');
+  // Die Mutationsprobe ändert den Generator in einer Kopie und erzeugt die Bücher dort neu; die Drift-Prüfung schaltet sie ab, damit die fachlichen Prüfungen allein rot werden müssen
+  if (process.env.TRAINING_OHNE_DRIFT) console.log('  Drift-Prüfung übersprungen (TRAINING_OHNE_DRIFT, nur Mutationsprobe)');
+  else ok(abw.length === 0, 'Bücher entsprechen der Erzeugung (node tools/gen-tra-captain.js)');
 });
 
 // ---------- Setup ----------

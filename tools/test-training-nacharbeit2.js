@@ -98,7 +98,10 @@ for (const v of ['tafel', 'sprache']) {
 section('P4 Texte und optionale Ziele', () => {
   for (const v of ['tafel', 'sprache']) {
     const t = Gen.buch(v).texte;
-    ok(/befehlen/.test(t['ziel.abstand']) && !/Schussbogen\)?$/.test(t['ziel.abstand'].replace(/ \(für den Schussbogen\)$/, 'x')) && /befehlen/.test(t['ziel.scan']), v + ': abstand/scan sagen ehrlich "befehlen" (' + t['ziel.abstand'] + ' | ' + t['ziel.scan'] + ')');
+    // Abnahme 7 (TRA-03 P3) hat Vorrang vor dem alten Wort "befehlen": ziel.abstand ist die einzige Pflichtzeile ohne Eingabehinweis und nennt jetzt die genaue Eingabe (Tafelweg bzw. Sprechformel);
+    // ziel.scan sagt weiter ehrlich "befehlen" (Scan braucht Reichweite)
+    const gesagt = v === 'tafel' ? 'Tafel B, Navigation, Abstand, zum Ziel' : 'Sag „Livia, Abstand zum Ziel halten“';
+    ok(t['ziel.abstand'] === gesagt && /befehlen/.test(t['ziel.scan']), v + ': abstand nennt die genaue Eingabe, scan sagt "befehlen" (' + t['ziel.abstand'] + ' | ' + t['ziel.scan'] + ')');
   }
   for (const v of ['tafel', 'sprache']) {
     const x = VAR[v];
