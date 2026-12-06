@@ -67,7 +67,7 @@
     station: { navigation: 'helm', ops: 'weapons', technik: 'technik' },   // Rolle -> Konsole; sitzt dort ein Mensch, wartet der Bot
     stufe1: { Q: 'navigation', W: 'ops', E: 'technik', A: 'bord', S: 'alle' },
     stufe2: {
-      navigation: { Q: 'nav.stopp', W: 'nav.ausweichen', E: 'nav.schub:stufe', A: 'nav.kurs:ziel', S: 'nav.abstand', D: 'nav.abstand:ziel', Y: 'nav.andocken', X: 'nav.sprung:ziel=marke' },
+      navigation: { Q: 'nav.stopp', W: 'nav.ausweichen', E: 'nav.schub:stufe', A: 'nav.kurs:ziel', S: 'nav.abstand', D: 'nav.abstand:ziel', Y: 'nav.andocken', C: 'nav.sprung:ziel=marke' },
       ops: { Q: 'ops.feuer_frei', W: 'ops.feuer_halt', E: 'ops.feuer_frei:waffen', A: 'ops.ziel:ziel=naechstes', S: 'ops.ziel:ziel=markiert', D: 'ops.scan', Y: 'ops.landescan', X: 'ops.beamen:was' },
       technik: { Q: 'tech.schild:sektor', W: 'tech.energie:delta=1', E: 'tech.energie:delta=-1', A: 'tech.reparieren:system', S: 'tech.prio:ziel', D: 'tech.ueberladen' },
       bord: { Q: 'bord.sensor', W: 'bord.kuppel', E: 'bord.rueckholen' },
@@ -98,7 +98,7 @@
     direkt: [
       { aktion: 'captain.bot.stopp', key: 'nav.stopp', fn: 'weapon' },
       { aktion: 'captain.bot.ausweichen', key: 'nav.ausweichen', fn: 'drive' },
-      { aktion: 'captain.bot.sprung', key: 'nav.sprung:ziel=marke', fn: 'nav' },   // TRA-01 Nacharbeit S4: Shift+J, Eintrag in BotMenue.MENUE_ZUSATZ (nicht sprechbar, nicht im Kanon)
+      { aktion: 'captain.bot.sprung', key: 'nav.sprung:ziel=marke', fn: 'nav' },   // TRA-01 Nacharbeit S4 / TRA-04 B: Direkttaste Shift+J, Tafelfeld Navigation C (Eintrag in BotMenue.MENUE_ZUSATZ)
       { aktion: 'captain.bot.feuerFrei', key: 'ops.feuer_frei', fn: 'weapon' },
       { aktion: 'captain.bot.feuerHalt', key: 'ops.feuer_halt', fn: 'weapon' },
       { aktion: 'captain.bot.status', key: 'bot.status', fn: 'sensor' },

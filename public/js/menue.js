@@ -291,13 +291,29 @@
       return msg;
     }
     // Captain mit Sprache gewählt: die Bot-Sprache des Browsers einschalten (Textzeile # und Sprechtaste ^ tun sonst nichts). Nie ein Fehler im Menü; schon an = nichts zu tun
+    const SPRACH_BUCH = 'tra_captain_sprache';   // Buch der Sprachvariante (server/sim/training.js, TRAININGSMODI.training_captain.buchSprache)
     function botSpracheEinschalten() {
       try { const S = botSpracheQuelle(); if (S && typeof S.an === 'function' && typeof S.setze === 'function' && !S.an()) { const r = S.setze(true); if (r && typeof r.catch === 'function') r.catch(() => {}); } } catch (e) { /* die Sprache bleibt aus */ }
+    }
+    // TRA-04 A (O1): Die Bot-Sprache geht erst an, wenn die Partie Captain mit Sprache tatsächlich läuft (Snapshot: phase play, Buch tra_captain_sprache), einmal je Partie.
+    // Ein abgelehnter Start (zwei Menschen im Raum) schaltet sie nie ein; war sie aus und der Spieler schaltet sie mitten in der Partie wieder aus, bleibt sie aus.
+    // Der Merker gilt bis zum Ende der Partie, nicht bis zum Ende des Buchs: nach dem Erfolg ist mission.active bis zum Neustart (gleiche Partie, Phase play) leer, ein Neustart schaltet nichts neu ein.
+    // Partieende = Phase nicht play (Lobby) oder Zähler springt zurück (neue Partie), wie in training-hud.js abschlussVerlassen.
+    let spracheLetzterTick = null;
+    function trainingSpracheNachStart(st) {
+      const tick = st && typeof st.tick === 'number' ? st.tick : null;
+      const neuePartie = tick != null && spracheLetzterTick != null && tick < spracheLetzterTick;
+      if (tick != null) spracheLetzterTick = tick;
+      if (neuePartie || (st && st.phase !== undefined && st.phase !== 'play')) store.spracheEingeschaltet = false;
+      const m = st && st.mission, laeuft = !!(st && st.phase === 'play' && m && m.active && m.active.id === SPRACH_BUCH);
+      if (!laeuft) return { ok: true, eingeschaltet: false };
+      if (store.spracheEingeschaltet) return { ok: true, eingeschaltet: false };
+      store.spracheEingeschaltet = true; botSpracheEinschalten();
+      return { ok: true, eingeschaltet: true };
     }
     // Start der gewählten Kachel (TRA-02): Direktstart ohne Lobby – der Server setzt den Modus und startet sofort (Training.direktStart); die Unterseite bleibt stehen, bis die Partie läuft
     function trainingStarte() {
       const k = trainingGewaehlt(), msg = trainingNachricht(k); if (!msg) return { ok: false, grund: 'gesperrt' };
-      if (k.sprachwahl && store.trainingSprache) botSpracheEinschalten();
       senden(msg);
       store.auswahl = (eintragZuModus(k.modus) || {}).id || store.auswahl; aenderung();
       return { ok: true, kachel: k.id, modus: k.modus, sprache: k.sprachwahl ? store.trainingSprache : null };
@@ -537,7 +553,7 @@
       bewege, waehleTaste, waehleEintragId, schalteTutorialMerker, schalteTutorialDerRunde, nachrichtFuer, bestaetige, oeffneModusWahl, schliesseModusWahl,
       starte, weiter, zurueck, imRaum, imTrainingMenue, nachRunde, nachRundeZiel, weltstaende, weltstandGewaehlt, neuerWeltstandGewaehlt, sichtbarenModusSichern, einladungAblehnen, einladungNeuerCharakter, laborAuswahl, startOptionen, bewegeEinladung, setzeEinladungCursor, einladungAnnehmen, einladungAufGewaehlten,
       gastgeber, zaehlung, verbunden, BOT_ROLLEN, botRollenFrei, botNaechsteRolle, botLetzter, optionenFuer, optionFuerTaste,
-      TRAINING_KACHELN, abzeichenStand, abzeichenNeuLesen, trainingKacheln, trainingGewaehlt, unterseiteOffen, oeffneUnterseite, schliesseUnterseite, trainingBewege, trainingWaehleId, trainingWaehleTaste, setzeTrainingSprache, schalteTrainingSprache, trainingSprachwahl, trainingNachricht, trainingStarte,
+      TRAINING_KACHELN, abzeichenStand, abzeichenNeuLesen, trainingKacheln, trainingGewaehlt, unterseiteOffen, oeffneUnterseite, schliesseUnterseite, trainingBewege, trainingWaehleId, trainingWaehleTaste, setzeTrainingSprache, schalteTrainingSprache, trainingSprachwahl, trainingNachricht, trainingStarte, trainingSpracheNachStart,
       eintragTitel, modusTitel, bereitAnzeige, eintragAktiv, kammerKnopfText, titelUmbruch, lobbyKopf, satzZeile, lobbyChips, chipReihen, grabenAbschnitte, laborSatz, einladungBesatzung, raumcodeEingang,
     };
   }

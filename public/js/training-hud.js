@@ -59,7 +59,18 @@
     let abschlussT = null;   // Zeitpunkt des Abschlusses (Ereignis missionDone), null = läuft
     const neustartS = () => { const P = dep('Protokoll'); return (P && P.TRAINING_NEUSTART_S) || NEUSTART_STD; };
     function abschluss(ev) { if (abschlussSchonGemeldet(ev) && letzte) abschlussT = dep('jetzt'); }
+    // TRA-04 B R6: verlässt der Spieler die Partie (Phase nicht play, Zähler springt zurück = neue Partie, anderes Buch läuft), gilt der Abschluss nicht mehr; sonst reichte die Liste bis in die nächste Partie
+    let letzterTick = null;
+    function abschlussVerlassen(state) {
+      const tick = state && typeof state.tick === 'number' ? state.tick : null;
+      const neuePartie = tick != null && letzterTick != null && tick < letzterTick;
+      if (tick != null) letzterTick = tick;
+      const m = state && state.mission;
+      const andereMission = istTraining(m) && !!letzte && m.active.id !== letzte.id;
+      if (abschlussT != null && ((state && state.phase !== undefined && state.phase !== 'play') || neuePartie || andereMission)) abschlussT = null;
+    }
     function eingefroren(state) {
+      abschlussVerlassen(state);
       if (abschlussT == null || !letzte || istTraining(state && state.mission)) return null;
       const rest = neustartS() - (dep('jetzt') - abschlussT);
       if (rest < -2) { abschlussT = null; return null; }   // der Server hat neu gestartet, ohne dass die Liste wieder kam (Sicherung)
@@ -69,6 +80,7 @@
     // Ziele der Anzeige: q = { title, objs } aus dem Snapshot (Hud.zieleVon). Im Training merken, nach dem Abschluss die abgehakte Liste mit „rest“ liefern.
     function ziele(state, q) {
       const mission = state && state.mission;
+      abschlussVerlassen(state);
       if (istTraining(mission)) {
         if (abschlussT != null && dep('jetzt') - abschlussT > ABSCHLUSS_RUHE && ((q && q.objs) || []).some((o) => o && !o.done && !o.optional)) abschlussT = null;   // neuer Versuch (Pflichtziele wieder offen); das Ereignis kann dem Snapshot vorauseilen, dann zählt der Schnappschuss des Abschlusses noch nicht
         letzte = { titel: q && q.title, objs: ((q && q.objs) || []).map((o) => ({ text: o && o.text, done: !!(o && o.done), optional: !!(o && o.optional) })), id: mission.active.id };
@@ -86,7 +98,9 @@
     }
     const fremd = (view) => { const h = heimat(view); return !!h && !!view.me && view.me.console !== h.kind; };
     // Taste in Klammern am Ende wegnehmen („Temporegler runter (S)“ -> „Temporegler runter“): die Tasten gelten nur an der Heimatkonsole
-    const ohneTaste = (text) => String(text || '').replace(/\s*\([^)]*\)\s*$/, '');
+    // TRA-04 B R9: nur Klammern mit Eingabehinweis fallen weg; Ortsangaben („(Reiter 2, Sternkarte)“) und Erläuterungen bleiben
+    const EINGABE_HINWEIS = /^(?:[A-Z](?: ?\/ ?[A-Z])*|.*(?:Shift\+|\bTafel\b|\bTaste\b|Text oder Sprache).*)$/;
+    const ohneTaste = (text) => String(text || '').replace(/\s*\(([^)]*)\)\s*$/, (ganz, innen) => (EINGABE_HINWEIS.test(innen) ? '' : ganz));
 
     // Voxel-Sitz mit Blick VORN/CREW: dort steht die ODA selbst (y 16) und die Pultfläche ist nicht sichtbar
     function sitzVorn(view) {
@@ -176,6 +190,7 @@
       if (!m.zeilen.length && !m.hinweis) return;
       const p0 = platz(view, 0);
       if (!p0) return;
+      if (p0.kompakt && m.fremd && m.erledigt >= m.gesamt) return;   // TRA-04 B R9: an der fremden Konsole kein Streifen „am Steuer: “ ohne Ziel, wenn nichts Pflichtiges mehr offen ist
       const s = slot(view);
       const a = aufbau(m, p0.w, p0.kompakt, s && !sitzVorn(view) ? s.hoeheMax : null);
       const p = platz(view, a.h);
@@ -188,7 +203,7 @@
         R.text(ctx, kuerze(m.titel || 'Training', w - 2 * RAND - R.measure(stand, 1) - 6), x + RAND, y + 2, { color: PAL.amber, shadow: false });
         R.text(ctx, stand, x + w - RAND, y + 2, { color: PAL.star, align: 'right', shadow: false });
         const akt = m.zeilen.find((z) => z.aktuell);
-        const fremdZeile = m.fremd && m.heimat ? 'am ' + m.heimat + ': ' + (akt ? ohneTaste(akt.text) : '') : '';
+        const fremdZeile = m.fremd && m.heimat && akt ? 'am ' + m.heimat + ': ' + ohneTaste(akt.text) : '';
         const zeile = m.fremd ? fremdZeile : (m.hinweis || (akt ? akt.text : ''));
         const farbe = m.hinweis && !m.fremd ? PAL.mint : PAL.star;
         R.text(ctx, kuerze(zeile, w - 2 * RAND), x + RAND, y + 12, { color: farbe, shadow: false });

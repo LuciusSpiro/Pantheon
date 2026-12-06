@@ -1,8 +1,8 @@
 'use strict';
-// TRA-01 C3: Sender für nav.sprung am Captain-Pult (Befehlstafel Navigation, Feld X + Direkttaste Shift+J). nav.sprung steht seit BOT-06 A im Kanon (Sprechform "Sprung", per Sprache/Text nur mit Rueckfrage des Servers); die Tafel fuehrt es bis Paket B
-// weiter als BotMenue.MENUE_ZUSATZ (public/js/bot-menue.js, ersetzt den Kanon-Eintrag gleichen Schluessels, kein doppeltes Sprung); die Sprechfamilie kennt es nicht.
+// TRA-01 C3: Sender für nav.sprung am Captain-Pult (Befehlstafel Navigation, Feld C + Direkttaste Shift+J). nav.sprung steht seit BOT-06 im Kanon (Sprechform "Sprung", per Sprache/Text nur mit Rueckfrage des Servers);
+// die Tafel fuehrt es als BotMenue.MENUE_ZUSATZ (public/js/bot-menue.js, ersetzt den Kanon-Eintrag gleichen Schluessels, kein doppeltes Sprung); die Sprechfamilie kennt es nicht.
 //  1. Daten: Kanon ohne nav.sprung (Inhalt), Matcher/Sprechfamilie ohne nav.sprung, Zusatz-Tabelle, Taste Shift+J frei (alle Gruppen) und verträglich mit den Konsolentasten
-//  2. Tafel: Eintrag unter Navigation (Feld X), sendet nav.sprung { ziel: marke } mit quelle menu; Taste sendet quelle taste; gesperrt ohne Navigations-Bot / mit Mensch am Steuer; Sprache und Text nie
+//  2. Tafel: Eintrag unter Navigation (Feld C), sendet nav.sprung { ziel: marke } mit quelle menu; Taste sendet quelle taste; gesperrt ohne Navigations-Bot / mit Mensch am Steuer; Sprache und Text nur ueber Rueckfrage
 //  3. Tafel-Maße unverändert (240/258, Raster 3x3, Crew-Zeile 6 Knöpfe, keine neue Zeile)
 //  4. Server: echte Annahme (Game + Navigations-Bot): ohne gewähltes Sprungziel abgelehnt kein_ziel, mit Ziel ok, per Sprache/Text quelle; Antworttexte ohne Argumente; Antwort im Client-Kern
 //   node tools/test-bot-menue-sprung.js
@@ -63,18 +63,19 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
   ok(T.konflikte('captain').length === 0 && T.konflikte('allgemein').length === 0, 'keine Tastenkonflikte in captain und allgemein');
   ok(!/Shift\+KeyJ|shiftKey[^\n]{0,60}KeyJ|KeyJ[^\n]{0,60}shiftKey/.test(lies('public/js/consoles.js')), 'consoles.js: kein Shift+J-Sonderfall; die J-Tasten der Konsolen (Notsprung, Überladen, Sonde) sind ohne Shift');
   ok(TK.LAGE.direkt.filter((d) => d.aktion === 'captain.bot.sprung').length === 1 && TK.LAGE.direkt.find((d) => d.aktion === 'captain.bot.sprung').key === 'nav.sprung:ziel=marke' && !TK.LAGE.direktOhneKnopf, 'S4: Shift+J Sprung ist ein Knopf der Crew-Zeile (sieben Knöpfe in 572 px)');
-  ok(TK.LAGE.stufe2.navigation.X === 'nav.sprung:ziel=marke' && TK.FN_BEFEHL['nav.sprung'] === 'nav', 'Tafel: Navigation Feld X = Sprung, Funktionsfarbe nav');
+  ok(TK.LAGE.stufe2.navigation.C === 'nav.sprung:ziel=marke' && TK.FN_BEFEHL['nav.sprung'] === 'nav', 'Tafel: Navigation Feld C = Sprung, Funktionsfarbe nav');
+  ok(TK.LAGE.stufe2.navigation.X === undefined, 'TRA-04 B W6: Navigation Feld X ist leer (kollidiert gestalterisch mit Allstopp Shift+X)');
 
   // ================================================================= 2. Tafel
   section('2. Tafel und Taste');
   {
     const x = mk();
     x.m.oeffnen(); x.m.waehle('Q');   // Navigation
-    const z = x.m.ansicht().zellen.find((c) => c.feld === 'X');
-    ok(z && z.zustand === 'bereit' && z.text === 'Sprung (gewähltes Ziel)' && z.fn === 'nav' && z.weiter === false, 'Navigation, Feld X: „Sprung (gewähltes Ziel)“, bereit, kein Unterfeld');
+    const z = x.m.ansicht().zellen.find((c) => c.feld === 'C');
+    ok(z && z.zustand === 'bereit' && z.text === 'Sprung (gewähltes Ziel)' && z.fn === 'nav' && z.weiter === false, 'Navigation, Feld C: „Sprung (gewähltes Ziel)“, bereit, kein Unterfeld');
     ok(x.m.ansicht().pfad.startsWith('BEFEHL') && x.m.ansicht().pfad.includes('NAVIGATION'), 'Pfad der Tafel: BEFEHL · NAVIGATION');
-    const r = x.m.waehle('X');
-    ok(r.art === 'gesendet' && x.L.senden.length === 1 && gleich(x.L.senden[0], SOLL('menu')), 'Feld X sendet nav.sprung an navigation, args { ziel: marke }, quelle menu: ' + JSON.stringify(x.L.senden[0]));
+    const r = x.m.waehle('C');
+    ok(r.art === 'gesendet' && x.L.senden.length === 1 && gleich(x.L.senden[0], SOLL('menu')), 'Feld C sendet nav.sprung an navigation, args { ziel: marke }, quelle menu: ' + JSON.stringify(x.L.senden[0]));
     ok(x.m.istOffen() === false, 'Tafel schließt nach dem Senden');
     const y = mk();
     const t = y.m.taste('captain.bot.sprung');
@@ -110,7 +111,7 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
   {
     const Ms = TK.MASS;
     ok(Ms.S.ohneBots === 258 && Ms.S.mitBots === 240, 'Statusleiste 258 ohne, 240 mit Bots (unverändert; test-ui-03b liest sie aus den Tokens)');
-    ok(Ms.tafel.h === 64 && Ms.raster.reihen === 3 && Ms.raster.spalten === 3 && Ms.crew.x + Ms.crew.breiten.reduce((s, b) => s + b, 0) + (Ms.crew.breiten.length - 1) * Ms.crew.sx === Ms.tafel.x + Ms.tafel.w, 'Tafel 64 px hoch, Raster 3x3, Crew-Zeile 7 Knöpfe: der Eintrag nimmt Feld X einer vorhandenen Reihe');
+    ok(Ms.tafel.h === 64 && Ms.raster.reihen === 3 && Ms.raster.spalten === 3 && Ms.crew.x + Ms.crew.breiten.reduce((s, b) => s + b, 0) + (Ms.crew.breiten.length - 1) * Ms.crew.sx === Ms.tafel.x + Ms.tafel.w, 'Tafel 64 px hoch, Raster 3x3, Crew-Zeile 7 Knöpfe: der Eintrag nimmt Feld C einer vorhandenen Reihe');
     const x = mk(); x.m.oeffnen(); x.m.waehle('Q');
     const zs = x.m.ansicht().zellen;
     ok(zs.length === 9 && zs.filter((c) => c.zustand !== 'leer').length === 8, 'Navigation: 9 Felder, 8 belegt (vorher 7)');
@@ -142,7 +143,7 @@ const eq = (a, b) => gleich(sortiert(a), sortiert(b));
     const sp = Sprung.sprungpunkt(g, '0306'); s.x = sp.x - 500; s.y = sp.y + 200; s.vx = 0; s.vy = 0; s.speed = 0; lauf(1.5);
     let uhr = 1e12;
     // Die Nachricht ist EXAKT die, die der Client-Kern sendet (aus der Tafel gewonnen, nicht von Hand gebaut)
-    const vomClient = (quelle) => { const x = mk(); if (quelle === 'taste') x.m.taste('captain.bot.sprung'); else { x.m.oeffnen(); x.m.waehle('Q'); x.m.waehle('X'); } return x.L.senden[0]; };
+    const vomClient = (quelle) => { const x = mk(); if (quelle === 'taste') x.m.taste('captain.bot.sprung'); else { x.m.oeffnen(); x.m.waehle('Q'); x.m.waehle('C'); } return x.L.senden[0]; };
     const sende = (msg) => { uhr += 5000; const n0 = conn.inbox.length; const echt = Date.now; Date.now = () => uhr; try { g.handleMessage(conn, msg); } finally { Date.now = echt; } return conn.inbox.slice(n0).filter((m) => m.t === 'bot.antwort'); };
     const eine = (a) => (a.length === 1 ? a[0] : null);
     const a1 = eine(sende(vomClient('menu')));

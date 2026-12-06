@@ -16,8 +16,8 @@ function section(name, body) {
   console.log('\n[' + name + ']');
   try { body(); } catch (e) { fails++; n++; console.log('  FEHLER Abschnitt abgebrochen: ' + (e.stack || e).toString().split('\n').slice(0, 5).join(' | ')); }
 }
-function raum(np) {
-  const g = new Game({ noStore: true, worlds: false, seed: 31, debug: true, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
+function raum(np, debug) {
+  const g = new Game({ noStore: true, worlds: false, seed: 31, debug: debug !== false, env: { MISSION_SOURCE: 'fallback', SPIELLEITER_LLM: 'off', LLM_LIVE: '0' }, log: () => {} });
   const cs = [];
   for (let i = 0; i < np; i++) {
     const c = { inbox: [], send(m) { if (this.inbox.length < 3000) this.inbox.push(m); }, sendRaw(s) { this.send(JSON.parse(s)); } };
@@ -54,6 +54,7 @@ section('Grenzen', () => {
   ok(z.g.phase === 'lobby', 'zwei Menschen: bleibt in der Lobby (' + z.g.phase + ')');
   ok(z.g.lobbyOpts.startMission !== 'training_fliegen' && z.g.players.every((p) => !p.ready), 'Raum unverändert (Modus nicht gesetzt, niemand bereit)');
   ok(z.cs[0].inbox.some((m) => /Ein-Spieler-Modus/.test(JSON.stringify(m))), 'Hinweis „Ein-Spieler-Modus“ kommt an');
+  ok(z.cs[0].inbox.some((m) => /Ein-Spieler-Modus/.test(JSON.stringify(m)) && m.dur >= 6), 'TRA-04 B O2: der Hinweis trägt eine Anzeigedauer von mindestens 6 s (dur)');
   { // TRA-02: B ist bereit, A sendet trainingStart: nur A bekommt den Hinweis, B bleibt bereit (kein refuseStart)
     const y = raum(2); y.g.handleMessage(y.cs[1], { t: 'ready', ready: true });
     const hinweis = (c) => c.inbox.some((m) => /Ein-Spieler-Modus/.test(JSON.stringify(m)));
@@ -70,8 +71,10 @@ section('Grenzen', () => {
   const c = raum(1); c.g.handleMessage(c.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' }); c.run(1);
   const runId = c.g.runId; c.g.handleMessage(c.cs[0], { t: 'trainingStart', startMission: 'training_captain', trainingSprache: true }); c.run(1);
   ok(c.g.phase === 'play' && c.g.runId === runId && c.g.arena.kind === 'training_fliegen', 'in laufender Partie ignoriert (kein Neustart, kein Moduswechsel)');
+  ok(c.g.lobbyOpts.startMission === 'training_fliegen' && c.g.lobbyOpts.trainingSprache === false, 'in laufender Partie: lobbyOpts unverändert (Modus und Sprachwahl werden nicht überschrieben)');
   const d = raum(1); d.g.lobbyOpts.world = 'w-fremd'; d.g.handleMessage(d.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' });
   ok(d.g.phase === 'play' && d.g.arena.kind === 'training_fliegen', 'ein vorher gewählter Weltstand setzt das Training nicht fort (Direktstart verwirft ihn)');
+  ok(d.g.lobbyOpts.world === null, 'Direktstart setzt lobbyOpts.world auf null (' + JSON.stringify(d.g.lobbyOpts.world) + ')');
   const e = raum(1); e.g.handleMessage(e.cs[0], { t: 'trainingStart', startMission: 'training_fliegen', trainingSprache: true });
   ok(e.g.lobbyOpts.trainingSprache === false, 'Fliegen kennt keine Sprachwahl: trainingSprache bleibt false');
 });
@@ -114,6 +117,32 @@ section('Gegenrichtung: der Lobby-Weg bleibt', () => {
   }
   const l = raum(1); l.g.handleMessage(l.cs[0], { t: 'lobbyOpt', startMission: 'labor' }); l.g.handleMessage(l.cs[0], { t: 'ready', ready: true }); l.run(1);
   ok(l.g.phase === 'play' && l.g.lobbyOpts.startMission === 'labor', 'labor: Lobby-Weg unverändert (phase ' + l.g.phase + ')');
+});
+
+// TRA-04 B O7: Debug-Befehl flag <name> <wert>: nur mit Debug-Schalter und in laufender Partie
+section('Debug-Befehl flag (nur mit Debug, nicht in der Lobby)', () => {
+  const sende = (r, args) => r.g.handleMessage(r.cs[0], { t: 'debug', cmd: 'flag', args });
+  const hinweis = (r, re) => r.cs[0].inbox.some((m) => re.test(JSON.stringify(m)));
+  { const r = raum(1, false); r.g.handleMessage(r.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' }); r.run(1);
+    sende(r, 'trainingFertig true');
+    ok(r.g.mission.flags.trainingFertig === false && hinweis(r, /Debug-Befehle sind deaktiviert/), 'ohne Debug (Produktivbetrieb): abgelehnt, Flag trainingFertig bleibt false, Hinweis "deaktiviert"');
+    sende(r, 'neu 5'); ok(!('neu' in r.g.mission.flags), 'ohne Debug: auch kein neues Flag'); }
+  { const r = raum(1); sende(r, 'trainingFertig true');
+    ok(r.g.phase === 'lobby' && hinweis(r, /Erst das Spiel starten\./) && !('trainingFertig' in r.g.mission.flags && r.g.mission.flags.trainingFertig === true), 'mit Debug in der Lobby-Phase: "Erst das Spiel starten.", nichts gesetzt'); }
+  { const r = raum(1); r.g.handleMessage(r.cs[0], { t: 'trainingStart', startMission: 'training_fliegen' }); r.run(1);
+    sende(r, 'trainingFertig true');
+    ok(r.g.mission.flags.trainingFertig === true && hinweis(r, /Flag trainingFertig = true/), 'mit Debug in der Partie: trainingFertig true gesetzt, Rückmeldung an den Absender');
+    sende(r, 'trainingFertig false'); ok(r.g.mission.flags.trainingFertig === false, 'false gesetzt');
+    sende(r, 'zaehler 7'); sende(r, 'minus -2.5'); sende(r, 'text Hallo Welt');
+    ok(r.g.mission.flags.zaehler === 7 && r.g.mission.flags.minus === -2.5 && r.g.mission.flags.text === 'Hallo Welt', 'Zahl, negative Kommazahl und Text (Rest der Zeile) als Wert');
+    const vorher = JSON.stringify(r.g.mission.flags);
+    sende(r, 'nurName'); sende(r, ''); sende(r, '__proto__.x 1'); sende(r, 'a-b 1');
+    for (const nm of ['constructor', 'hasOwnProperty', 'toString', 'valueOf', '__proto__', 'isPrototypeOf']) sende(r, nm + ' 1');
+    ok(Object.getPrototypeOf(r.g.mission.flags) === Object.prototype && Object.keys(r.g.mission.flags).join() === Object.keys(JSON.parse(vorher)).join() && typeof r.g.mission.flags.constructor === 'function', 'Namen aus Object.prototype (constructor, hasOwnProperty, toString, __proto__ …) werden abgelehnt, nichts überschrieben');
+    ok(JSON.stringify(r.g.mission.flags) === vorher && hinweis(r, /flag <name> <wert>/), 'fehlender Wert oder ungültiger Name: Hinweis zur Syntax, Flags unverändert');
+    r.run(3); ok(r.g.errors === 0, 'g.errors 0 (' + r.g.errors + ')'); }
+  { const gsrc = fs.readFileSync(path.join(__dirname, '../server/game.js'), 'utf8');
+    ok(/case 'flag': err = this\.phase === 'lobby' \? 'Erst das Spiel starten\.' : Training\.debugFlagSetzen\(this, p, argList\(msg\)\); break;/.test(gsrc), 'game.js: ein dünnes case in onDebug (Logik in training.js, hinter dem Debug-Schalter)'); }
 });
 
 section('Client: nur die Trainingskacheln senden trainingStart', () => {

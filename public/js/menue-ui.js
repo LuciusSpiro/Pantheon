@@ -630,8 +630,8 @@
     if (code === 'Enter' || code === 'NumpadEnter') { if (!rep) tue('bereit', view); return true; }
     if (code === 'KeyM') { if (!rep) tue('modus', view); return true; }
     if (code === 'KeyF') { if (ich && !rep) tue('welten', view); return true; }
-    if (code === 'KeyP') { if (ich && !rep) { if (e.shiftKey) a.botLetztenEntfernen && a.botLetztenEntfernen(); else tue('bot', view); } return true; }   // BOT-01 B2: P Bot auf den nächsten freien Platz, Umschalt+P letzten Bot entfernen
-    if (code === 'KeyL') { if (!rep) tue('link', view); return true; }
+    if (code === 'KeyP') { if (ich && !rep && !F.istTrainingLobby(lob)) { if (e.shiftKey) a.botLetztenEntfernen && a.botLetztenEntfernen(); else tue('bot', view); } return true; }   // BOT-01 B2: P Bot auf den nächsten freien Platz, Umschalt+P letzten Bot entfernen
+    if (code === 'KeyL') { if (!rep && !F.istTrainingLobby(lob)) tue('link', view); return true; }   // TRA-04 B R8: in der Training-Lobby gibt es weder Bots hinzufügen/entfernen (P) noch Einladung (L): nichts zeigt sie an, nichts reagiert
     const farbe = /^Digit([1-4])$/.exec(code);
     if (farbe) { if (!rep) a.setColor(+farbe[1] - 1); return true; }
     if (ich) {

@@ -3,7 +3,7 @@
 //   node tools/test-training-nacharbeit2.js
 //   P1  Reihenfolge   Captain Tafel und Sprache: ein Befehl zählt für ein Ziel nur, wenn er NACH Beginn des Schritts kam; "Alle Maschinen stopp" nur nach der Ankunft an der Marke
 //                     (ein Stopp aus dem Tab-Schritt oder unterwegs zählt nicht), die Marke zählt, wenn das Schiff nach dem Kursbefehl so weit gefahren ist, wie die Marke vom Start entfernt war (kursStrecke); keine Sackgasse bei naher Marke
-//   P2  Sprache      Start der Sprachvariante schaltet die Bot-Sprache ein (nur dann); ist sie aus, melden ^ und # im Training, wie es weitergeht (sonst schweigen sie)
+//   P2  Sprache      die laufende Sprachvariante (nicht der Startknopf, TRA-04 A) schaltet die Bot-Sprache ein (nur dann); ist sie aus, melden ^ und # im Training, wie es weitergeht (sonst schweigen sie)
 //   P3  Menü          Training zeigt „1 Spieler · kein Weltstand“; die Trainings-Lobby zeigt weder Raumcode noch Bot-Plätze noch „lädt ein“
 //   K4-K6 Unterseite  „S Eingabe“ nur beim Captain; gesperrte Kacheln auf der Grundlinie der anderen; Titel „FLIEGEN“ statt „TRAINING FLIEGEN“
 //   P4  Ziele         abstand / scan versprechen nur den Befehl (Text), status / automatik haken über die Befehlstafel (Tafel) und die Textzeile (Sprache) ab
@@ -175,15 +175,21 @@ section('K4-K6 Trainings-Unterseite', () => {
 });
 
 // ---------- Client: P2 Start der Sprachvariante schaltet die Bot-Sprache ein ----------
-section('P2 Sprachvariante: Start schaltet die Bot-Sprache an', () => {
+// TRA-04 A (O1): trainingStarte schaltet nichts mehr ein; erst die laufende Partie (Snapshot phase play, Buch tra_captain_sprache) tut es (MenueFluss.trainingSpracheNachStart)
+section('P2 Sprachvariante: laufende Partie schaltet die Bot-Sprache an', () => {
+  const lauf = (id, phase) => ({ phase: phase || 'play', mission: { active: id ? { id } : null } });
   const schalter = (an) => { const s = { an: () => an, aufrufe: [], setze(b) { this.aufrufe.push(b); return Promise.resolve(); } }; return s; };
-  const start = (kachel, sprache, an) => { const sp = schalter(an); const m = menue({ botSprache: sp }).trainingSeite(); m.F.trainingWaehleId(kachel); if (sprache) m.F.setzeTrainingSprache(true); const r = m.F.trainingStarte(); return { sp, r, m }; };
-  { const x = start('captain', true, false); ok(x.r.ok && x.sp.aufrufe.length === 1 && x.sp.aufrufe[0] === true, 'Captain mit Sprache, Sprache aus: Start schaltet sie an'); }
-  { const x = start('captain', false, false); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Captain mit Befehlstafel: Sprache bleibt aus (unberührt)'); }
-  { const x = start('captain', true, true); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Sprache schon an: nichts zu tun'); }
-  { const x = start('fliegen', false, false); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Fliegen: Sprache bleibt aus'); }
+  // spiel = Snapshot nach dem Start (null: der Server hat abgelehnt, der Client bleibt im Raum)
+  const start = (kachel, sprache, an, spiel) => { const sp = schalter(an); const m = menue({ botSprache: sp }).trainingSeite(); m.F.trainingWaehleId(kachel); if (sprache) m.F.setzeTrainingSprache(true); const r = m.F.trainingStarte(); const vorher = sp.aufrufe.length; if (spiel) m.F.trainingSpracheNachStart(spiel); return { sp, r, m, vorher }; };
+  { const x = start('captain', true, false, lauf('tra_captain_sprache')); ok(x.r.ok && x.vorher === 0 && x.sp.aufrufe.length === 1 && x.sp.aufrufe[0] === true, 'Captain mit Sprache, Sprache aus: erst die laufende Partie schaltet sie an (nicht der Startknopf)'); }
+  { const x = start('captain', true, false, null); ok(x.r.ok && x.sp.aufrufe.length === 0, 'abgelehnter Start (kein Spiel-Snapshot): Sprache bleibt aus'); }
+  { const x = start('captain', true, false, lauf('tra_captain_sprache', 'lobby')); ok(x.sp.aufrufe.length === 0, 'Snapshot noch in der Lobby: Sprache bleibt aus'); }
+  { const x = start('captain', false, false, lauf('tra_captain')); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Captain mit Befehlstafel: Sprache bleibt aus (unberührt)'); }
+  { const x = start('captain', true, true, lauf('tra_captain_sprache')); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Sprache schon an: nichts zu tun'); }
+  { const x = start('fliegen', false, false, lauf('tra_fliegen')); ok(x.r.ok && x.sp.aufrufe.length === 0, 'Fliegen: Sprache bleibt aus'); }
   { const m = menue({ botSprache: { an: () => false, setze() { throw new Error('kaputt'); } } }).trainingSeite(); m.F.trainingWaehleId('captain'); m.F.setzeTrainingSprache(true); let e = null, r = null; try { r = m.F.trainingStarte(); } catch (x) { e = x; }
-    ok(e === null && r.ok && m.gesendet.some((g) => g.trainingSprache === true), 'wirft der Schalter, startet das Training trotzdem (mit Sprachvariante)'); }
+    ok(e === null && r.ok && m.gesendet.some((g) => g.trainingSprache === true), 'wirft der Schalter, startet das Training trotzdem (mit Sprachvariante)');
+    let e2 = null; try { m.F.trainingSpracheNachStart(lauf('tra_captain_sprache')); } catch (x) { e2 = x; } ok(e2 === null, 'wirft der Schalter beim Einschalten, bleibt das ohne Fehler'); }
   { const m = menue().trainingSeite(); m.F.trainingWaehleId('captain'); m.F.setzeTrainingSprache(true); const r = m.F.trainingStarte(); ok(r.ok, 'ohne Schalter im Browser (Modul nicht geladen) startet das Training'); }
 });
 section('P2 Rückmeldung ^ und # bei ausgeschalteter Sprache', () => {

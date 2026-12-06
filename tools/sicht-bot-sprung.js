@@ -61,7 +61,7 @@ const bild = async (page, name) => { fs.mkdirSync(SHOTS, { recursive: true }); a
     await page.mouse.move(5, 5);
     await page.keyboard.press('Digit3'); await sleep(500);
 
-    // 1. Tafel: B, dann Navigation (Q): der Eintrag steht im Feld X
+    // 1. Tafel: B, dann Navigation (Q): der Eintrag steht im Feld C
     await page.keyboard.press('KeyB'); await sleep(500);
     await page.keyboard.press('KeyQ'); await sleep(500);
     await bild(page, '1-tafel-navigation');
@@ -70,7 +70,7 @@ const bild = async (page, name) => { fs.mkdirSync(SHOTS, { recursive: true }); a
 
     // 2. Eintrag ohne gewähltes Ziel: kein_ziel
     const n0 = antworten.length, g0 = gesendet.length;
-    await page.keyboard.press('KeyX'); await sleep(2500);
+    await page.keyboard.press('KeyC'); await sleep(2500);
     await bild(page, '2-eintrag-ohne-ziel');
     const g = gesendet.slice(g0), a = antworten.slice(n0);
     info('gesendet: ' + JSON.stringify(g) + ' · Antworten: ' + a.map((x) => x.befehl + ' ' + x.status + ' ' + x.textId + ' "' + x.text + '"').join(' | '));
@@ -97,7 +97,7 @@ const bild = async (page, name) => { fs.mkdirSync(SHOTS, { recursive: true }); a
     await page.keyboard.press('KeyB'); await sleep(400);
     await page.keyboard.press('KeyQ'); await sleep(400);
     const n2 = antworten.length, g2 = gesendet.length;
-    await page.keyboard.press('KeyX'); await sleep(2500);
+    await page.keyboard.press('KeyC'); await sleep(2500);
     const g2s = gesendet.slice(g2), a2 = antworten.slice(n2);
     info('Antworten: ' + a2.map((x) => x.befehl + ' ' + x.status + ' ' + x.textId + ' "' + x.text + '"').join(' | '));
     ok(g2s.length === 1 && g2s[0].quelle === 'menu', 'Tafel-Eintrag mit gewähltem Ziel gesendet (quelle menu)');

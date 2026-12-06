@@ -163,6 +163,10 @@
       q.push({ text: String(text) });
       while (q.length > 6) q.shift();
     },
+    // Partie verlassen (Phase lobby oder Tickzähler springt zurück): ODA-Zeilen und Hinweise der alten Partie erscheinen nicht in der nächsten (z. B. „Training geschafft …“ nach Esc → Partie beenden und sofortigem Neustart)
+    partieVerlassen() {
+      this.oda.queue = []; this.oda.cur = null; this.notices = [];
+    },
     pushNotice(text, color, dur) {
       if (!text) return;
       this.notices = this.notices.filter(n => n.text !== text);

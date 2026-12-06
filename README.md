@@ -861,6 +861,7 @@ Verträge, Stand und bekannte Abweichungen im Index `CONTRACT-EK.md`.
 - `npm install` (einmalig), dann `npm start` (`node --env-file-if-exists=.env server/index.js`, Port 3300, zeigt Raumcode und Link).
 - `npm run debug` startet mit `--debug`: Debug-Befehle (`__game.send({ t: 'debug', cmd: … })` in der Browserkonsole) und `?debug=1` im Client.
   `npm run werkstatt` ist `--debug --werkstatt` (Modulbestand neu laden mit F9, `server/index.js`).
+  Debug `flag <name> <wert>` (TRA-04 B O7, `Training.debugFlagSetzen`) setzt ein Missionsflag der laufenden Partie für Handtests, z. B. `flag trainingFertig true` (Wert `true`, `false`, Zahl oder Text; in der Lobby-Phase „Erst das Spiel starten.“; ohne `--debug` abgelehnt).
 
 **Lobby-Modi** (Taste **M** schaltet durch, `Shared_Protocol.LOBBY_MODI`):
 - **„Kampagne Eisenwald“** (`eisenwald`): erst das Tutorial (m1–m3), danach die feste Kette ab Statio Limitis. Kein Spielleiter.

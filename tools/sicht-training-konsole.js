@@ -101,7 +101,7 @@ async function lauf(render, port) {
     if (NUR.includes('zufuss')) { Interior.konsoleVerlassen(g, p, 'sicht'); await sleep(voxel ? 2500 : 900); await shot('zufuss', 700); }
     if (NUR.includes('abschluss') && !voxel && BUCH === 'fliegen') {   // S3: echter Abschluss; die Bilder müssen innerhalb der 8 s bis zum Neustart fallen
       await anSitz('helm');
-      await page.evaluate(() => { window.__ab = []; const o = TrainingHud.abschluss; TrainingHud.abschluss = (ev) => { window.__ab.push(JSON.stringify(ev)); return o(ev); }; });   // DEBUG
+      await page.evaluate(() => { window.__ab = []; const o = TrainingHud.abschluss; TrainingHud.abschluss = (ev) => { window.__ab.push(JSON.stringify(ev)); return o(ev); }; });   // Messstelle: window.__ab sammelt die Abschluss-Ereignisse (missionDone), die der Client erreichen; steht unten im Log als "ab:"
       console.log('vor Abschluss:', JSON.stringify(await page.evaluate(() => { const m = __game.state.mission; return { aktiv: m.active && m.active.id, istT: TrainingHud.istTraining(m), q: Hud.zieleVon(__game.state).title, laeuft: TrainingHud.laeuft(__game.state) }; })));
       g.mission.flags.trainingFertig = true;
       await sleep(1200);
