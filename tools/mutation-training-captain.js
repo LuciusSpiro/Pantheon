@@ -40,6 +40,10 @@ const MUTATIONEN = [
   [GEN, "const bef = (v, befehl) => eines(...v.quellen.map((q) => z(`bot_befehl:${befehl}:${q}`)));", "const bef = (v, befehl) => eines(...(befehl === 'nav.sprung' ? ['menu', 'taste'] : v.quellen).map((q) => z(`bot_befehl:${befehl}:${q}`)));", 'Generator: nav.sprung zählt wieder nur über Menü/Taste'],
   [GEN, "const HINWEIS_MAX = 20;", "const HINWEIS_MAX = 45;", 'Generator: erster Hinweis erst nach 45 s'],
   [SF, "namen: [Sektoren.hexName(h)] }; });", "namen: [Sektoren.hexName(h) + ' Nord'] }; });", 'Sprechformeln: Bojenname weicht vom Sektornamen der Sternkarte ab'],
+  // TRA-03 Nacharbeit 2: Zeilenbudget je Darstellung (Breite bei 1280 px)
+  [GEN, "titel: 'Captain mit Sprache' }", "titel: 'Training Captain mit Sprache' }", 'Titel der Sprachvariante wieder zu lang (in der Liste gekürzt)'],
+  [GEN, "'ziel.tab': DAS('Tab: Steuer und zurück'),", "'ziel.tab': DAS('Tab: zum Steuer und zurück zum Captain'),", 'Tab-Ziel wieder zu lang (am Streifen des Steuers gekürzt)'],
+  [GEN, "'ziel.abschuss': DAS('Relais abschießen'),", "'ziel.abschuss': DAS('Ein Störrelais abschießen'),", 'Abschuss-Ziel wieder zweizeilig (Sprachvariante: Captain-Liste hat im Schritt kampf keine Hinweiszeile mehr)'],
 ];
 
 const FILTER = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((s) => s.toLowerCase());

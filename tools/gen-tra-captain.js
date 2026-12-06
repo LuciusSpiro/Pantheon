@@ -15,7 +15,7 @@ const F = require('./tra-sprechformeln.js');
 const DIR = path.join(__dirname, '..', 'content', 'regiebuecher');
 const VARIANTEN = {
   tafel: { id: 'tra_captain', datei: 'tra_captain.regiebuch.json', quellen: ['menu', 'taste'], titel: 'Training Captain' },
-  sprache: { id: 'tra_captain_sprache', datei: 'tra_captain_sprache.regiebuch.json', quellen: ['text', 'sprache'], titel: 'Training Captain mit Sprache' },
+  sprache: { id: 'tra_captain_sprache', datei: 'tra_captain_sprache.regiebuch.json', quellen: ['text', 'sprache'], titel: 'Captain mit Sprache' },
 };
 
 const z = (id) => ({ check: { name: 'training_ziel', id } });
@@ -120,20 +120,20 @@ const TEXTE = {
   // ---- Checkliste (HUD) ----
   'ziel.sprungziel': DAS('Sprungziel: Reiter 2, Sektor, Enter'),
   'ziel.marker': DAS('Marker: Reiter 3, Lagekarte anklicken'),
-  'ziel.tab': DAS('Tab: zum Steuer und zurück zum Captain'),
+  'ziel.tab': DAS('Tab: Steuer und zurück'),
   'ziel.kurs': T(TB('kurs.marke'), `Sag ${Z('kurs.marke')}`),
   'ziel.name': DAS('Livia mit Namen ansprechen'),
   'ziel.anflug': DAS('Livia fliegt zur Markierung'),
   'ziel.stopp': T(`Stopp: ${TS('stopp')} oder Tafel B, Navigation`, `Sag ${Z('stopp')}`),
   'ziel.ziel1': T('Relais klicken, Tafel B, Ops, Ziel markieren', `Relais anklicken, ${Z('ziel.markiert')}`),
-  'ziel.scan': T(`Scan befehlen: ${TB('scan')}`, `Scan befehlen: ${Z('scan')}`),
+  'ziel.scan': T(`Scan befehlen: ${TB('scan').split(', ').slice(0, 2).join(', ')}`, `Scan befehlen: ${Z('scan')}`),
   'ziel.ziel2': T('Anderes Relais, Tafel B, Ops, Ziel markieren', `Anderes Relais, ${Z('ziel.markiert')}`),
   'ziel.abstand': T(TB('abstand.ziel'), `Sag ${Z('abstand.ziel')}`),
-  'ziel.frei': T(`Feuer frei: ${TS('feuer.frei')} oder Tafel B, Ops`, `Sag ${Z('feuer.frei')}`),
-  'ziel.abschuss': DAS('Ein Störrelais abschießen'),
-  'ziel.halt': T(`Feuer einstellen: ${TS('feuer.halt')} oder Tafel B`, `Sag ${Z('feuer.halt')}`),
+  'ziel.frei': T(`Feuer frei: ${TS('feuer.frei')}`, `Sag ${Z('feuer.frei')}`),
+  'ziel.abschuss': DAS('Relais abschießen'),
+  'ziel.halt': T(`Feuer halt: ${TS('feuer.halt')}`, `Sag ${Z('feuer.halt')}`),
   'ziel.reparieren': T(TB('reparieren.antrieb'), `Sag ${Z('reparieren.antrieb')}`),
-  'ziel.status': T(`Statusbericht abfragen: ${TS('status')}`, `Sag ${Z('status')}`),
+  'ziel.status': T(`Statusbericht: ${TS('status')}`, `Sag ${Z('status')}`),
   'ziel.automatik': T('Automatik: Tafel B, Alle, Automatik', `Sag ${Z('automatik')}`),
   'ziel.gespraech': DAS('Mit einem Bot reden: Ö tippen, Ä sprechen'),
   'ziel.schnell': T('Schnellsprung: Boje B-7, dann Shift+J', `Schnellsprung: ${Z('schnellsprung')}, ${Z('ja')}`),

@@ -13,6 +13,7 @@
 //   Sprung       Tafel/Taste ohne Rückfrage; Sprache/Text: Rückfrage, das Ziel zählt erst nach "Ja" (nicht beim Öffnen, nicht nach "Nein"), mit der Quelle der Frage
 //   Abbruch      der Sprung-Schritt hängt nicht, wenn Livia den Ring nicht erreicht (sprungNachAbbruch, tools/sim-training-captain.js --abbruch): Tafel und Sprache
 //   Texte        genaue Eingabe je Ziel (Formeln aus tools/tra-sprechformeln.js), Checklistenzeilen höchstens ZIEL_MAX Zeichen, erster Hinweis je Schritt spätestens HINWEIS_MAX s
+//   Breite       Zeilenbudget je Darstellung bei 1280 px (HUD zu Fuß, Captain-Liste Lage, Titel, Tab-Ziel am Streifen), gemessen mit der echten Pixelschrift und dem echten Zeilenaufbau
 //   Hinweise     Begleithinweise erlaubt, Hänger-Hinweise erst bei Stillstand; ein Hänger bekommt genau einen Hinweis; keine Doppelansage durch CONSOLE_HELP
 const fs = require('fs');
 const path = require('path');
@@ -512,6 +513,56 @@ section('Abzeichen: scripted Lauf, beide Varianten', () => {
   ok(O.abzeichenEreignisse().length === 1 && O.abzeichenEreignisse()[0].variante === 'tafel', 'trainingFertig: ein Abzeichen, variante tafel');
   O.run(Training.NEUSTART_NACH_ERFOLG + 2);
   ok(O.g.arena.training.versuch === 2 && O.g.players.filter((p) => p.bot).length === 3 && O.g.mission.step.id === 'stand', 'Neustart nach dem Abzeichen: Versuch 2, drei Bots, Schritt stand');
+});
+
+// ---------- Checkliste: Zeilenbudget je Darstellung (TRA-03 Nacharbeit 2, Abnahme 7: bei 1280 px nichts abgeschnitten) ----------
+// Gemessen wird mit der echten Pixelschrift (Art.measureText, dieselbe wie Render.measure im Browser) und dem echten Zeilenaufbau der Konsolenliste (TrainingHud.aufbau); die Grenzen kommen aus den Quellen
+// (SLOTS in training-hud.js, Zeilenzahl und Umbruchbreite der HUD-Liste aus hud.js), nicht aus Zahlen im Test. Warum die Tafel-Variante früher abgeschnitten war und die Sprache nicht: die Konsolenliste UMBRICHT jedes Ziel;
+// nur wenn die umbrochene Liste höher ist als der freie Bereich (hoeheMax), kürzt sie alle Ziele außer dem aktuellen auf eine Zeile mit „…“. Die Sprachliste war nie höher als hoeheMax (10 Zeilen), die Tafelliste schon (12).
+//   HUD zu Fuß              Ort + Titel + alle Ziele umbrochen auf 172 px, höchstens so viele Zeilen wie das HUD zeichnet (hud.js: slice(0, 9)); Titel auf einer Zeile (180 px)
+//   Captain-Konsole (Lage)  Liste 122 px breit (Text 102 px): kein Ziel gekürzt UND mindestens eine Hinweiszeile übrig (Ziele verdrängen den Hinweis nie ganz)
+//   Titel                   passt in Liste und in alle Streifen (Titel + Stand „0/6“)
+//   fremde Konsole          Streifen „am Captain: <Ziel>“ ist einzeilig und kürzt von Natur aus (kuerze); das Tab-Ziel steht genau dort (der Schritt schickt den Spieler zum Steuer) und muss in den Streifen des Steuers passen
+section('Checkliste: Zeilenbudget je Darstellung (1280 px)', () => {
+  const Art = require('../public/js/art.js').Art;
+  const TH = require('../public/js/training-hud.js');
+  const messen = (t) => Art.measureText(String(t), 1);
+  const umbruch = (str, maxW) => { const l = []; let z = ''; for (const w of String(str || '').split(/\s+/)) { const t = z ? z + ' ' + w : w; if (messen(t) > maxW && z) { l.push(z); z = w; } else z = t; } if (z) l.push(z); return l; };   // = Render.wrap
+  const api = TH.erzeuge({ R: { measure: messen, wrap: umbruch } });
+  const hud = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'hud.js'), 'utf8');
+  const HUD_MAX = Number((/lines\.slice\(0, (\d+)\)/.exec(hud) || [])[1]), HUD_B = Number((/R\.wrap\(o\.text, (\d+), 1\)/.exec(hud) || [])[1]), HUD_TITEL = Number((/R\.wrap\(title, (\d+), 1\)/.exec(hud) || [])[1]);
+  ok(HUD_MAX >= 5 && HUD_B >= 100 && HUD_TITEL >= 100, 'Grenzen aus hud.js gelesen: ' + HUD_MAX + ' Zeilen, Ziele ' + HUD_B + ' px, Titel ' + HUD_TITEL + ' px');
+  const lage = api.SLOTS.captain; const LAGE_B = lage.w;
+  const HINWEIS = 'Das ist ein langer Hinweis der Ansage, der in der Liste über mehrere Zeilen laufen würde, wenn dort Platz bliebe, und dann eben gekürzt wird.';
+  ok(LAGE_B === 122 && lage.hoeheMax === 128, 'Captain-Liste: Breite ' + LAGE_B + ' px, freie Höhe ' + lage.hoeheMax + ' px (SLOTS)');
+  for (const v of ['tafel', 'sprache']) {
+    const b = Gen.buch(v); const t = b.texte;
+    const hudFehl = [], lageFehl = [], gekuerzt = []; let hudMax = 0, lageMax = 0, hinweisMin = 99;
+    for (const st of b.steps) {
+      const objs = st.objectives.map((o) => ({ text: t[o.text.slice(1)], optional: !!o.optional }));
+      const hudZeilen = objs.reduce((s, o) => s + umbruch(o.text, HUD_B).length, 0) + 2;   // Ort + Titel
+      hudMax = Math.max(hudMax, hudZeilen); if (hudZeilen > HUD_MAX) hudFehl.push(st.id + '=' + hudZeilen);
+      const erstes = objs.findIndex((o) => !o.optional);
+      const m = { zeilen: objs.map((o, i) => ({ text: o.text, done: false, optional: o.optional, aktuell: i === erstes })), mehr: Math.max(0, objs.length - api.MAX_ZIELE), hinweis: HINWEIS, abschluss: false };
+      const voll = objs.reduce((s, o) => s + umbruch(o.text + (o.optional ? ' (opt.)' : ''), LAGE_B - 20).length, 0);
+      const a = api.aufbau(m, LAGE_B, false, lage.hoeheMax);
+      const zeilen = a.zeilen.flat();
+      lageMax = Math.max(lageMax, voll); hinweisMin = Math.min(hinweisMin, a.hint.length);
+      if (zeilen.length !== voll || zeilen.some((l) => /…$/.test(l))) gekuerzt.push(st.id + '=' + voll + ' Zeilen');
+      if (a.hint.length < 1 || a.h > lage.hoeheMax) lageFehl.push(st.id + ': ' + voll + ' Zeilen, Hinweis ' + a.hint.length + ', Höhe ' + a.h);
+    }
+    ok(hudFehl.length === 0, v + ': HUD zu Fuß höchstens ' + HUD_MAX + ' Zeilen in jedem Schritt (Ort, Titel, Ziele auf ' + HUD_B + ' px; größte ' + hudMax + ')' + (hudFehl.length ? ': ' + hudFehl.join(', ') : ''));
+    ok(gekuerzt.length === 0, v + ': Captain-Liste (Lage) kürzt in keinem Schritt ein Ziel (umbrochen höchstens ' + lageMax + ' Zeilen bei ' + (LAGE_B - 20) + ' px)' + (gekuerzt.length ? ': ' + gekuerzt.join(', ') : ''));
+    ok(lageFehl.length === 0, v + ': Captain-Liste (Lage) lässt in jedem Schritt mindestens eine Hinweiszeile (kleinste ' + hinweisMin + ') und bleibt in ' + lage.hoeheMax + ' px' + (lageFehl.length ? ': ' + lageFehl.join(' | ') : ''));
+    // Titel: Liste (Breite - 2 * Rand) und Streifen (Breite - 2 * Rand - Stand - 6), jede Konsole mit Streifen
+    const titelBreite = messen(b.kopf.titel); const stand = messen('0/6');
+    const grenzen = [['Liste', LAGE_B - 10], ['Streifen Sternkarte', lage.kw - 10 - stand - 6], ['Streifen Steuer', api.SLOTS.helm.w - 10 - stand - 6], ['Streifen Waffen', api.SLOTS.weapons.w - 10 - stand - 6]];
+    const zuBreit = grenzen.filter(([, w]) => titelBreite > w);
+    ok(zuBreit.length === 0, v + ': Titel „' + b.kopf.titel + '“ (' + titelBreite + ' px) passt in ' + grenzen.map(([n2, w]) => n2 + ' ' + w).join(', ') + (zuBreit.length ? ': zu breit in ' + zuBreit.map(([n2]) => n2).join(', ') : ''));
+    // Tab-Ziel am Streifen des Steuers: „am Captain: “ + Ziel (ohne Taste), einzeilig
+    const tab = t['ziel.tab']; const streifen = 'am Captain: ' + api.ohneTaste(tab);
+    ok(messen(streifen) <= api.SLOTS.helm.w - 10, v + ': Tab-Ziel am Streifen des Steuers ungekürzt („' + streifen + '“ ' + messen(streifen) + ' px, höchstens ' + (api.SLOTS.helm.w - 10) + ')');
+  }
 });
 
 console.log('\ntest-training-captain: ' + (fails ? fails + ' FEHLER von ' + n : n + '/' + n + ' ok'));
