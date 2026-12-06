@@ -1162,7 +1162,8 @@ class Mission {
         if (sd && sd.on && sd.on[name]) this.withContext(sd, { mission: sid }, () => this.run(sd.on[name]));
       }
     } finally { this.ev = null; }
-    // allgemeine ODA-Kommentare
+    // allgemeine ODA-Kommentare (TRA-03 P1: ein Trainingsmodus mit Tabellenfeld odaKommentareAus spricht nur mit seinem Buch, z. B. kein „Brocken hatte Vorfahrt“ im Slalom)
+    if (Training.odaKommentareAus(g)) return;
     switch (name) {
       case 'consoleEnter': { if (CONSOLE_HELP[data.kind] && !Training.consoleHelpAus(g)) g.oda(CONSOLE_HELP[data.kind], 'console_' + data.kind); break; }
       case 'undocked': g.oda('Abgelegt! Sanft wie eine Feder. Eine ziemlich schwere Feder.', 'undocked'); break;

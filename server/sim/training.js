@@ -1,7 +1,7 @@
 'use strict';
 // TRA-01 A1: Rahmen der Trainingsmodi (Lobby-Modi training_fliegen, training_captain) nach dem Muster arena_forschung (UEB-01),
 // aber tabellengesteuert: ein neuer Modus ist ein Eintrag in TRAININGSMODI, kein neuer if-Zweig im Spielcode.
-//   TRAININGSMODI        Tabelle Modus -> { buch, ort, angedockt, consoleHelpAus, sprachwahl, abzeichen, startSchritt?, buchSprache?, bots?, konsole?, vorerkunden?, halter? }
+//   TRAININGSMODI        Tabelle Modus -> { buch, ort, angedockt, consoleHelpAus, sprachwahl, abzeichen, startSchritt?, buchSprache?, bots?, konsole?, vorerkunden?, halter?, brocken?, brockenSchaden?, punkte?, odaKommentareAus? }
 //                        TRA-01 E (Captain): buchSprache = Buch der Sprachvariante (Lobby-Option trainingSprache), bots = Rollen der Bots (vor dem Start angelegt, botsVorStart),
 //                        konsole = Konsole, an die sich der Mensch setzt, vorerkunden = { hex: [...], kanten: [[a, b], ...] } (Sprungvorerkundung, explore.vorerkunden),
 //                        halter = je Tick laufende Wächter aus training-captain.js (HALTER)
@@ -11,6 +11,13 @@
 //   laeuft(game)         Läuft gerade eine Trainingspartie (game.arena.training gesetzt)?
 //   buchFuer(game)       Id des laufenden Trainingsbuchs (Standardbuch oder Sprachvariante buchSprache)
 //   consoleHelpAus(game) Soll die ODA-Zeile CONSOLE_HELP (mission.js, consoleEnter) unterbleiben?
+//   odaKommentareAus(game) TRA-03 P1: Sollen die allgemeinen ODA-Kommentare (mission.js, onEvent: abgelegt, Brocken, Sprung bereit …) unterbleiben? Nur Modi, deren Buch selbst erklärt
+//   brockenFuerSzene(game, loc)  TRA-03 P1 Hook von space.enterScene: feste Brockenliste (Kopie) des aktuellen Satzes für den Ort, wenn der Modus dafür einen Tabelleneintrag hat; sonst null (Spiel baut wie bisher)
+//   brockenSchaden(game)  TRA-03 P1: Tabellenfeld brockenSchaden ('schild': ein Brocken kostet nur Schild, kein Systemschaden; space.js Brocken-Callback) | null
+//   brockenSetzen(game, satz)    TRA-03 P1 Buchaktion training_brocken: Satz der Partie merken, am Ort sofort setzen (wartet, bis das Schiff nicht im Weg liegt), Schilde voll, Erkennungsstand der Sätze vergessen
+//   satzDaten(game, satz?)  TRA-03 P1: Daten des Satzes (Standard: der aktuelle) für den Ort des Schiffs | null
+//   routeSteht(game, ziel)  TRA-03 P1 Prüfung training_route: eine Schnellsprung-Route (game.reisePlan, selectDest) zum Ort ziel steht
+//   uebungAusloesen(game, id, x, y, eta)  TRA-03 P1: bewegter Übungsbrocken id bekommt die Phase, in der er nach eta s in (x, y) steht (Auslöser der Erkennung, nur Tabelleneinträge mit Bahn b)
 //   botsVorStart(game)   TRA-01 E: Aufruf am Anfang von startGame (Lobby-Phase), Rückgabe false = Start abgelehnt (refuseStart). Trainingsmodi sind Ein-Spieler-Modi: mehr als ein Mensch -> abgelehnt;
 //                        sonst alle Lobby-Bots räumen und die Bots des Modus (Tabellenfeld bots) in fester Reihenfolge neu anlegen (Fliegen: keine). Anderer Modus oder gewählter Weltstand: ohne Wirkung, true
 //   direktStart(game, p, msg)  TRA-02: Start aus der Trainings-Unterseite ohne Lobby-Phase
@@ -30,6 +37,9 @@
 // Neues Buch eintragen: Datei content/regiebuecher/<buch>.regiebuch.json mit kopf.art 'intern', in TRAININGSMODI unter buch nennen.
 // game.arena.training = { modus, sprache, start, versuch, verlustAb, gemeldet, erfolgAb, abzeichenVersuch, erreicht, erk, repariere, uebung, uebungOrt }; Lobby-Option trainingSprache (nur Captain) landet in sprache.
 // Tabellenfelder (optional): vorerkunden { hexe: [Hex…], kanten: [Kanten-Id…] } und reise { feindChance, neutralChance, … } (TRA-01 D, Fliegen; Captain nutzt dieselben Felder).
+//   TRA-03 P1 (Fliegen): brocken { <ort>: { <satz>: { brocken: [{ id, x, y, r, b? }], tore?: [[idA, idB]…], uebung?: id, start: { x, y } } } } feste Brockensätze (slalom: Tore = Paare, ausweichen: ein Übungsbrocken, b = Bahn nach shared/drift.js),
+//   brockenSchaden 'schild', punkte { <ort>: { <name>: { x, y } } } (Zahlen für die Texte), odaKommentareAus true. Der Satz der Partie steht in game.arena.training.brockenSatz ('keine' = leer, Standard und nach Neustart),
+//   brockenOffen = der Satz ist gewählt, aber noch nicht gesetzt (das Schiff liegt im Weg).
 //   erreicht = Set der erkannten Ziel-Ids, erk = Ausgangslage des letzten Ticks, repariere = befohlene Reparaturen (alles training-erkennung.js), uebung = Übungsziele (training-captain.js); kein Snapshot-Feld.
 const Erkennung = require('./training-erkennung.js');
 const Crew = require('./crew.js');
@@ -42,7 +52,26 @@ const FERTIG_FLAG = 'trainingFertig';   // Buchflag (erwartet im Buch): gesetzt 
 const TRAININGSMODI = {
   training_fliegen: { buch: 'tra_fliegen', ort: 'hafen', angedockt: true, consoleHelpAus: true, sprachwahl: false, abzeichen: 'fliegen',
     vorerkunden: { hexe: ['0206', '0306', '0406', '0405', '0207'], kanten: ['0206-0306', '0306-0406', '0306-0405', '0206-0207'] },   // Faltsprung der Übung hafen <-> vaelen (0207, ruhig: Händler, keine Brocken), Schnellsprung hafen -> b7 über splitter (nur Zwischenhalt) und zurück: erkundete Hexe, bekannte Bojen
-    reise: { feindChance: 0, neutralChance: 0, neutralPlus: 0, neutralMax: 0 } },   // kein Abfangen im Schnellsprung: Fliegen ist gegnerfrei
+    reise: { feindChance: 0, neutralChance: 0, neutralPlus: 0, neutralMax: 0 },   // kein Abfangen im Schnellsprung: Fliegen ist gegnerfrei
+    // TRA-03 P1: feste Brocken im Hafen (Szene 2000 x 1400, Station (520,700), Liegeplatz (700,700), Ankunft (1650,860), Sprungpunkte Kesh (1000,180), Splittergürtel (1844,213), Vaelen (1000,1220), Ring 250).
+    // Slalom: fünf Tore (je zwei Brocken senkrecht zur Flugrichtung) von Ost nach West, das Ende (x 1220) liegt über 600 px von der Station und blickt zum Liegeplatz. Ausweichen: ein Übungsbrocken 380 px hinter der Startlinie.
+    brocken: { hafen: {
+      slalom: { start: { x: 1880, y: 620 }, tore: [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8'], ['s9', 's10']], brocken: [
+          { id: "s1", x: 1725, y: 482, r: 28 },
+          { id: "s2", x: 1725, y: 762, r: 32 },
+          { id: "s3", x: 1575, y: 516, r: 34 },
+          { id: "s4", x: 1575, y: 796, r: 26 },
+          { id: "s5", x: 1425, y: 440, r: 30 },
+          { id: "s6", x: 1425, y: 720, r: 30 },
+          { id: "s7", x: 1275, y: 524, r: 26 },
+          { id: "s8", x: 1275, y: 804, r: 34 },
+          { id: "s9", x: 1125, y: 438, r: 32 },
+          { id: "s10", x: 1125, y: 718, r: 28 } ] },
+      ausweichen: { start: { x: 1100, y: 700 }, uebung: 'u1', brocken: [{ id: 'u1', x: 1480, y: 700, r: 40, b: [1571, 40, 170, 0, 600] }] },
+    } },
+    brockenSchaden: 'schild',   // ein Brocken kostet nur Schild (Rückstoß bleibt), keine Hülle, kein Systemschaden
+    punkte: { hafen: { stopp: { x: 1150, y: 860 }, slalom: { x: 1880, y: 620 }, ausweichen: { x: 1100, y: 700 } } },
+    odaKommentareAus: true },   // das Buch erklärt selbst: keine allgemeinen ODA-Kommentare
   training_captain: { buch: 'tra_captain', buchSprache: 'tra_captain_sprache', ort: 'hafen', angedockt: true, consoleHelpAus: true, sprachwahl: true, abzeichen: 'captain',
     bots: ['navigation', 'ops', 'technik'], konsole: 'captain', halter: ['feuersperre', 'uebungsziele', 'reiseruhe', 'sicherheitsstopp', 'reparaturnachlegen'],
     // Saumraum: hafen (0206) -> splitter (0306) -> b7 (0406), wrack (0405), vaelen (0207): Schnellsprung braucht erkundete Hexe und bekannte Bojen (E0 F4)
@@ -65,6 +94,81 @@ function def(game) { const T = stand(game); return T ? TRAININGSMODI[T.modus] : 
 // Buch der laufenden Partie: die Sprachvariante, wenn der Modus eines hat und trainingSprache gewählt war, sonst das Standardbuch
 function buchFuer(game) { const d = def(game); return game.arena.training.sprache && d.buchSprache ? d.buchSprache : d.buch; }
 function consoleHelpAus(game) { const d = def(game); return !!(d && d.consoleHelpAus); }
+function odaKommentareAus(game) { const d = def(game); return !!(d && d.odaKommentareAus); }   // TRA-03 P1 (mission.js onEvent)
+function brockenSchaden(game) { const d = def(game); return d && d.brockenSchaden || null; }   // TRA-03 P1 (space.js Brocken-Callback)
+
+// ---------- TRA-03 P1: feste Brockensätze ----------
+const SATZ_KEINE = 'keine';
+const BROCKEN_MARGE = 40;   // px: ein Satz wird erst gesetzt, wenn kein Brocken (bei Bahn: seine Strecke) näher als r + Schiffsradius + Marge am Schiff liegt
+function satzName(game) { const T = stand(game); return T && T.brockenSatz || SATZ_KEINE; }
+function idSeed(id) { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100000; return h; }
+function brockenKopie(liste) { return liste.map((a) => { const k = { id: a.id, x: a.x, y: a.y, r: a.r, seed: idSeed(a.id) }; if (a.b) k.b = a.b.slice(); return k; }); }
+// Satzname aller Modi und Orte der Tabelle (Prüfung der Buchparameter, training_brocken)
+function satzNamen() {
+  const out = new Set([SATZ_KEINE]);
+  for (const d of Object.values(TRAININGSMODI)) for (const o of Object.values(d.brocken || {})) for (const k of Object.keys(o)) out.add(k);
+  return [...out];
+}
+function satzDaten(game, satz) {
+  const d = def(game); const o = d && d.brocken && d.brocken[game.ship.scene];
+  const name = satz || satzName(game); const s = o && o[name];
+  return s ? Object.assign({ ort: game.ship.scene, name }, s) : null;
+}
+// Hook von space.enterScene: Liste (Kopie) des aktuellen Satzes für Orte mit Tabelleneintrag ('keine' = leer), sonst null
+function brockenFuerSzene(game, loc) {
+  if (!laeuft(game)) return null;
+  const o = def(game).brocken && def(game).brocken[loc.id];
+  if (!o) return null;
+  stand(game).brockenOffen = false;   // die Szene entsteht neu: der gewählte Satz steht jetzt vollständig
+  const s = o[satzName(game)];
+  return s ? brockenKopie(s.brocken) : [];
+}
+function imWeg(game, a) {
+  const Drift = require('../../shared/drift.js'); const ship = game.ship;
+  const min = a.r + game.C.flight.radius + BROCKEN_MARGE;
+  return (a.b ? Drift.punktStrecke(ship.x, ship.y, Drift.strecke(a)) : Math.hypot(ship.x - a.x, ship.y - a.y)) < min;
+}
+// Satz am Ort des Schiffs setzen, sobald das Schiff keinem seiner Brocken im Weg liegt (sonst bleibt brockenOffen gesetzt, update versucht es jeden Tick wieder)
+function brockenAnwenden(game) {
+  const T = stand(game); if (!T || !T.brockenOffen) return false;
+  const d = def(game); const o = d.brocken && d.brocken[game.ship.scene];
+  if (!o) { T.brockenOffen = false; return false; }   // Ort ohne Tabelleneintrag: der Satz gilt ab dem nächsten Betreten
+  const s = o[satzName(game)]; const roh = s ? s.brocken : [];
+  if (roh.some((a) => imWeg(game, a))) return false;
+  game.space.asteroids = brockenKopie(roh); game.asteroidsDirty = true;
+  game.ship.asteroidImmune = {};
+  T.brockenOffen = false;
+  return true;
+}
+function schildeFuellen(game) {
+  const ship = game.ship;
+  ship.shields.current = ship.shields.alloc.slice();
+  require('../../shared/schilde.js').pause.loeschen(ship.shields);
+}
+// Buchaktion training_brocken: Satz merken, setzen, Schilde voll, Erkennung der Sätze vergessen. Idempotent
+function brockenSetzen(game, satz) {
+  const T = stand(game); if (!T) return false;
+  T.brockenSatz = satz; T.brockenOffen = true;
+  Erkennung.saetzeVergessen(game);
+  schildeFuellen(game);
+  brockenAnwenden(game);
+  return true;
+}
+// Der bewegte Übungsbrocken id steht nach eta s in (x, y) (Punkt der Bahn, der der Zielstelle am nächsten liegt, innerhalb 90 % der Amplitude); er kommt dort in +Bahnrichtung an, bei richtung -1 in der Gegenrichtung
+function uebungAusloesen(game, id, x, y, eta, richtung) {
+  const list = game.space.asteroids; const a = list.find((o) => o.id === id);
+  if (!a || !a.b) return false;
+  const b = a.b; const dir = b[0] / 1000; const amp = Math.max(1, b[2]); const w = b[1] / amp;
+  const sig = Math.max(-0.9 * amp, Math.min(0.9 * amp, (x - a.x) * Math.cos(dir) + (y - a.y) * Math.sin(dir)));
+  let arg = Math.asin(sig / amp); if (richtung < 0) arg = Math.PI - arg;
+  let ph = arg - w * (game.time + eta);
+  ph = ((ph + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  game.space.asteroids = list.map((o) => (o === a ? Object.assign({}, o, { b: [b[0], b[1], b[2], Math.round(ph * 1000), b[4]] }) : o));   // neue Liste: Drift.jetzt merkt sich je Liste
+  game.asteroidsDirty = true;
+  return true;
+}
+// Prüfung training_route: Schnellsprung-Route zum Ort ziel steht (selectDest legt game.reisePlan { ziel, hops } an)
+function routeSteht(game, ziel) { const p = game.reisePlan; return !!(p && p.ziel === ziel && Array.isArray(p.hops) && p.hops.length > 0); }
 
 // Der Ausgangszustand der Szene, eine Funktion für Start und Neustart (wiederholbar)
 function ausgangszustand(game) {
@@ -190,7 +294,7 @@ function spracheVorStartPruefen(game, opt) {
 function start(game, kind) {
   const d = TRAININGSMODI[kind];
   const sprache = !!(d.sprachwahl && game.lobbyOpts && game.lobbyOpts.trainingSprache === true);
-  game.arena = { kind, training: { modus: kind, sprache, start: game.time, versuch: 1, verlustAb: null, gemeldet: false, erfolgAb: null, abzeichenVersuch: 0 } };
+  game.arena = { kind, training: { modus: kind, sprache, start: game.time, versuch: 1, verlustAb: null, gemeldet: false, erfolgAb: null, abzeichenVersuch: 0, brockenSatz: SATZ_KEINE, brockenOffen: false } };
   reiseWerteSetzen(game);
   ausgangszustand(game);
   Erkennung.zuruecksetzen(game);   // nach dem Ausgangszustand: was beim Herrichten der Szene geschah, zählt nicht
@@ -208,6 +312,7 @@ function buchflagsZuruecksetzen(game) {
 
 function neustart(game) {
   const T = stand(game);
+  T.brockenSatz = SATZ_KEINE; T.brockenOffen = false;   // TRA-03 P1: vor enterScene (ausgangszustand): die Szene beginnt ohne Brocken
   if (def(game).bots) Captain().neuAufsetzen(game);   // TRA-01 E: Übungsziele weg, Absicht der Bots zurück (die Bots bleiben)
   ausgangszustand(game);
   T.versuch++; T.verlustAb = null; T.gemeldet = false; T.erfolgAb = null;
@@ -256,6 +361,7 @@ function halten(game, d) {
 function update(game) {
   const T = stand(game);
   if (!T || game.phase !== 'play') return;
+  if (T.brockenOffen) brockenAnwenden(game);   // TRA-03 P1: gewählter Satz wartet, bis das Schiff nicht im Weg liegt
   const m = game.mission; const d = TRAININGSMODI[T.modus]; const buch = buchFuer(game);
   const ms = m.missions[buch];
   if (ms && ms.state === 'done') {
@@ -273,4 +379,4 @@ function update(game) {
   if (m.activeId === buch && m.flags[FERTIG_FLAG] === true) { m.completeMission('erfolg'); szeneDurch(game); }
 }
 
-module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, buchFuer, botsVorStart, direktStart, debugFlagSetzen, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };
+module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, odaKommentareAus, brockenFuerSzene, brockenSchaden, brockenSetzen, satzDaten, satzNamen, routeSteht, uebungAusloesen, buchFuer, botsVorStart, direktStart, debugFlagSetzen, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };

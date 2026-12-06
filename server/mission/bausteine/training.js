@@ -5,6 +5,10 @@
 //   training_sprungziel { ziel }   Aktion (intern): der Modus setzt das Sprungziel (Ort-Id; liegt es nicht nebenan, legt selectDest die Schnellsprung-Route an); zählt nicht als sprungziel_gewaehlt
 //   training_aktion { name }     Aktion (intern): benannte Aktion des Trainingsmodus (server/sim/training-captain.js AKTIONEN: uebungsziele, uebungsziele_weg, schaeden)
 //   training_vergessen { praefix } Aktion (intern): Ziele mit diesem Präfix zurücknehmen (der Schritt verlangt die Handlung frisch, training-erkennung.js vergessen)
+//   training_brocken { satz }      Aktion (intern, TRA-03 P1): Brockensatz der Partie wählen (slalom | ausweichen | keine; Tabellenfeld brocken des Modus), am Ort sofort setzen (wartet, bis das Schiff nicht im Weg liegt),
+//                                  Schilde voll, Ziele slalom/slalom_tor/ausgewichen/vorbeigeflogen/brocken_treffer vergessen. Idempotent
+//   training_route { ziel }        Prüfung (intern, TRA-03 P1): eine Schnellsprung-Route zum Ort ziel steht (game.reisePlan, wie selectDest sie anlegt)
+//   (training_marke entfällt: die Captain-Marke ist im Hauptschirm-Visier nicht sichtbar, Bericht TRA-03 P1 M3)
 const E = () => require('../../sim/training-erkennung.js');
 const T = () => require('../../sim/training.js');
 
@@ -28,4 +32,13 @@ module.exports = (Registry) => {
     beschreibung: 'Trainingsziele mit diesem Präfix zurücknehmen (z. B. bot_befehl:ops.feuer_halt): der Schritt verlangt die Handlung frisch',
     params: { praefix: { typ: 'string', pflicht: true } },
     run: (m, a) => { E().vergessen(m.game, a.praefix); } });
+  Registry.define({ id: 'training_brocken', art: 'aktion', intern: true,
+    beschreibung: 'Der Trainingsmodus setzt den festen Brockensatz (slalom, ausweichen oder keine), füllt die Schilde und vergisst die Ziele der Sätze (TRA-03 P1)',
+    params: { satz: { typ: 'string', pflicht: true } },
+    argsPruefen: (args) => (T().satzNamen().includes(args.satz) ? [] : [{ code: 'PARAM-WERT', text: `kennt den Brockensatz '${args.satz}' nicht (Tabellenfeld brocken in server/sim/training.js: ${T().satzNamen().join(', ')})` }]),
+    run: (m, a) => { T().brockenSetzen(m.game, a.satz); } });
+  Registry.define({ id: 'training_route', art: 'pruefung', intern: true,
+    beschreibung: 'Eine Schnellsprung-Route zum Ort ziel steht (selectDest hat sie angelegt, noch nicht verfallen)',
+    params: { ziel: { typ: 'loc', pflicht: true } },
+    test: (m, a) => T().routeSteht(m.game, a.ziel) });
 };

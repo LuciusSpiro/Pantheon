@@ -81,6 +81,17 @@ function resolveHit(game, sector, dmg, opts) {
   systemTrefferOhneSchild(game, out, sector, o);
   return out;
 }
+// TRA-03 P1: Treffer, der nur den Schild des Sektors kostet (Brocken im Training): min(Schild, Schaden) ab, Regenerationspause wie jeder Treffer, nie ein Systemweg.
+// Rückgabe wie resolveHit: { absorbed, rest 0, systems [], shield: Schild vor dem Treffer, empThrough false }
+function schildTreffer(game, sector, dmg) {
+  const sh = game.ship.shields;
+  if (!Number.isInteger(sector) || sector < 0 || sector > 3) sector = 0;
+  Schilde.pause.treffer(sh, sector, game.time, game.C);
+  const s0 = Math.max(0, Number(sh.current[sector]) || 0);
+  const absorbed = r1(Math.min(s0, Math.max(0, Number(dmg) || 0)));
+  if (absorbed > 0) sh.current[sector] = Math.max(0, r1(s0 - absorbed));
+  return { absorbed, rest: 0, systems: [], shield: s0, empThrough: false };
+}
 // Systemtreffer ohne Schildschutz (SYS-03 B1): eine Stufe auf ein System der Zone (Durchschlag 'zone': Mitte), Feuer bei Stufenverlust.
 // t.wechsel: der Treffer hat den Zustand geändert; t.gezielt: Systemziel (C1b-1, nur mit Schalter). Sturm: Reparatursperre auch der Mitte bei Überlauf.
 function systemTrefferOhneSchild(game, out, sector, o) {
@@ -281,4 +292,4 @@ function update(game, dt) {
   updateReactorAuto(game);
 }
 
-module.exports = { resolveHit, direktTreffer, systemSchaden, rueckschlag, onSystemHit, update, escalateSnapshot, reactorAutoLeft, inCombat, busy, igniteNear, STAT_KEYS };
+module.exports = { resolveHit, schildTreffer, direktTreffer, systemSchaden, rueckschlag, onSystemHit, update, escalateSnapshot, reactorAutoLeft, inCombat, busy, igniteNear, STAT_KEYS };

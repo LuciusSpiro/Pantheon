@@ -42,6 +42,17 @@
 //   repariert[:<quelle>]            ein mit tech.reparieren befohlenes, beschädigtes System ist wieder heil (Befehl: nur der ok-Pfad, args.system; Eigenreparatur ohne Befehl zählt nicht); mit Quelle des Befehls
 //   sprung                          normaler Sprung (jumped ohne laufende Reise) – wer ihn befohlen hat, sagt bot_befehl:nav.sprung
 //   schnellsprung                   Reise (game.reise) mit mindestens SCHNELL_MIN_HOPS Hops ist ohne Abbruch am letzten Hop angekommen
+// TRA-03 P1 (Fliegen-Lektionen, feste Brockensätze aus training.js, Tabellenfeld brocken; nur ein Mensch am Steuer zählt, rein geometrisch):
+//   slalom                          alle Tore des Satzes slalom sind in Reihenfolge durchflogen
+//   slalom_tor:<n>                  das n-te Tor (1-basiert) ist durchflogen, nur in Reihenfolge: ein Tor ist die Strecke zwischen den Mittelpunkten seiner zwei Brocken, durchflogen = die Bahn des Schiffs
+//                                   kreuzt die Strecke (je Richtung). Wer ein Tor auslässt, dem zählen die Folgetore erst, wenn das ausgelassene durchflogen ist (kein Rückwirken)
+//   ausgewichen                     Satz ausweichen: Der Übungsbrocken (uebung) wird nach dem Auslöser mit Mindestabstand r + 36 passiert, ohne Ereignis asteroid seit dem Auslöser, mit Ereignis ausweichen
+//                                   (Rolle eines Menschen) zwischen Auslöser und Passage. Auslöser: das Schiff überfliegt die Startlinie (Senkrechte zur Achse start -> Brocken durch start) von hinten, in Fahrt (FAHRT_MIN)
+//                                   und höchstens AUSWEICH_QUER px neben der Achse; ein bewegter Brocken bekommt dabei die Phase, in der er die Bahn des Schiffs kreuzt (training.uebungAusloesen)
+//   vorbeigeflogen                  dieselbe Passage ohne Rolle und ohne Treffer (Ruder allein)
+//   brocken_treffer                 Ereignis asteroid, während ein Mensch fliegt (der Hinweis nach einem Treffer; Tabelle brockenSchaden hält den Treffer harmlos)
+//   Der Ausweichversuch schärft sich selbst wieder: nach Treffer, Vorbeiflug oder Zeitüberschreitung, sobald die Rollen-Abklingzeit (ship.dodgeCd) vorbei ist und das Schiff hinter der Startlinie
+//   oder hinter dem Brocken liegt. Die Buchaktion training_brocken (Satzwechsel) vergisst alle diese Ziele (saetzeVergessen).
 // vergessen(game, praefix) nimmt Ziele wieder zurück (Buchaktion training_vergessen): ein Schritt kann damit eine frische Handlung verlangen (z. B. Feuer halt NACH Feuer frei).
 const Crew = require('./crew.js');
 
@@ -51,12 +62,15 @@ const STEHT_MAX = 2;         // px/s: darunter steht es
 const KURS_MIN_STRECKE = 150;   // px: Obergrenze der Strecke, die das Schiff nach dem Kursbefehl gefahren sein muss, bevor „Marke erreicht“ gilt (eine Marke weit weg soll wirklich angeflogen werden); liegt die Marke näher, genügt die Strecke bis zum Anflug-Radius (kursStrecke), sonst Sackgasse
 const ANFLUG_R = 220;        // px: nav.kurs auf die Captain-Marke gilt als angekommen (der Bot hält ab 200 px, navziel.js ankunft: Objekt 200)
 const SCHNELL_MIN_HOPS = 2;  // ein Schnellsprung über einen einzelnen Hop ist ein normaler Sprung
+const AUSWEICH_QUER = 150;   // px: höchstens so weit neben der Achse start -> Übungsbrocken löst die Startlinie aus
+const AUSWEICH_MAX_S = 40;   // s: nach dem Auslöser ohne Passage gilt der Versuch als abgelaufen
+const SCHIFF_R = 36;         // px: Schiffsradius (C.flight.radius)
 const BOT_ID = /^b[0-3]$/;
 const FLAG_PRAEFIX = 'ziel_';
 
 const FESTE_ZIELE = ['tempo_hoch', 'tempo_runter', 'ruder', 'ruder_backbord', 'ruder_steuerbord', 'in_fahrt', 'gestoppt', 'allstopp', 'ausweichen',
   'ausweichen_links', 'ausweichen_rechts', 'sprungziel_gewaehlt', 'sprungpunkt', 'andocken', 'ablegen', 'marker', 'tab_wechsel', 'bot_befehl',
-  'bot_name', 'bot_gespraech', 'abschuss', 'marke_erreicht', 'repariert', 'sprung', 'schnellsprung'];
+  'bot_name', 'bot_gespraech', 'abschuss', 'marke_erreicht', 'repariert', 'sprung', 'schnellsprung', 'slalom', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer'];
 const QUELLEN = ['menu', 'taste', 'text', 'sprache'];
 
 const lazy = (p) => { let m = null; return () => m || (m = require(p)); };
@@ -66,6 +80,8 @@ const Annahme = lazy('../bots/annahme.js');
 const Protocol = lazy('../../shared/protocol.js');
 const Sektoren = lazy('../../shared/sektoren.js');
 const CaptainZiel = lazy('./captainziel.js');
+const Training = lazy('./training.js');   // TRA-03 P1: Brockensätze (satzDaten), Phase des Übungsbrockens
+const Drift = lazy('../../shared/drift.js');
 const { dist } = require('../util.js');
 
 function stand(game) { const T = game && game.arena && game.arena.training; return T && T.erreicht instanceof Set ? T : null; }
@@ -77,6 +93,7 @@ function istZielId(id) {
   if (FESTE_ZIELE.includes(id)) return true;
   const kreis = Protocol().STATION_KREIS; const konsolen = Protocol().CONSOLES;
   let m;
+  if ((m = /^slalom_tor:([1-9][0-9]*)$/.exec(id))) return Number(m[1]) <= MAX_TORE;
   if ((m = /^konsole:([a-z]+)$/.exec(id))) return konsolen.includes(m[1]);
   if ((m = /^tab:([a-z]+)$/.exec(id))) return kreis.includes(m[1]);
   if ((m = /^bot_quelle:([a-z]+)$/.exec(id))) return QUELLEN.includes(m[1]);
@@ -87,9 +104,10 @@ function istZielId(id) {
   return false;
 }
 
+const MAX_TORE = 9;   // slalom_tor:<n>: Obergrenze der Torzahl eines Satzes (Prüfung der Buchparameter)
 function zuruecksetzen(game) {
   const T = game && game.arena && game.arena.training; if (!T) return;
-  T.erreicht = new Set(); T.erk = null; T.repariere = []; T.kursFahrt = false; T.kursStart = null;
+  T.erreicht = new Set(); T.erk = null; T.repariere = []; T.kursFahrt = false; T.kursStart = null; T.slalomNext = 0; T.ausw = null;
   const flags = game.mission && game.mission.flags;
   if (flags) for (const k of Object.keys(flags)) if (k.startsWith(FLAG_PRAEFIX)) delete flags[k];
 }
@@ -98,6 +116,14 @@ function vergessen(game, praefix) {
   const T = stand(game); if (!T) return 0;
   let n = 0;
   for (const id of [...T.erreicht]) if (id === praefix || id.startsWith(praefix + ':')) { T.erreicht.delete(id); n++; if (game.mission && game.mission.flags) delete game.mission.flags[flagName(id)]; }
+  return n;
+}
+// TRA-03 P1: Ziele und innerer Zustand der Brockensätze zurücknehmen (Buchaktion training_brocken über training.brockenSetzen)
+function saetzeVergessen(game) {
+  const T = stand(game); if (!T) return 0;
+  let n = 0;
+  for (const p of ['slalom', 'slalom_tor', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer']) n += vergessen(game, p);
+  T.slalomNext = 0; T.ausw = null;
   return n;
 }
 function erreicht(game, id) { const T = stand(game); return !!T && T.erreicht.has(id); }
@@ -137,6 +163,7 @@ function lesen(game) {
     marker: !!(ship.markers && ship.markers.captain), stationen,
     fliegt: menschFliegt(game), kapitaen: menschAn(game, 'captain'), auto: game._jumpAuto === true,
     markerPos: ship.markers && ship.markers.captain || null, reise: reiseLesen(game),
+    x: Number(ship.x) || 0, y: Number(ship.y) || 0, vx: Number(ship.vx) || 0, vy: Number(ship.vy) || 0, dodgeCd: Number(ship.dodgeCd) || 0,
   };
 }
 
@@ -191,6 +218,77 @@ function pruefeAnflug(game, s) {
 function pruefeReise(game, s, v) {
   if (v && v.reise && !s.reise && v.reise.n >= SCHNELL_MIN_HOPS && !v.reise.abbruch && v.reise.ziel && s.scene === v.reise.ziel) markieren(game, 'schnellsprung');
 }
+// ---------- TRA-03 P1: Slalom und Ausweichen (Geometrie, keine neuen Zustände im Spiel; Zustand nur im Trainingsstand T.slalomNext, T.ausw) ----------
+const brockenVon = (game, id) => (game.space.asteroids || []).find((a) => a.id === id) || null;
+// Die Strecke p -> q kreuzt die Strecke a -> b (Kreuzung innerhalb der Lücke)?
+function kreuzt(p, q, a, b) {
+  const ex = b.x - a.x, ey = b.y - a.y;
+  const d1 = ex * (p.y - a.y) - ey * (p.x - a.x); const d2 = ex * (q.y - a.y) - ey * (q.x - a.x);
+  if (d1 === d2 || (d1 > 0 && d2 > 0) || (d1 < 0 && d2 < 0)) return false;
+  const t = d1 / (d1 - d2);   // Anteil auf p -> q
+  const sx = p.x + (q.x - p.x) * t, sy = p.y + (q.y - p.y) * t;
+  const u = ((sx - a.x) * ex + (sy - a.y) * ey) / (ex * ex + ey * ey);
+  return u >= 0 && u <= 1;
+}
+function pruefeSlalom(game, s, v) {
+  const T = stand(game); const sd = Training().satzDaten(game);   // der Satz der Partie am Ort
+  if (!sd || sd.name !== 'slalom' || !sd.tore || !v || !s.fliegt || s.docked || v.docked || v.scene !== s.scene) return;
+  const k = T.slalomNext || 0;
+  if (k >= sd.tore.length) return;
+  const a = brockenVon(game, sd.tore[k][0]); const b = brockenVon(game, sd.tore[k][1]);
+  if (!a || !b || !kreuzt(v, s, a, b)) return;
+  T.slalomNext = k + 1;
+  markieren(game, 'slalom_tor:' + (k + 1));
+  if (T.slalomNext >= sd.tore.length) markieren(game, 'slalom');
+}
+// Lage zur Achse start -> Übungsbrocken: lang = Strecke ab Startlinie in Richtung Brocken, quer = seitlicher Abstand
+function ausweichLage(sd, x, y) {
+  const u = sd.brocken.find((a) => a.id === sd.uebung);
+  const ax = u.x - sd.start.x, ay = u.y - sd.start.y; const l = Math.hypot(ax, ay) || 1;
+  const ux = ax / l, uy = ay / l;
+  return { u, ux, uy, lang: (x - sd.start.x) * ux + (y - sd.start.y) * uy, quer: -(x - sd.start.x) * uy + (y - sd.start.y) * ux };
+}
+function ausweichAusloesen(game, sd, s, A) {
+  const L = ausweichLage(sd, s.x, s.y); const a = L.u;
+  A.z = 'laeuft'; A.t0 = game.time; A.min = Infinity; A.rolle = false; A.treffer = false; A.n = (A.n || 0) + 1;
+  if (!a.b) return;
+  // Zeit, bis das Schiff mit seiner jetzigen Geschwindigkeit die Bahn des Brockens kreuzt (Schnitt Fahrtgerade und Bahngerade), sonst Strecke zur Achse
+  const sp = Math.hypot(s.vx, s.vy) || 1; const dir = a.b[0] / 1000; const dx = Math.cos(dir), dy = Math.sin(dir);
+  const det = s.vx * -dy - s.vy * -dx;
+  let tau = Math.hypot(a.x - s.x, a.y - s.y) / sp; let ziel = { x: a.x, y: a.y };
+  if (Math.abs(det) > 1e-6) {
+    const rx = a.x - s.x, ry = a.y - s.y;
+    const t = (rx * -dy - ry * -dx) / det;
+    if (t > 0.5) { tau = t; ziel = { x: s.x + s.vx * t, y: s.y + s.vy * t }; }
+  }
+  Training().uebungAusloesen(game, a.id, ziel.x, ziel.y, Math.min(20, tau), A.n % 2 ? 1 : -1);
+}
+function pruefeAusweichen(game, s, v) {
+  const T = stand(game); const sd = Training().satzDaten(game);
+  if (!sd || sd.name !== 'ausweichen' || !sd.uebung) { T.ausw = null; return; }
+  if (erreicht(game, 'ausgewichen')) return;
+  const A = T.ausw || (T.ausw = { z: 'bereit', n: 0 });
+  const L = ausweichLage(sd, s.x, s.y); const a = L.u;
+  const grenze = a.r + SCHIFF_R;
+  if (A.z === 'bereit') {
+    if (v && s.fliegt && !s.docked && !v.docked && v.scene === s.scene && A.lang < 0 && L.lang >= 0 && Math.hypot(s.vx, s.vy) >= FAHRT_MIN && Math.abs(L.quer) <= AUSWEICH_QUER) ausweichAusloesen(game, sd, s, A);
+  } else if (A.z === 'laeuft') {
+    const j = brockenVon(game, a.id); const now = (Drift().jetzt(game.space.asteroids, game.time).find((o) => o.id === a.id)) || j;
+    const lang = (s.x - now.x) * L.ux + (s.y - now.y) * L.uy;
+    A.min = Math.min(A.min, Math.hypot(s.x - now.x, s.y - now.y));
+    if (A.treffer) A.z = 'sperre';
+    else if (lang > grenze + 8) {   // passiert
+      if (A.min >= grenze - 0.01 && A.rolle) { markieren(game, 'ausgewichen'); A.z = 'fertig'; }
+      else { if (A.min >= grenze - 0.01) markieren(game, 'vorbeigeflogen'); A.z = 'sperre'; }
+    } else if (L.lang < -40) A.z = 'bereit';   // zurück hinter die Startlinie: kein Versuch
+    else if (game.time - A.t0 > AUSWEICH_MAX_S) A.z = 'sperre';
+  } else if (A.z === 'sperre') {
+    const j = brockenVon(game, a.id);
+    const lang = j ? (s.x - j.x) * L.ux + (s.y - j.y) * L.uy : 0;
+    if (s.dodgeCd <= 0 && (L.lang < 0 || lang > grenze + 8)) A.z = 'bereit';
+  }
+  A.lang = L.lang;   // Seite der Startlinie im letzten Tick
+}
 function pruefeReparatur(game) {
   const T = stand(game); const sys = game.ship.systems || {};
   T.repariere = T.repariere.filter((r) => {
@@ -213,6 +311,8 @@ function update(game) {
   pruefeTab(game, s, v);
   pruefeAnflug(game, s);
   pruefeReise(game, s, v);
+  pruefeSlalom(game, s, v);
+  pruefeAusweichen(game, s, v);
   pruefeReparatur(game);
 }
 
@@ -246,6 +346,7 @@ const EREIGNIS = {
   allstopp(game, d) { if (istMensch(d.p)) markieren(game, 'allstopp'); },
   ausweichen(game, d) {
     if (!istMensch(d.p)) return;
+    const A = stand(game).ausw; if (A && A.z === 'laeuft') A.rolle = true;   // TRA-03 P1: Rolle im Intervall Auslöser .. Passage
     markieren(game, 'ausweichen');
     if (d.richtung === 'links' || d.richtung === 'rechts') markieren(game, 'ausweichen_' + d.richtung);
   },
@@ -262,6 +363,11 @@ const EREIGNIS = {
   },
   botGespraech(game, d) { if (istMensch(d.p)) markieren(game, 'bot_gespraech'); },
   jumped(game) { if (!game.reise) markieren(game, 'sprung'); },
+  asteroid(game) {   // TRA-03 P1: Brockentreffer der Lerche, während ein Mensch fliegt
+    if (!menschFliegt(game)) return;
+    markieren(game, 'brocken_treffer');
+    const A = stand(game).ausw; if (A && A.z === 'laeuft') A.treffer = true;
+  },
   enemyKilled(game, d) { if (d.enemy && d.enemy.tag === 'training') markieren(game, 'abschuss'); },
 };
 function ereignis(game, name, data) {
@@ -269,4 +375,4 @@ function ereignis(game, name, data) {
   try { EREIGNIS[name](game, data || {}); } catch (e) { game.countError('training-erkennung', e); }
 }
 
-module.exports = { RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, kursStrecke, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, erreicht, ziele, update, ereignis };
+module.exports = { RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, kursStrecke, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, saetzeVergessen, erreicht, ziele, update, ereignis };

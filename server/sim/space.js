@@ -47,6 +47,9 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const EPS = 1e-6;   // Gleitkomma-Rest bei Gegner-HP/-Schilden
 const GEGNER_GESCHOSSE = ['enemy', 'emp', 'sperrfeuer', 'sturm', 'etorpedo', 'estreu'];   // Geschosse der Gegner (PAN-01 C: Sturmnadeln, Torpedo, Granate)
 
+let trainingMod = null;   // lazy: training.js bindet space.js erst beim Gebrauch (TRA-03 P1: Brocken-Hook und Brockenschaden der Trainingsmodi, Tabellenfelder)
+const trainingApi = () => trainingMod || (trainingMod = require('./training.js'));
+
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 // ---------- M3a: Grunddaten (CONTRACT-M3 §4, §5) ----------
@@ -141,7 +144,7 @@ function enterScene(game, locId, opts) {
   sp.enemies = []; sp.projectiles = []; sp.beams = [];
   Zielsysteme.szeneAn(game, false);   // SUND-04a-1 A: der Szenenschalter gilt nur in der Szene, die ihn setzt
   sp.dockOk = dockOk; sp.dockHinweis = false;   // SUND-01 D: Andocken erlaubt? Hinweis „verweigert“ schon gezeigt?
-  sp.asteroids = opts && opts.drift ? makeDriftAsteroids(game, loc, postenB, dockB) : makeAsteroids(game, loc, postenB, dockB);   // W2 AP3b: bewegt nur auf Wunsch (Wellen All)
+  sp.asteroids = trainingApi().brockenFuerSzene(game, loc) || (opts && opts.drift ? makeDriftAsteroids(game, loc, postenB, dockB) : makeAsteroids(game, loc, postenB, dockB));   // W2 AP3b: bewegt nur auf Wunsch (Wellen All); TRA-03 P1: ein Trainingsmodus mit festem Brockensatz für den Ort ersetzt die Liste (sonst null)
   sp.salvage = [];
   sp.markers = [];
   Alarm.szeneBetreten(game);   // EK2: Alarm und Minen gelten je Szene
@@ -674,7 +677,9 @@ function updateFlight(game, dt) {
       ship.asteroidImmune[a.id] = game.time + C.flight.asteroidImmunity;
       brockenStats(game).lerche++;
       Tel.quelle(game, 'brocken', null);   // TEL-01 B1
-      shipHit(game, Physics.sectorOf(ship.x, ship.y, ship.angle, a.x, a.y), C.asteroid.damage, { brocken: true });
+      const sektor = Physics.sectorOf(ship.x, ship.y, ship.angle, a.x, a.y);
+      if (trainingApi().brockenSchaden(game) === 'schild') brockenSchildTreffer(game, sektor, C.asteroid.damage);   // TRA-03 P1: im Training nimmt nur der Schild den Treffer
+      else shipHit(game, sektor, C.asteroid.damage, { brocken: true });
       game.missionEvent('asteroid', {});
     }
   });
@@ -819,6 +824,18 @@ function shipHit(game, sector, dmg, opts) {
   }
   if (before > 0 && (sh.current[sector] || 0) <= 0) game.missionEvent('shieldDown', { sector });
   if (rest > 0) game.missionEvent('hullHit', { sector });   // Alias (SYS-01 A1b): ein Treffer, der den Schild durchbricht. Der Systemtreffer meldet 'systemHit' (damage.systemSchaden), der Frachtraum-Verlust hängt am Frachtraum-Modul dort.
+  return r;
+}
+
+// TRA-03 P1: Brocken im Training (Tabellenfeld brockenSchaden 'schild'): der Schildsektor nimmt den Treffer (damage.schildTreffer), darüber hinaus nichts.
+// Kein Systemweg, keine Hülle, kein Reaktor-/Notfallzähler. Ereignis 'hit' wie ein Schildtreffer; shield_hit nur, wenn der Schild etwas aufgefangen hat. Rückgabe: Ergebnis von schildTreffer
+function brockenSchildTreffer(game, sector, dmg) {
+  ensureM3(game);
+  game.stats.hits++;
+  const r = damageApi(game).schildTreffer(game, sector, dmg);
+  syncWeaponsAlias(game);
+  game.emit('hit', { sector, shield: true, dmg: r.absorbed > 0 ? dmg : 0, heavy: false, absorbed: r.absorbed });
+  if (r.absorbed > 0) game.emit('sfx', { name: 'shield_hit' });
   return r;
 }
 
