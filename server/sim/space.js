@@ -833,6 +833,7 @@ function brockenSchildTreffer(game, sector, dmg) {
   ensureM3(game);
   game.stats.hits++;
   const r = damageApi(game).schildTreffer(game, sector, dmg);
+  Tel.trefferLerche(game, sector, dmg, { brocken: true }, r);   // TEL-01 B1: wie im normalen Weg (verbraucht die Quelle brocken)
   syncWeaponsAlias(game);
   game.emit('hit', { sector, shield: true, dmg: r.absorbed > 0 ? dmg : 0, heavy: false, absorbed: r.absorbed });
   if (r.absorbed > 0) game.emit('sfx', { name: 'shield_hit' });

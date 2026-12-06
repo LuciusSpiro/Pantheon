@@ -17,7 +17,7 @@
 //   brockenSetzen(game, satz)    TRA-03 P1 Buchaktion training_brocken: Satz der Partie merken, am Ort sofort setzen (wartet, bis das Schiff nicht im Weg liegt), Schilde voll, Erkennungsstand der Sätze vergessen
 //   satzDaten(game, satz?)  TRA-03 P1: Daten des Satzes (Standard: der aktuelle) für den Ort des Schiffs | null
 //   routeSteht(game, ziel)  TRA-03 P1 Prüfung training_route: eine Schnellsprung-Route (game.reisePlan, selectDest) zum Ort ziel steht
-//   uebungAusloesen(game, id, x, y, eta)  TRA-03 P1: bewegter Übungsbrocken id bekommt die Phase, in der er nach eta s in (x, y) steht (Auslöser der Erkennung, nur Tabelleneinträge mit Bahn b)
+//   brockenWartet(game)  TRA-03 P1 Prüfung training_brocken_wartet: ein gesetzter Satz wartet noch darauf, dass das Schiff nicht mehr im Weg liegt (brockenOffen)
 //   botsVorStart(game)   TRA-01 E: Aufruf am Anfang von startGame (Lobby-Phase), Rückgabe false = Start abgelehnt (refuseStart). Trainingsmodi sind Ein-Spieler-Modi: mehr als ein Mensch -> abgelehnt;
 //                        sonst alle Lobby-Bots räumen und die Bots des Modus (Tabellenfeld bots) in fester Reihenfolge neu anlegen (Fliegen: keine). Anderer Modus oder gewählter Weltstand: ohne Wirkung, true
 //   direktStart(game, p, msg)  TRA-02: Start aus der Trainings-Unterseite ohne Lobby-Phase
@@ -54,7 +54,7 @@ const TRAININGSMODI = {
     vorerkunden: { hexe: ['0206', '0306', '0406', '0405', '0207'], kanten: ['0206-0306', '0306-0406', '0306-0405', '0206-0207'] },   // Faltsprung der Übung hafen <-> vaelen (0207, ruhig: Händler, keine Brocken), Schnellsprung hafen -> b7 über splitter (nur Zwischenhalt) und zurück: erkundete Hexe, bekannte Bojen
     reise: { feindChance: 0, neutralChance: 0, neutralPlus: 0, neutralMax: 0 },   // kein Abfangen im Schnellsprung: Fliegen ist gegnerfrei
     // TRA-03 P1: feste Brocken im Hafen (Szene 2000 x 1400, Station (520,700), Liegeplatz (700,700), Ankunft (1650,860), Sprungpunkte Kesh (1000,180), Splittergürtel (1844,213), Vaelen (1000,1220), Ring 250).
-    // Slalom: fünf Tore (je zwei Brocken senkrecht zur Flugrichtung) von Ost nach West, das Ende (x 1220) liegt über 600 px von der Station und blickt zum Liegeplatz. Ausweichen: ein Übungsbrocken 380 px hinter der Startlinie.
+    // Slalom: fünf Tore (je zwei Brocken senkrecht zur Flugrichtung) von Ost nach West, das Ende (x 1220) liegt über 600 px von der Station und blickt zum Liegeplatz. Ausweichen: ein Übungsbrocken pendelt auf der Flugachse (Bahn entlang der Achse, seine Lage ist eine stetige Funktion der Spielzeit und springt nie; die Erkennung setzt nie eine Phase).
     brocken: { hafen: {
       slalom: { start: { x: 1880, y: 620 }, tore: [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8'], ['s9', 's10']], brocken: [
           { id: "s1", x: 1725, y: 482, r: 28 },
@@ -67,7 +67,7 @@ const TRAININGSMODI = {
           { id: "s8", x: 1275, y: 804, r: 34 },
           { id: "s9", x: 1125, y: 438, r: 32 },
           { id: "s10", x: 1125, y: 718, r: 28 } ] },
-      ausweichen: { start: { x: 1100, y: 700 }, uebung: 'u1', brocken: [{ id: 'u1', x: 1480, y: 700, r: 40, b: [1571, 40, 170, 0, 600] }] },
+      ausweichen: { start: { x: 1100, y: 700 }, uebung: 'u1', brocken: [{ id: 'u1', x: 1430, y: 700, r: 40, b: [0, 40, 100, 0, 600] }] },
     } },
     brockenSchaden: 'schild',   // ein Brocken kostet nur Schild (Rückstoß bleibt), keine Hülle, kein Systemschaden
     punkte: { hafen: { stopp: { x: 1150, y: 860 }, slalom: { x: 1880, y: 620 }, ausweichen: { x: 1100, y: 700 } } },
@@ -154,19 +154,8 @@ function brockenSetzen(game, satz) {
   brockenAnwenden(game);
   return true;
 }
-// Der bewegte Übungsbrocken id steht nach eta s in (x, y) (Punkt der Bahn, der der Zielstelle am nächsten liegt, innerhalb 90 % der Amplitude); er kommt dort in +Bahnrichtung an, bei richtung -1 in der Gegenrichtung
-function uebungAusloesen(game, id, x, y, eta, richtung) {
-  const list = game.space.asteroids; const a = list.find((o) => o.id === id);
-  if (!a || !a.b) return false;
-  const b = a.b; const dir = b[0] / 1000; const amp = Math.max(1, b[2]); const w = b[1] / amp;
-  const sig = Math.max(-0.9 * amp, Math.min(0.9 * amp, (x - a.x) * Math.cos(dir) + (y - a.y) * Math.sin(dir)));
-  let arg = Math.asin(sig / amp); if (richtung < 0) arg = Math.PI - arg;
-  let ph = arg - w * (game.time + eta);
-  ph = ((ph + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-  game.space.asteroids = list.map((o) => (o === a ? Object.assign({}, o, { b: [b[0], b[1], b[2], Math.round(ph * 1000), b[4]] }) : o));   // neue Liste: Drift.jetzt merkt sich je Liste
-  game.asteroidsDirty = true;
-  return true;
-}
+// Prüfung training_brocken_wartet: der gewählte Satz ist noch nicht gesetzt, weil das Schiff einem seiner Brocken im Weg liegt (der Satz erscheint, sobald es weggeflogen ist)
+function brockenWartet(game) { const T = stand(game); return !!(T && T.brockenOffen); }
 // Prüfung training_route: Schnellsprung-Route zum Ort ziel steht (selectDest legt game.reisePlan { ziel, hops } an)
 function routeSteht(game, ziel) { const p = game.reisePlan; return !!(p && p.ziel === ziel && Array.isArray(p.hops) && p.hops.length > 0); }
 
@@ -379,4 +368,4 @@ function update(game) {
   if (m.activeId === buch && m.flags[FERTIG_FLAG] === true) { m.completeMission('erfolg'); szeneDurch(game); }
 }
 
-module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, odaKommentareAus, brockenFuerSzene, brockenSchaden, brockenSetzen, satzDaten, satzNamen, routeSteht, uebungAusloesen, buchFuer, botsVorStart, direktStart, debugFlagSetzen, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };
+module.exports = { TRAININGSMODI, ABZEICHEN, NEUSTART_NACH_ERFOLG, KINDS, istTraining, hatSprachwahl, laeuft, consoleHelpAus, odaKommentareAus, brockenFuerSzene, brockenSchaden, brockenSetzen, satzDaten, satzNamen, routeSteht, brockenWartet, buchFuer, botsVorStart, direktStart, debugFlagSetzen, botsNachTrainingRaeumen, buchflagsZuruecksetzen, spracheVorStartPruefen, start, update, ereignis, neustart, abzeichenVergeben, aktion, vorerkundenAnwenden, reiseWerteSetzen, sprungzielSetzen };

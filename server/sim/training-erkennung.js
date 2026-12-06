@@ -48,9 +48,11 @@
 //                                   kreuzt die Strecke (je Richtung). Wer ein Tor auslässt, dem zählen die Folgetore erst, wenn das ausgelassene durchflogen ist (kein Rückwirken)
 //   ausgewichen                     Satz ausweichen: Der Übungsbrocken (uebung) wird nach dem Auslöser mit Mindestabstand r + 36 passiert, ohne Ereignis asteroid seit dem Auslöser, mit Ereignis ausweichen
 //                                   (Rolle eines Menschen) zwischen Auslöser und Passage. Auslöser: das Schiff überfliegt die Startlinie (Senkrechte zur Achse start -> Brocken durch start) von hinten, in Fahrt (FAHRT_MIN)
-//                                   und höchstens AUSWEICH_QUER px neben der Achse; ein bewegter Brocken bekommt dabei die Phase, in der er die Bahn des Schiffs kreuzt (training.uebungAusloesen)
+//                                   und höchstens AUSWEICH_QUER px neben der Achse; der Brocken pendelt auf der Achse und wird beim Auslösen nie verändert (kein Positionssprung)
 //   vorbeigeflogen                  dieselbe Passage ohne Rolle und ohne Treffer (Ruder allein)
 //   brocken_treffer                 Ereignis asteroid, während ein Mensch fliegt (der Hinweis nach einem Treffer; Tabelle brockenSchaden hält den Treffer harmlos)
+//   ausweich_fehl                   JEDER nicht gelungene Versuch (zusätzlich zu brocken_treffer / vorbeigeflogen): Treffer, Vorbeiflug nur mit Ruder, zu nah (unter r + 36) ohne Ereignis asteroid, Zeitüberschreitung (AUSWEICH_MAX_S), Umweg mit Rolle
+//   ausgewichen zählt nur bei Abstand der größten Annäherung zwischen r + 36 und r + 36 + AUSWEICH_UMWEG_MAX UND einer Rolle, als der Brocken höchstens ROLLE_NAH px entfernt und vor dem Schiff lag
 //   Der Ausweichversuch schärft sich selbst wieder: nach Treffer, Vorbeiflug oder Zeitüberschreitung, sobald die Rollen-Abklingzeit (ship.dodgeCd) vorbei ist und das Schiff hinter der Startlinie
 //   oder hinter dem Brocken liegt. Die Buchaktion training_brocken (Satzwechsel) vergisst alle diese Ziele (saetzeVergessen).
 // vergessen(game, praefix) nimmt Ziele wieder zurück (Buchaktion training_vergessen): ein Schritt kann damit eine frische Handlung verlangen (z. B. Feuer halt NACH Feuer frei).
@@ -63,6 +65,8 @@ const KURS_MIN_STRECKE = 150;   // px: Obergrenze der Strecke, die das Schiff na
 const ANFLUG_R = 220;        // px: nav.kurs auf die Captain-Marke gilt als angekommen (der Bot hält ab 200 px, navziel.js ankunft: Objekt 200)
 const SCHNELL_MIN_HOPS = 2;  // ein Schnellsprung über einen einzelnen Hop ist ein normaler Sprung
 const AUSWEICH_QUER = 150;   // px: höchstens so weit neben der Achse start -> Übungsbrocken löst die Startlinie aus
+const AUSWEICH_UMWEG_MAX = 120;   // px über r + Schiffsradius: weiter weg als das war kein Ausweichen, sondern ein Umweg (Rolle zählt dann nicht)
+const ROLLE_NAH = 450;       // px: die Rolle zählt als Ausweichen nur, wenn der Brocken dabei höchstens so weit und vor dem Schiff liegt (Sicht des Hauptschirms 417 px)
 const AUSWEICH_MAX_S = 40;   // s: nach dem Auslöser ohne Passage gilt der Versuch als abgelaufen
 const SCHIFF_R = 36;         // px: Schiffsradius (C.flight.radius)
 const BOT_ID = /^b[0-3]$/;
@@ -70,7 +74,7 @@ const FLAG_PRAEFIX = 'ziel_';
 
 const FESTE_ZIELE = ['tempo_hoch', 'tempo_runter', 'ruder', 'ruder_backbord', 'ruder_steuerbord', 'in_fahrt', 'gestoppt', 'allstopp', 'ausweichen',
   'ausweichen_links', 'ausweichen_rechts', 'sprungziel_gewaehlt', 'sprungpunkt', 'andocken', 'ablegen', 'marker', 'tab_wechsel', 'bot_befehl',
-  'bot_name', 'bot_gespraech', 'abschuss', 'marke_erreicht', 'repariert', 'sprung', 'schnellsprung', 'slalom', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer'];
+  'bot_name', 'bot_gespraech', 'abschuss', 'marke_erreicht', 'repariert', 'sprung', 'schnellsprung', 'slalom', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer', 'ausweich_fehl'];
 const QUELLEN = ['menu', 'taste', 'text', 'sprache'];
 
 const lazy = (p) => { let m = null; return () => m || (m = require(p)); };
@@ -122,7 +126,7 @@ function vergessen(game, praefix) {
 function saetzeVergessen(game) {
   const T = stand(game); if (!T) return 0;
   let n = 0;
-  for (const p of ['slalom', 'slalom_tor', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer']) n += vergessen(game, p);
+  for (const p of ['slalom', 'slalom_tor', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer', 'ausweich_fehl']) n += vergessen(game, p);
   T.slalomNext = 0; T.ausw = null;
   return n;
 }
@@ -249,19 +253,16 @@ function ausweichLage(sd, x, y) {
   return { u, ux, uy, lang: (x - sd.start.x) * ux + (y - sd.start.y) * uy, quer: -(x - sd.start.x) * uy + (y - sd.start.y) * ux };
 }
 function ausweichAusloesen(game, sd, s, A) {
-  const L = ausweichLage(sd, s.x, s.y); const a = L.u;
-  A.z = 'laeuft'; A.t0 = game.time; A.min = Infinity; A.rolle = false; A.treffer = false; A.n = (A.n || 0) + 1;
-  if (!a.b) return;
-  // Zeit, bis das Schiff mit seiner jetzigen Geschwindigkeit die Bahn des Brockens kreuzt (Schnitt Fahrtgerade und Bahngerade), sonst Strecke zur Achse
-  const sp = Math.hypot(s.vx, s.vy) || 1; const dir = a.b[0] / 1000; const dx = Math.cos(dir), dy = Math.sin(dir);
-  const det = s.vx * -dy - s.vy * -dx;
-  let tau = Math.hypot(a.x - s.x, a.y - s.y) / sp; let ziel = { x: a.x, y: a.y };
-  if (Math.abs(det) > 1e-6) {
-    const rx = a.x - s.x, ry = a.y - s.y;
-    const t = (rx * -dy - ry * -dx) / det;
-    if (t > 0.5) { tau = t; ziel = { x: s.x + s.vx * t, y: s.y + s.vy * t }; }
-  }
-  Training().uebungAusloesen(game, a.id, ziel.x, ziel.y, Math.min(20, tau), A.n % 2 ? 1 : -1);
+  A.z = 'laeuft'; A.t0 = game.time; A.min = Infinity; A.rolle = false; A.treffer = false; A.n = (A.n || 0) + 1;   // der Brocken wird nie angefasst: seine Lage ist eine stetige Funktion der Spielzeit
+}
+// Nicht gelungener Versuch (Treffer, Vorbeiflug nur mit Ruder, zu nah ohne Ereignis, Zeitüberschreitung): Ziel ausweich_fehl, Versuch gesperrt bis zum nächsten Anlauf
+function ausweichFehl(game, A) { markieren(game, 'ausweich_fehl'); A.z = 'sperre'; }
+// Liegt der Übungsbrocken jetzt höchstens ROLLE_NAH px entfernt und vor dem Schiff (Bug des Schiffs, ship.angle)?
+function brockenNahVoraus(game, A) {
+  const sd = Training().satzDaten(game); const u = sd && sd.uebung && brockenVon(game, sd.uebung); if (!u) return false;
+  const now = Drift().jetzt(game.space.asteroids, game.time).find((o) => o.id === u.id) || u; const sh = game.ship;
+  const dx = now.x - sh.x, dy = now.y - sh.y;
+  return Math.hypot(dx, dy) <= ROLLE_NAH && dx * Math.cos(sh.angle) + dy * Math.sin(sh.angle) > 0;
 }
 function pruefeAusweichen(game, s, v) {
   const T = stand(game); const sd = Training().satzDaten(game);
@@ -276,12 +277,12 @@ function pruefeAusweichen(game, s, v) {
     const j = brockenVon(game, a.id); const now = (Drift().jetzt(game.space.asteroids, game.time).find((o) => o.id === a.id)) || j;
     const lang = (s.x - now.x) * L.ux + (s.y - now.y) * L.uy;
     A.min = Math.min(A.min, Math.hypot(s.x - now.x, s.y - now.y));
-    if (A.treffer) A.z = 'sperre';
+    if (A.treffer) ausweichFehl(game, A);
     else if (lang > grenze + 8) {   // passiert
-      if (A.min >= grenze - 0.01 && A.rolle) { markieren(game, 'ausgewichen'); A.z = 'fertig'; }
-      else { if (A.min >= grenze - 0.01) markieren(game, 'vorbeigeflogen'); A.z = 'sperre'; }
+      if (A.min >= grenze - 0.01 && A.min <= grenze + AUSWEICH_UMWEG_MAX && A.rolle) { markieren(game, 'ausgewichen'); A.z = 'fertig'; }   // knapp vorbei UND Rolle im richtigen Moment; ein weiter Umweg zählt nur als Vorbeiflug
+      else { if (A.min >= grenze - 0.01) markieren(game, 'vorbeigeflogen'); ausweichFehl(game, A); }
     } else if (L.lang < -40) A.z = 'bereit';   // zurück hinter die Startlinie: kein Versuch
-    else if (game.time - A.t0 > AUSWEICH_MAX_S) A.z = 'sperre';
+    else if (game.time - A.t0 > AUSWEICH_MAX_S) ausweichFehl(game, A);
   } else if (A.z === 'sperre') {
     const j = brockenVon(game, a.id);
     const lang = j ? (s.x - j.x) * L.ux + (s.y - j.y) * L.uy : 0;
@@ -346,7 +347,7 @@ const EREIGNIS = {
   allstopp(game, d) { if (istMensch(d.p)) markieren(game, 'allstopp'); },
   ausweichen(game, d) {
     if (!istMensch(d.p)) return;
-    const A = stand(game).ausw; if (A && A.z === 'laeuft') A.rolle = true;   // TRA-03 P1: Rolle im Intervall Auslöser .. Passage
+    const A = stand(game).ausw; if (A && A.z === 'laeuft' && brockenNahVoraus(game, A)) A.rolle = true;   // TRA-03 P1: Rolle im Intervall Auslöser .. Passage, als der Brocken nah voraus war
     markieren(game, 'ausweichen');
     if (d.richtung === 'links' || d.richtung === 'rechts') markieren(game, 'ausweichen_' + d.richtung);
   },

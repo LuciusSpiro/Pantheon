@@ -7,11 +7,15 @@
 //   Schaden      20 Treffer im Training: alle Systeme ok, Integrität unverändert, Schild sinkt und lädt wieder, Rückstoß, kein Reaktor-Countdown/Notfall, nicht tot, hit shield + shield_hit
 //   Sätze        Satzwechsel, Idempotenz, Kopie, Neustart -> keine, Wiederbetreten, andere Orte unverändert, Schiff im Weg (wartet), Schilde voll, Erkennungsstand vergessen
 //   Slalom       durchflogen, Tor ausgelassen, falsche Reihenfolge, ausserhalb der Lücke, kein Mensch am Steuer
-//   Ausweichen   Rolle ohne Treffer ja, nur Ruder = vorbeigeflogen, Treffer nein, Tastendruck ohne Brocken nein, Wiederholung nach Abklingzeit, fünf Fehlversuche hintereinander
+//   Ausweichen   Rolle ohne Treffer ja, nur Ruder = vorbeigeflogen, Treffer nein, Tastendruck ohne Brocken nein, Wiederholung nach Abklingzeit, fünf Fehlversuche hintereinander;
+//                weiter Umweg plus Rolle zählt nicht, Rolle ohne nahen Brocken zählt nicht, ausweich_fehl bei jedem Fehlversuch (Treffer, Vorbeiflug, zu nah ohne Ereignis, Zeitüberschreitung)
+//   Stetigkeit   über komplette L3-Läufe (Treffer, Wiederholungen, Rolle) springt kein Brocken des Satzes mehr als 5 px pro Tick; Brockentreffer stehen in der Telemetrie; training_brocken_wartet
 //   Route        training_route (Schnellsprung-Route steht / nicht / verfällt)
 //   ODA          odaKommentareAus nur im Fliegen-Training: Kampagne/Tutorial, Freie Fahrt, Captain-Training sprechen weiter
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
 const { Game } = require('../server/game.js');
 const Space = require('../server/sim/space.js');
 const Training = require('../server/sim/training.js');
@@ -105,9 +109,10 @@ section('Tabelle und Geometrie', () => {
   const dx = 700 - ende.x, dy = 700 - ende.y; const l = Math.hypot(dx, dy); const a0 = { x: ende.x + dx / l * 100, y: ende.y + dy / l * 100 };
   const streckeAbst = (b) => { const sx = 700 - a0.x, sy = 700 - a0.y; const u = Math.max(0, Math.min(1, ((b.x - a0.x) * sx + (b.y - a0.y) * sy) / (sx * sx + sy * sy))); return dist(b.x, b.y, a0.x + sx * u, a0.y + sy * u) - b.r; };
   ok(Math.min(...alle.map(streckeAbst)) >= SCHIFF_R + 10, 'Heimweg Ende -> Liegeplatz ohne Brocken im Weg (Abstand ' + Math.round(Math.min(...alle.map(streckeAbst))) + ' px)');
-  // Übungsbrocken: 380 px hinter der Startlinie (im Sichtbereich 417), Bahn bleibt in der Szene und frei von der Ankunft
+  // Übungsbrocken: pendelt auf der Flugachse (Richtung 0, Achse start -> Mitte waagerecht), die Bahn beginnt mindestens 200 px hinter der Startlinie (Anlauf), bleibt in der Szene und frei von der Ankunft
   const u = AUSW.brocken[0];
-  ok(Math.abs(dist(AUSW.start.x, AUSW.start.y, u.x, u.y) - 380) < 1, 'Übungsbrocken 380 px hinter der Startlinie (Sichtbereich 417)');
+  ok(u.b[0] === 0 && u.y === AUSW.start.y && u.x > AUSW.start.x, 'Übungsbrocken auf der Flugachse (Bahnrichtung 0, y = Startlinie y)');
+  ok(u.x - u.b[2] - AUSW.start.x >= 200, 'Bahn des Übungsbrockens beginnt ' + Math.round(u.x - u.b[2] - AUSW.start.x) + ' px hinter der Startlinie (>= 200)');
   const Drift = require('../shared/drift.js'); const bahn = Drift.strecke(u);
   ok(Drift.punktStrecke(1650, 860, bahn) - u.r >= SCHIFF_R + 30 && Math.min(bahn.y1, bahn.y2) - u.r >= 120 && Math.max(bahn.y1, bahn.y2) + u.r <= 1400 - 120, 'Bahn des Übungsbrockens hält Abstand zur Ankunft und zum Rand');
   ok(Erk.istZielId('slalom') && Erk.istZielId('ausgewichen') && Erk.istZielId('vorbeigeflogen') && Erk.istZielId('brocken_treffer') && Erk.istZielId('slalom_tor:1') && Erk.istZielId('slalom_tor:9') && !Erk.istZielId('slalom_tor:0') && !Erk.istZielId('slalom_tor:10') && !Erk.istZielId('slalom_tor:x'), 'istZielId: slalom, slalom_tor:1..9, ausgewichen, vorbeigeflogen, brocken_treffer');
@@ -205,15 +210,15 @@ section('Sätze: Wechsel, Neustart, Wiederbetreten, Schiff im Weg', () => {
   ok(JSON.stringify(g.space.asteroids) === vor.replace('"x":5', '"x":' + SLALOM.brocken[0].x) || g.space.asteroids.length === SLALOM.brocken.length, 'idempotent (zweimal slalom: gleiche Liste)');
   Training.brockenSetzen(g, 'ausweichen');
   ok(g.space.asteroids.length === 1 && g.space.asteroids[0].id === 'u1' && Array.isArray(g.space.asteroids[0].b), 'Satz ausweichen: ein bewegter Übungsbrocken');
-  ok(AUSW.brocken[0].b[3] === 0, 'Tabelle behält Phase 0 (die Phase setzt die Erkennung nur in der Kopie)');
+  ok(AUSW.brocken[0].b[3] === 0 && AUSW.brocken[0].b[0] === 0 && g.space.asteroids[0].b.join() === AUSW.brocken[0].b.join(), 'Bahn entlang der Flugachse (Richtung 0), Phase 0 in Tabelle und Kopie (die Erkennung ändert sie nie)');
   Training.brockenSetzen(g, 'keine'); ok(g.space.asteroids.length === 0, 'Satz keine: leer');
   // Schilde voll und Erkennungsstand vergessen
   Training.brockenSetzen(g, 'slalom'); g.ship.shields.current = [0.5, 0, 0, 0];
-  T.erreicht.add('slalom'); T.erreicht.add('slalom_tor:1'); T.erreicht.add('ausgewichen'); T.erreicht.add('vorbeigeflogen'); T.erreicht.add('brocken_treffer'); T.erreicht.add('tempo_hoch'); T.slalomNext = 3; T.ausw = { z: 'laeuft' };
+  T.erreicht.add('slalom'); T.erreicht.add('slalom_tor:1'); T.erreicht.add('ausgewichen'); T.erreicht.add('vorbeigeflogen'); T.erreicht.add('brocken_treffer'); T.erreicht.add('ausweich_fehl'); T.erreicht.add('tempo_hoch'); T.slalomNext = 3; T.ausw = { z: 'laeuft' };
   g.mission.flags.ziel_slalom_tor_1 = true;
   Training.brockenSetzen(g, 'slalom');
   ok(g.ship.shields.current.every((v, i) => v === g.ship.shields.alloc[i]), 'Satzaufruf füllt die Schilde');
-  ok(['slalom', 'slalom_tor:1', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer'].every((id) => !T.erreicht.has(id)) && T.erreicht.has('tempo_hoch') && T.slalomNext === 0 && T.ausw === null && g.mission.flags.ziel_slalom_tor_1 === undefined, 'Erkennungsfortschritt der Sätze vergessen (andere Ziele bleiben), Flag zurück');
+  ok(['slalom', 'slalom_tor:1', 'ausgewichen', 'vorbeigeflogen', 'brocken_treffer', 'ausweich_fehl'].every((id) => !T.erreicht.has(id)) && T.erreicht.has('tempo_hoch') && T.slalomNext === 0 && T.ausw === null && g.mission.flags.ziel_slalom_tor_1 === undefined, 'Erkennungsfortschritt der Sätze vergessen (andere Ziele bleiben), Flag zurück');
   // Neustart: keine
   Training.neustart(g);
   ok(T.brockenSatz === 'keine' && g.space.asteroids.length === 0 && T.brockenOffen === false, 'Neustart: Satz keine, Szene ohne Brocken');
@@ -233,13 +238,16 @@ section('Sätze: Wechsel, Neustart, Wiederbetreten, Schiff im Weg', () => {
   const b = SLALOM.brocken[2]; g.ship.x = b.x; g.ship.y = b.y; g.ship.vx = g.ship.vy = 0;
   Training.brockenSetzen(g, 'slalom');
   ok(g.space.asteroids.length === 0 && T.brockenOffen === true && T.brockenSatz === 'slalom', 'Schiff liegt im Weg: Satz gewählt, aber noch nicht gesetzt (brockenOffen)');
+  const wartet = () => Registry.get('training_brocken_wartet').test(g.mission, {});
+  ok(wartet() === true, 'Prüfung training_brocken_wartet: wahr, solange der Satz auf das Freiwerden wartet');
   for (let i = 0; i < 5; i++) g.step();
   ok(g.space.asteroids.length === 0 && T.brockenOffen === true, 'bleibt offen, solange das Schiff im Weg liegt');
   g.ship.x = 1000; g.ship.y = 900; g.ship.vx = g.ship.vy = 0; g.step();
   ok(g.space.asteroids.length === SLALOM.brocken.length && T.brockenOffen === false && g.asteroidsDirty === true, 'Schiff ist weg: der Satz wird gesetzt (nächster Tick)');
+  ok(wartet() === false, 'Prüfung training_brocken_wartet: falsch, sobald der Satz steht');
   // Ausweichen: die Bahn zählt als Weg
   Training.brockenSetzen(g, 'keine'); const u = AUSW.brocken[0];
-  g.ship.x = u.x; g.ship.y = u.y + 150; g.ship.vx = g.ship.vy = 0; Training.brockenSetzen(g, 'ausweichen');
+  g.ship.x = u.x; g.ship.y = u.y + 80; g.ship.vx = g.ship.vy = 0; Training.brockenSetzen(g, 'ausweichen');
   ok(g.space.asteroids.length === 0 && T.brockenOffen === true, 'Schiff auf der Bahn des Übungsbrockens: der Satz wartet');
   ok(g.errors === 0, 'g.errors 0');
 });
@@ -368,16 +376,16 @@ section('Ausweichen: Rolle, Ruder, Treffer, Wiederholung', () => {
     for (let i = 0; i < 30 * 10; i++) { g.step(); }
     ok(g.arena.training.ausw.z === 'bereit', 'Mensch nicht am Steuer: kein Auslöser');
   }
-  {   // Wiederholung nach Treffer, Phase neu
+  {   // Wiederholung nach Treffer, Bahn unverändert
     const P = ausweichBereit(3, 'bewegt'); const g = P.g; const T = g.arena.training;
     anflug(P, {});
-    const ph1 = rock(g, 'u1').b[3];
+    const b1 = rock(g, 'u1').b.join();
     ok(T.ausw.z === 'sperre', 'nach dem Treffer gesperrt');
     setze(g, 720, 700, 0, STUFE_AUSWEICHEN);   // zurück hinter die Startlinie
     g.step(); g.step();
     ok(T.ausw.z === 'bereit', 'hinter der Startlinie und Rolle geladen: wieder bereit');
     anflug(P, { rolleNach: 0.6 });
-    ok(ziele(g).has('ausgewichen') && rock(g, 'u1').b[3] !== ph1, 'zweiter Anlauf mit Rolle gelingt, die Phase des bewegten Brockens wurde neu gesetzt (' + ph1 + ' -> ' + rock(g, 'u1').b[3] + ')');
+    ok(ziele(g).has('ausgewichen') && rock(g, 'u1').b.join() === b1, 'zweiter Anlauf mit Rolle gelingt, die Bahn des Brockens blieb unverändert (' + b1 + ')');
   }
   {   // Abklingzeit der Rolle hält den Versuch gesperrt
     const P = ausweichBereit(3, 'bewegt'); const g = P.g; const T = g.arena.training;
@@ -402,6 +410,128 @@ section('Ausweichen: Rolle, Ruder, Treffer, Wiederholung', () => {
     const P = ausweichBereit(3, 'statisch'); const g = P.g;
     anflug(P, { rolleNach: 0.6 });
     ok(ziele(g).has('ausgewichen'), 'statischer Übungsbrocken (ohne Bahn): Rolle gelingt ebenso');
+  }
+});
+
+// ---------- Ausweichen: Umweg, Rolle ohne nahen Brocken, ausweich_fehl ----------
+// Das Schiff fliegt eine feste Linie (Eingriff in Lage, Kurs und Tempo je Tick, 100 px/s), Rolle (Taste) im Tick rolleBei. Rückgabe: Tick des Auslösers
+function pfadFlug(P, pts, o) {
+  const g = P.g; const sh = g.ship; const v = 100; let seg = 0; let pos = { x: pts[0][0], y: pts[0][1] }; let gerollt = false; let trig = null;
+  g.ship.helm.stage = STUFE_AUSWEICHEN; sh.dodgeCd = 0;
+  for (let i = 0; i < 30 * 60 && seg < pts.length - 1; i++) {
+    const [tx, ty] = pts[seg + 1]; const d = dist(pos.x, pos.y, tx, ty); const schritt = v / 30; const ang = Math.atan2(ty - pos.y, tx - pos.x);
+    if (d <= schritt) { pos = { x: tx, y: ty }; seg++; } else { pos.x += Math.cos(ang) * schritt; pos.y += Math.sin(ang) * schritt; }
+    sh.x = pos.x; sh.y = pos.y; sh.vx = Math.cos(ang) * v; sh.vy = Math.sin(ang) * v; sh.speed = v; sh.angle = ang;
+    if (o && o.rolleBei != null && !gerollt && i >= o.rolleBei) { gerollt = true; P.cmd({ c: 'helm.dodge', dir: 1 }); }
+    P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step();
+    const A = g.arena.training.ausw; if (A && A.z === 'laeuft' && trig == null) trig = i;
+  }
+  for (let i = 0; i < 5; i++) g.step();
+  return trig;
+}
+section('Ausweichen: Umweg, Rolle ohne nahen Brocken, ausweich_fehl', () => {
+  {   // weiter Umweg (Brocken 380 px voraus, Rolle dort, dann 500+ px Abstand): kein Ausweichen
+    const P = ausweichBereit(3, 'statisch'); const g = P.g; setze(g, 840, 700, 0, STUFE_AUSWEICHEN);
+    const trig = pfadFlug(P, [[840, 700], [1110, 700], [1300, 1250], [1900, 1250], [1900, 700]], { rolleBei: 82 });
+    const z = ziele(g); const A = g.arena.training.ausw;
+    ok(trig != null && z.has('ausweichen') && A.min > 196 && !z.has('ausgewichen') && z.has('vorbeigeflogen') && z.has('ausweich_fehl'), 'Umweg (550 px seitlich, kleinster Abstand ' + Math.round(A.min) + ' px > 196): zählt nicht als ausgewichen, nur vorbeigeflogen, ausweich_fehl');
+  }
+  {   // Rolle, als der Brocken noch weit weg war (über 400 px): zählt nicht; Rolle nah voraus bei knappem Vorbeiflug zählt
+    for (const [rolleBei, soll] of [[82, false], [(1500 - 840) / 100 * 30, true]]) {
+      const P = ausweichBereit(3, 'statisch'); const g = P.g; g.space.asteroids = g.space.asteroids.map((a) => Object.assign({}, a, { x: 1800 })); setze(g, 840, 570, 0, STUFE_AUSWEICHEN);
+      const trig = pfadFlug(P, [[840, 570], [1950, 570]], { rolleBei: Math.round(rolleBei) });
+      const z = ziele(g); const A = g.arena.training.ausw;
+      ok(trig != null && A.min >= 76 && A.min <= 196 && z.has('ausgewichen') === soll && z.has('vorbeigeflogen') === !soll, 'Vorbeiflug mit ' + Math.round(A.min) + ' px Abstand, Rolle ' + (soll ? 'bei 300 px vor dem Brocken: ausgewichen' : 'bei 690 px (weiter als 450): zählt nicht, nur vorbeigeflogen'));
+    }
+  }
+  {   // ausweich_fehl bei Treffer
+    const P = ausweichBereit(3, 'bewegt'); const g = P.g; anflug(P, {});
+    ok(ziele(g).has('brocken_treffer') && ziele(g).has('ausweich_fehl') && g.mission.flags.ziel_ausweich_fehl === true, 'Treffer: brocken_treffer und ausweich_fehl (Buchflag ziel_ausweich_fehl)');
+  }
+  {   // ausweich_fehl bei Vorbeiflug nur mit Ruder
+    const P = ausweichBereit(3, 'statisch'); const g = P.g; anflug(P, { y0: -130 });
+    ok(ziele(g).has('vorbeigeflogen') && ziele(g).has('ausweich_fehl'), 'Vorbeiflug nur mit Ruder: vorbeigeflogen und ausweich_fehl');
+  }
+  {   // Streifen ohne Ereignis (Immunität gegen den Brocken, der Stoß schiebt das Schiff auf genau r + 36 zurück): kein Treffer, kein Ausweichen, ausweich_fehl
+    const P = ausweichBereit(3, 'statisch'); const g = P.g; g.ship.asteroidImmune.u1 = 1e9; anflug(P, { y0: 30 });
+    const z = ziele(g);
+    ok(P.z.treffer === 0 && !z.has('brocken_treffer') && !z.has('ausgewichen') && z.has('ausweich_fehl'), 'Streifen ohne Ereignis asteroid (Immunität): ausweich_fehl, kein Treffer, kein Ausweichen');
+  }
+  {   // Passage näher als r + 36 (kleinste Annäherung 50 px, Zustand erzwungen): kein Vorbeiflug, kein Ausweichen, aber ausweich_fehl
+    const P = ausweichBereit(3, 'statisch'); const g = P.g; const T = g.arena.training;
+    setze(g, 1700, 740, 0, 1); T.ausw = { z: 'laeuft', n: 1, t0: g.time, min: 50, rolle: true, treffer: false, lang: 1 };
+    g.step();
+    const z = ziele(g);
+    ok(T.ausw.z === 'sperre' && z.has('ausweich_fehl') && !z.has('vorbeigeflogen') && !z.has('ausgewichen'), 'Passage unter r + 36 ohne Ereignis, auch mit Rolle: nur ausweich_fehl');
+  }
+  {   // Zeitüberschreitung
+    const P = ausweichBereit(3, 'statisch'); const g = P.g; const T = g.arena.training;
+    setze(g, 1080, 700, 0, STUFE_AUSWEICHEN);
+    for (let i = 0; i < 60 && !(T.ausw && T.ausw.z === 'laeuft'); i++) { P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); }
+    ok(T.ausw.z === 'laeuft' && !ziele(g).has('ausweich_fehl'), 'Versuch läuft, noch kein Fehlversuch');
+    g.ship.helm.stage = 1; g.ship.helm.autoStop = true;
+    for (let i = 0; i < 30 * 38; i++) { P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); }
+    ok(T.ausw.z === 'laeuft', 'nach 38 s noch kein Fehlversuch');
+    for (let i = 0; i < 30 * 4; i++) { P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); }
+    ok(T.ausw.z === 'sperre' && ziele(g).has('ausweich_fehl') && !ziele(g).has('vorbeigeflogen') && !ziele(g).has('brocken_treffer'), 'Zeitüberschreitung (40 s): ausweich_fehl, sonst nichts');
+  }
+  {   // Erfolg setzt ausweich_fehl nicht; vergessen: training_vergessen, Satzwechsel; Ziel-Id gültig
+    const P = ausweichBereit(3, 'bewegt'); const g = P.g; const T = g.arena.training;
+    anflug(P, { rolleNach: 0.6 });
+    ok(ziele(g).has('ausgewichen') && !ziele(g).has('ausweich_fehl'), 'gelungener Versuch: kein ausweich_fehl');
+    T.erreicht.add('ausweich_fehl'); g.mission.flags.ziel_ausweich_fehl = true;
+    Registry.get('training_vergessen').run(g.mission, { praefix: 'ausweich_fehl' });
+    ok(!ziele(g).has('ausweich_fehl') && g.mission.flags.ziel_ausweich_fehl === undefined && ziele(g).has('ausgewichen'), 'training_vergessen ausweich_fehl nimmt nur dieses Ziel zurück');
+    T.erreicht.add('ausweich_fehl'); Training.brockenSetzen(g, 'ausweichen');
+    ok(!ziele(g).has('ausweich_fehl'), 'training_brocken vergisst ausweich_fehl');
+    ok(Erk.istZielId('ausweich_fehl') && Registry.get('training_ziel').argsPruefen({ id: 'ausweich_fehl' }).length === 0, 'ausweich_fehl ist eine gültige Ziel-Id (training_ziel)');
+  }
+});
+
+// ---------- Stetigkeit: kein Positionssprung, Telemetrie, Wartet ----------
+section('Stetigkeit der Brocken, Telemetrie, training_brocken_wartet', () => {
+  {   // komplette L3-Läufe inkl. Wiederholungen: kein Brocken springt (mehr als 5 px pro Tick)
+    const Drift = require('../shared/drift.js'); let maxSprung = 0; let ticks = 0;
+    for (const [seed, warte] of [[3, 0], [4, 5], [5, 11], [6, 17]]) {
+      const P = ausweichBereit(seed, 'bewegt'); const g = P.g; const T = g.arena.training;
+      let vor = null; const step0 = g.step.bind(g);
+      g.step = (...a) => { const r = step0(...a); const pos = {}; for (const o of Drift.jetzt(g.space.asteroids, g.time)) pos[o.id] = [o.x, o.y]; if (vor) for (const id of Object.keys(pos)) if (vor[id]) maxSprung = Math.max(maxSprung, dist(pos[id][0], pos[id][1], vor[id][0], vor[id][1])); vor = pos; ticks++; return r; };
+      setze(g, 900, 520, 0, 1); for (let i = 0; i < warte * 30; i++) { P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); }   // der Spieler zögert (abseits des Liegeplatzes): der Brocken pendelt weiter
+      anflug(P, { x0: 840 });                       // Treffer
+      setze(g, 840, 700, 0, STUFE_AUSWEICHEN); g.step(); g.step();
+      anflug(P, { x0: 840, y0: -130 });             // zweiter Anlauf, Ruder allein (Vorbeiflug oder Treffer, je nach Phase)
+      setze(g, 840, 700, 0, STUFE_AUSWEICHEN); g.step(); g.step();
+      anflug(P, { x0: 840, rolleNach: 0.6 });       // dritter Anlauf, Rolle
+      ok(T.ausw.n >= 3 && g.errors === 0, 'Lauf (Seed ' + seed + ', Wartezeit ' + warte + ' s): ' + T.ausw.n + ' Anläufe');
+    }
+    ok(ticks > 2000 && maxSprung <= 5, 'über ' + ticks + ' Ticks komplette L3-Läufe: größter Positionssprung eines Brockens ' + maxSprung.toFixed(2) + ' px <= 5 (Tempo 40 px/s = 1,3 px je Tick)');
+  }
+  {   // Brockentreffer stehen im Training in der Telemetrie
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-tel-brocken-'));
+    const G = new Game({ noStore: true, worlds: false, seed: 3, debug: true, env: { MISSION_SOURCE: 'fallback', REGIE_DIR: path.join(dir, 'regie'), TELEMETRIE: 'an', TELEMETRIE_QUELLE: 'bot', TELEMETRIE_DIR: dir }, log: () => {} });
+    const c = { inbox: [], send() {}, sendRaw() {} }; G.addConnection(c);
+    G.handleMessage(c, { t: 'hello', clientId: 'T0', name: 'Tr0', color: 0 }); G.handleMessage(c, { t: 'trainingStart', startMission: 'training_fliegen' });
+    const P = { g: G, h: c.player, cmd: (m) => G.handleMessage(c, Object.assign({ t: 'cmd' }, m)) };
+    Interior.enterConsole(G, P.h, 'helm'); for (let i = 0; i < 40; i++) G.step();
+    G.ship.docked = false; G.ship.dockedAt = null; G.space.enemies = [];
+    Training.brockenSetzen(G, 'ausweichen'); G.space.asteroids = G.space.asteroids.map((a) => { const k = Object.assign({}, a); delete k.b; return k; });
+    P.z = zaehler(G); anflug(P, {});
+    G.telemetrie.sessionBeenden('test');
+    const zeilen = fs.readdirSync(dir).filter((x) => x.endsWith('.jsonl')).flatMap((x) => fs.readFileSync(path.join(dir, x), 'utf8').split('\n').filter(Boolean).map(JSON.parse));
+    const t = zeilen.filter((d) => d.typ === 'treffer' && d.ziel === 'lerche');
+    const g = G;
+    ok(P.z.treffer >= 1 && t.length === P.z.treffer && t.every((d) => d.waffe === 'brocken' && d.von === 'objekt' && d.schild > 0 && d.schaden === 0), 'Telemetrie zeigt ' + t.length + ' Brockentreffer (waffe brocken, von objekt, Schild getroffen, kein Schaden)');
+    ok(g.errors === 0, 'g.errors 0');
+  }
+  {   // training_brocken_wartet: falsch ohne gesetzten Satz, wahr beim Warten, falsch danach
+    const P = bereit(3); const g = P.g; const wartet = () => Registry.get('training_brocken_wartet').test(g.mission, {});
+    ok(wartet() === false, 'ohne gewählten Satz: wartet nicht');
+    // L1 endet bei (1023,699), 102 px von s10: der Satz slalom wartet dort (Wartegrund r + 36 + 40 = 104 px)
+    g.ship.x = 1023; g.ship.y = 699; g.ship.vx = g.ship.vy = 0; Training.brockenSetzen(g, 'slalom');
+    ok(wartet() === true && g.space.asteroids.length === 0, 'Schiff 102 px vor s10: Satz wartet, Prüfung wahr');
+    g.ship.x = 900; g.ship.y = 900; g.step();
+    ok(wartet() === false && g.space.asteroids.length === SLALOM.brocken.length, 'Schiff weggeflogen: Satz steht, Prüfung falsch');
+    ok(Registry.get('training_brocken_wartet').art === 'pruefung' && Registry.get('training_brocken_wartet').intern === true, 'Prüfung ist intern');
   }
 });
 

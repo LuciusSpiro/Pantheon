@@ -2,7 +2,9 @@
 // TRA-03 P1: Messungen zur Engine des Fliegen-Trainings (kein Test, nicht in der Kette). Echtes Game ohne Netz wie sim-training.partie.
 //   node tools/mess-tra03.js m1     Wenderadius und Querversatz der Lerche je Tempostufe (volles Ruder); Stufen sind Indizes der Lerche: 2 = 1/4, 3 = 1/2, 4 = 3/4, 5 = VOLL (tickHz 30)
 //   node tools/mess-tra03.js m1b [versatz] [luecken,...]  Slalom loesbar? Mensch-Ersatz (Linie durch die Torachsen mit Vorhalt) je Stufe 1/4, 1/2, 3/4 und drei Anfluegen; freie Luecke zwischen den Brockenflaechen variiert -> Torbreite
-//   node tools/mess-tra03.js m2     Reaktionsfenster Ausweichen (Rolle) fuer statischen und bewegten Brocken (Stufen 1/2, 3/4, VOLL), Entscheidung bewegt/statisch
+//   node tools/mess-tra03.js m2     Reaktionsfenster Ausweichen (Rolle) fuer statischen und bewegten Brocken (Stufen 1/2, 3/4, VOLL), Entscheidung bewegt/statisch.
+//                                   Der bewegte Brocken pendelt auf der Flugachse und wird nie angefasst: seine Lage beim Ueberfliegen der Startlinie haengt davon ab, wann der Spieler losfliegt.
+//                                   Darum variiert jeder Anflug die Wartezeit (warte, 0..18 s Schritt 1,9 s ueber die Pendelperiode 18,8 s) und den Seed; Phase 'Seeds' = diese 10 Kombinationen
 // Ergebnisse und Entscheidungen: Bericht TRA-03 Paket 1 (Vault). Die Tabelle TRAININGSMODI.training_fliegen.brocken in server/sim/training.js traegt die Masse.
 const path = require('path'); process.chdir(path.join(__dirname, '..'));
 const Sim = require('./sim-training.js');
@@ -62,13 +64,14 @@ const Training = require('../server/sim/training.js');
 const Erk = require('../server/sim/training-erkennung.js');
 const Drift = require('../shared/drift.js');
 const SICHT = 417;   // px voraus (Sichtbereich des Hauptschirms)
-// Ein Anflug: Schiff geradeaus (Stufe), startet bei x 720; nach dem Auslöser der Erkennung rollt es tau s nach dem Zeitpunkt "als Gefahr erkennbar" (tau null = keine Rolle).
+// Ein Anflug: Schiff geradeaus (Stufe), startet bei x 840; nach dem Auslöser der Erkennung rollt es tau s nach dem Zeitpunkt "als Gefahr erkennbar" (tau null = keine Rolle).
 // variante 'bewegt' (Tabelle) | 'statisch' (Brocken ohne Bahn). Rueckgabe { treffer, min, rolleOk, visT, ausgeloest, z, rolleT, ausgewichen, vorbei }
 function anflug(o) {
   const P = neu(o.seed || 3); const g = P.g;
   Training.brockenSetzen(g, 'ausweichen');
   if (o.variante === 'statisch') { g.space.asteroids = g.space.asteroids.map((a) => { const k = Object.assign({}, a); delete k.b; return k; }); }
-  setze(g, 720, 700 + (o.y0 || 0), 0, o.stufe);
+  if (o.warte) { setze(g, 900, 520, 0, 1); for (let i = 0; i < Math.round(o.warte * 30); i++) { P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); } }   // der Spieler zoegert: der Brocken pendelt weiter
+  setze(g, 840, 700 + (o.y0 || 0), 0, o.stufe);
   const sd = Training.satzDaten(g, 'ausweichen'); const u = sd.brocken.find((a) => a.id === sd.uebung);
   let trig = null; let visT = null; let treffer = 0; let rolleT = null; let min = Infinity;
   const me0 = g.missionEvent.bind(g); g.missionEvent = (n, d) => { if (n === 'asteroid') treffer++; return me0(n, d); };
@@ -100,19 +103,21 @@ function anflug(o) {
 function m2() {
   const OFFS = [-36, -28, -20, -12, -4, 4, 12, 20, 28, 36];
   for (const variante of ['statisch', 'bewegt']) for (const stufe of [3, 4, 5]) {
-    const ohne = OFFS.map((y0) => anflug({ variante, stufe, y0 }));
+    const W = (i) => +(i * 1.9).toFixed(1);   // Wartezeit je Lauf (s)
+    const ohne = OFFS.map((y0, i) => anflug({ variante, stufe, y0, seed: 3 + i, warte: W(i) }));
     const nTreff = ohne.filter((r) => r.treffer > 0).length;
     // Fenster: je Versatz und Richtung der spaeteste tau (ab erkennbar), bis zu dem die Rolle noch ohne Treffer gelingt (ausgewichen); aufsteigend bis zum ersten Versagen nach einem Erfolg
     const fenster = []; let r06 = 0; let r06n = 0;
+    let jj = 0;
     for (const y0 of [-36, -12, 4, 20, 36]) for (const dir of [1, -1]) {
-      let letzter = -1; let ersterFehl = null;
+      let letzter = -1; let ersterFehl = null; const w = W(jj++);
       for (let tau = 0; tau <= 6; tau += 0.25) {
-        const r = anflug({ variante, stufe, y0, tau, dir });
+        const r = anflug({ variante, stufe, y0, tau, dir, seed: 3 + jj, warte: w });
         if (r.ausgewichen) letzter = tau; else if (letzter >= 0 && ersterFehl == null) { ersterFehl = tau; break; }
       }
       fenster.push(letzter);
       }
-    for (const y0 of OFFS) for (const dir of [1, -1]) { const r = anflug({ variante, stufe, y0, tau: 0.6, dir }); r06n++; if (r.ausgewichen) r06++;
+    for (const [i, y0] of OFFS.entries()) for (const dir of [1, -1]) { const r = anflug({ variante, stufe, y0, tau: 0.6, dir, seed: 3 + i, warte: W(i) }); r06n++; if (r.ausgewichen) r06++;
     }
     const sicht = ohne.map((r) => r.visT != null && r.trig != null ? +(r.visT - r.trig).toFixed(2) : null);
     console.log(variante.padEnd(9), 'Stufe', NAMEN[stufe], '| ohne Rolle: Treffer', nTreff + '/' + OFFS.length, '| Rolle mit 0,6 s Reaktion ausgewichen', r06 + '/' + r06n, '| Fenster (s ab erkennbar bis zur letzten gelingenden Rolle) min', Math.min(...fenster).toFixed(1), 'median', fenster.sort((a, b) => a - b)[Math.floor(fenster.length / 2)].toFixed(1), 'max', Math.max(...fenster).toFixed(1), '| erkennbar nach Ausloeser (s)', sicht.slice(0, 3).join('/'));

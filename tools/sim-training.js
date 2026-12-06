@@ -99,7 +99,7 @@ function slalom(P, S) { wegpunkte(P, S, 'sl', S.slPunkte || (S.slPunkte = slalom
 function ausweichen(P, S) {
   const g = P.g; const s = g.ship; const T = g.arena.training; const sd = satz('ausweichen'); const A = T.ausw;
   if (S.aPhase == null || (S.aPhase === 'lauf' && s.x > sd.brocken[0].x + 220)) { S.aPhase = 'weg'; S.aRolle = false; }
-  if (S.aPhase === 'weg' && opt(S, 'l3', 'ausrichten', false)) {   // Paket 2b: sauberer Anlauf auf der Achse (y 700 + quer) von Westen: erst hinter die Startlinie, dann ruhig nach Osten, damit der Auslöser (höchstens 150 neben der Achse) greift
+  if (S.aPhase === 'weg' && opt(S, 'l3', 'ausrichten', true)) {   // Paket 2b: sauberer Anlauf auf der Achse (y 700 + quer) von Westen: erst hinter die Startlinie, dann ruhig nach Osten, damit der Auslöser (höchstens 150 neben der Achse) greift
     const ay = 700 + opt(S, 'l3', 'quer', 0); S.aWeg = true;
     if (!S.aAnlauf) { if (dist(s.x, s.y, 760, ay) < 50) S.aAnlauf = true; else { ansteuern(P, 760, ay, { stufe: 3, langsamAb: 150, maxSpeed: 25 }); return; } }
     if (s.x < 960 || Math.abs(s.y - ay) > 40) { ansteuern(P, 1000, ay, { stufe: 2 }); return; }
@@ -115,8 +115,13 @@ function ausweichen(P, S) {
     const dx = u.x - s.x; const seite = u.y - s.y;   // seite > 0: der Brocken steht südlich (y wächst nach unten)
     if (dx < 170 && dx > -40) {
       S.aRolle = true; S.aVersuch = (S.aVersuch || 0) + 1;
-      if (S.aVersuch > opt(S, 'l3', 'ohneRolle', 0)) P.cmd({ c: 'helm.dodge', dir: (seite > 0 ? -1 : 1) * (Math.cos(s.angle) >= 0 ? 1 : -1) });
+      if (S.aVersuch > opt(S, 'l3', 'ohneRolle', 0)) { S.aDir = (seite >= 0 ? -1 : 1) * (Math.cos(s.angle) >= 0 ? 1 : -1); P.cmd({ c: 'helm.dodge', dir: S.aDir }); }
     }
+  }
+  // TRA-03 P1 Nacharbeit: der Brocken pendelt auf der Flugachse; nach der Rolle bleibt der Mensch auf der Seite, auf die er gerollt ist, bis er am Brocken vorbei ist (zurück auf die Achse flöge er hinein)
+  if (A && A.z === 'laeuft' && S.aRolle && S.aDir != null && !nurRuder) {
+    const u = Drift.jetzt(g.space.asteroids, g.time).find((o) => o.id === sd.uebung);
+    if (s.x < u.x + 120) ansteuern(P, 1950, sd.start.y + S.aDir * 120, { stufe: 4 });
   }
   if (!A || A.z !== 'laeuft') S.aRolle = false;
 }

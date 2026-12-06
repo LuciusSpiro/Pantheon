@@ -35,10 +35,13 @@ module.exports = (Registry) => {
     params: { praefix: { typ: 'string', pflicht: true } },
     run: (m, a) => { E().vergessen(m.game, a.praefix); } });
   Registry.define({ id: 'training_brocken', art: 'aktion', intern: true,
-    beschreibung: 'Der Trainingsmodus setzt den festen Brockensatz (slalom, ausweichen oder keine), füllt die Schilde und vergisst die Ziele der Sätze (TRA-03 P1)',
+    beschreibung: 'Der Trainingsmodus setzt den festen Brockensatz (slalom, ausweichen oder keine), füllt die Schilde und vergisst die Ziele der Sätze (TRA-03 P1); liegt das Schiff einem Brocken im Weg, erscheint der Satz erst nach dem Wegfliegen (Prüfung training_brocken_wartet)',
     params: { satz: { typ: 'string', pflicht: true } },
     argsPruefen: (args) => (T().satzNamen().includes(args.satz) ? [] : [{ code: 'PARAM-WERT', text: `kennt den Brockensatz '${args.satz}' nicht (Tabellenfeld brocken in server/sim/training.js: ${T().satzNamen().join(', ')})` }]),
     run: (m, a) => { T().brockenSetzen(m.game, a.satz); } });
+  Registry.define({ id: 'training_brocken_wartet', art: 'pruefung', intern: true,
+    beschreibung: 'Der gesetzte Brockensatz wartet noch, weil das Schiff einem seiner Brocken im Weg liegt (er erscheint erst nach dem Wegfliegen; Zustand jetzt, kein dauerhaftes Ziel; TRA-03 P1)', params: {},
+    test: (m) => T().brockenWartet(m.game) });
   Registry.define({ id: 'training_route', art: 'pruefung', intern: true,
     beschreibung: 'Eine Schnellsprung-Route zum Ort ziel steht (selectDest hat sie angelegt, noch nicht verfallen)',
     params: { ziel: { typ: 'loc', pflicht: true } },
