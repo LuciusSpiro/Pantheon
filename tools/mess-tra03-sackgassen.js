@@ -5,7 +5,7 @@
 // Ein Lauf zählt nur dann als sauber, wenn g.errors 0 ist, kein Hänger-Hinweis (hinweis.*) vor 19,5 s nach Schrittstart kam und der erwartete Fehlerweg wirklich betreten wurde (erwartet: Schritte).
 //   node tools/mess-tra03-sackgassen.js                 alle Fälle, 3 Seeds (--seeds N), Tabelle auf stdout und in die Datei (--aus Pfad)
 //   node tools/mess-tra03-sackgassen.js --fall l5       nur Fälle, deren Kennung mit l5 beginnt (l1 … l6, laenge)
-//   node tools/mess-tra03-sackgassen.js --schnell       kurzer Teil für die Kette (je ein Fehlerweg von L1, L4, L5, ein Seed; dazu ein Normaldurchlauf mit der harten Prüfung 0 verdrängte Zeilen), Exit 1 bei Hänger oder verlorener Zeile
+//   node tools/mess-tra03-sackgassen.js --schnell       kurzer Teil für die Kette (je ein Fehlerweg von L1, L4, L5, ein Seed; dazu ein Normaldurchlauf des lesenden Spielers am Client-Modell mit der harten Prüfung 0 verdrängte Zeilen und Lektionsstart-Latenz höchstens 2 s), Exit 1 bei Hänger, verlorener Zeile oder zu später Lektionsansage
 const path = require('path'); process.chdir(path.join(__dirname, '..'));
 const fs = require('fs');
 const Sim = require('./sim-training.js');
@@ -256,88 +256,111 @@ function bewerte(f, runs) {
   return { ok: probleme.length === 0, probleme, zeile: { fall: f.name, variante: f.variante, seeds: runs.length, ergebnis: probleme.length === 0 ? `gelöst ${gel.length}/${runs.length}` : `gelöst ${gel.length}/${runs.length} - PROBLEM`, zeit: zeiten.length ? `${median(zeiten)} s (${Math.min(...zeiten)}-${Math.max(...zeiten)})` : '-', bem: bem.concat(probleme).join('; ') } };
 }
 
-// ---------- Länge: Spielzeit und Lesezeit des Normaldurchlaufs ----------
+// ---------- Länge, Warteschlange und Latenz des Normaldurchlaufs (Client-Modell) ----------
+// TRA-03 Nacharbeit 2: Die Zeilen des Normaldurchlaufs laufen durch den Nachbau der Client-Schlange (tools/oda-client-modell.js, nach public/js/hud.js pushOda und update). Gespeist wird mit ALLEN Zeilen, die der Client
+// bekäme: jede g.oda des Servers (Buch, Spielzeilen wie Erstbesuch und Reise, soweit das Training sie nicht stumm schaltet), ohne „Abzeichen erreicht: …“ (blendet der Client aus). Selbst erzeugte Zeilen des Clients
+// (sceneWait, enternFrei, lore) gibt es im Fliegen-Training nicht (siehe oda-client-modell.js).
+// Zwei Spielerprofile:
+//   lesend         handelt in einem Schritt mit neuer Anweisung erst, wenn deren Zeile im Client voll getippt ist, plus 2 s (sim-training.js liestAmClient)  -> harte Prüfung: 0 verdrängte und 0 als gleicher Text verworfene Zeilen,
+//                  Latenz Push -> Anzeige der ersten Zeile jedes Lektionsstarts höchstens LATENZ_START_MAX s
+//   schnellspieler handelt ohne zu lesen (0,6-2 s nach jedem Schritt)  -> nur berichtet; Ziel: keine verlorene Bestätigung eines Pflichtziels (ok.*)
 const LESE_ZEICHEN_S = 15;
-// Nachbau von HUD.update (public/js/hud.js): Warteschlange, Tippen 45 Zeichen/s (90 bei mehr als einer wartenden Zeile), Haltezeit 3,5 s (1,6 s bei wartender Zeile) + 0,025 s je Zeichen; gleiche Texte werden verworfen, mehr als 6 wartende Zeilen verdrängen die älteste
-function odaAnzeige(odas, bis) {
-  const q = []; let cur = null; let i = 0; const out = []; let verworfen = 0, doppelt = 0; const verdraengt = []; const gleich = []; const dt = 1 / 30;
-  for (let t = 0; t < bis + 600 && (i < odas.length || q.length || cur); t += dt) {
-    for (; i < odas.length && odas[i].t <= t; i++) {
-      const x = odas[i];
-      if ((cur && cur.text === x.text) || q.some((m) => m.text === x.text)) { doppelt++; gleich.push({ t: x.t, text: x.text }); continue; }
-      q.push({ text: x.text, push: x.t }); while (q.length > 6) { const w = q.shift(); verworfen++; verdraengt.push({ t: x.t, text: w.text }); }
-    }
-    if (!cur && q.length) { const m = q.shift(); cur = { text: m.text, push: m.push, start: t, shown: 0, hold: 0 }; }
-    if (cur) {
-      const cps = q.length > 1 ? 90 : 45;
-      if (cur.shown < cur.text.length) cur.shown = Math.min(cur.text.length, cur.shown + cps * dt);
-      else { cur.hold += dt; if (cur.hold > (q.length ? 1.6 : 3.5) + cur.text.length * 0.025) { out.push({ text: cur.text, push: cur.push, start: cur.start, ende: t }); cur = null; } }
-    }
-  }
-  return { zeilen: out, verworfen, doppelt, verdraengt, gleich };
+const LATENZ_START_MAX = 2;   // s: Latenz Push -> Beginn der Anzeige der ersten Zeile eines Lektionsstarts (lesender Spieler)
+const { OdaClient } = require('./oda-client-modell.js');
+const BUCHTEXTE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'regiebuecher', 'tra_fliegen.regiebuch.json'), 'utf8')).texte;
+const SCHLUESSEL = Object.fromEntries(Object.entries(BUCHTEXTE).map(([k, t]) => [t, k]));   // Text -> Schlüssel (ok.*, ansage.*, ...)
+const PFLICHT = /^ok\.|^ansage\./;   // Bestätigungen der Ziele (zugleich Anweisung) und Zusatzzeilen: wer sie verliert, verliert Erklärung
+function odaClientLauf(P, S, g, client) {   // nach jedem g.step(): neue Zeilen speisen, den Client einen Takt weiterlaufen lassen
+  if (S.odaFeed == null) S.odaFeed = 0;
+  for (; S.odaFeed < P.odas.length; S.odaFeed++) { const o = P.odas[S.odaFeed]; if (!/^Abzeichen erreicht/.test(o.text)) client.speisen(o.t, o.text); }
+  client.tick(g.time);
 }
-function laenge(seeds, o) {   // o.schnellspieler: der Ersatz liest nicht (Gegenprobe: ein Spieler, der jede Zeile sofort wegklickt, ist schneller als jeder Leser)
+function laenge(seeds, o) {   // o.schnellspieler: der Ersatz liest nicht (Profil Schnellspieler)
   const ergebnisse = [];
   for (const seed of seeds) {
     const P = Sim.partie('training_fliegen', { seed }); const g = P.g;
-    const rng = makeRng((seed * 2654435761) >>> 0); const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: o && o.schnellspieler ? { schnellspieler: true } : null };
+    const client = new OdaClient();
+    const rng = makeRng((seed * 2654435761) >>> 0); const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: o && o.schnellspieler ? { schnellspieler: true } : null, client };
     const K = Sim.SKRIPTE.training_fliegen; const T = () => g.arena.training;
     const t0 = g.time; const lek = {}; let letzterLek = null; let fertigT = null;
     while (g.time - t0 < 2400) {
-      K.schritt(P, S); g.step();
+      K.schritt(P, S); g.step(); odaClientLauf(P, S, g, client);
       const st = g.mission.state.stage; const l = st && /^l\d_/.test(st) ? st.slice(0, 2) : null;
       if (l && l !== letzterLek) { letzterLek = l; lek[l] = g.time - t0; }
       if (T().versuch === 1 && T().gemeldet) { fertigT = g.time - t0; break; }
     }
     if (fertigT == null) { ergebnisse.push({ seed, fehl: true }); continue; }
-    const odas = P.odas.filter((x) => x.t - t0 <= fertigT && !/^Abzeichen erreicht|^Training geschafft/.test(x.text)).map((x) => ({ t: x.t - t0, text: x.text }));
-    const an = odaAnzeige(odas, fertigT);
-    const zeichen = odas.reduce((a, x) => a + x.text.length, 0);
+    for (let t = g.time; (client.cur || client.q.length) && t < g.time + 600; t += 1 / 30) client.tick(t);   // den Rest ausschreiben lassen
+    const zeilen = client.zeilen.filter((z) => z.t - t0 <= fertigT && !/^Training geschafft/.test(z.text));
+    const gezeigt = zeilen.filter((z) => z.status === 'gezeigt');
+    const zeichen = zeilen.reduce((a, z) => a + z.text.length, 0);
     const grenzen = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
-    const proLek = grenzen.map((l, i) => { const a = lek[l]; const b = i < 5 ? lek[grenzen[i + 1]] : fertigT; const z = odas.filter((x) => x.t >= a && x.t < b); return { l, spiel: +(b - a).toFixed(1), zeilen: z.length, lese: +(z.reduce((s, x) => s + x.text.length, 0) / LESE_ZEICHEN_S).toFixed(1) }; });
-    ergebnisse.push({ seed, spiel: +fertigT.toFixed(1), zeilen: odas.length, zeichen, lese: +(zeichen / LESE_ZEICHEN_S).toFixed(1), anzeige: +an.zeilen.reduce((a, z) => a + (z.ende - z.start), 0).toFixed(1), verworfen: an.verworfen, doppelt: an.doppelt, maxWarte: +Math.max(0, ...an.zeilen.map((z) => z.start - z.push)).toFixed(1), proLek, fehler: g.errors, verdraengt: an.verdraengt, gleich: an.gleich, anzeigeEnde: an.zeilen.length ? +an.zeilen[an.zeilen.length - 1].ende.toFixed(1) : 0, odas, zeilenAnzeige: an.zeilen });
+    const proLek = grenzen.map((l, i) => {
+      const a = lek[l]; const b = i < 5 ? lek[grenzen[i + 1]] : fertigT; const z = zeilen.filter((x) => x.t - t0 >= a && x.t - t0 < b);
+      const erste = zeilen.find((x) => x.t - t0 >= a - 0.05);   // erste Zeile des Lektionsstarts
+      return { l, spiel: +(b - a).toFixed(1), zeilen: z.length, lese: +(z.reduce((s, x) => s + x.text.length, 0) / LESE_ZEICHEN_S).toFixed(1), startLatenz: erste && erste.start != null ? +(erste.start - erste.t).toFixed(1) : null, startText: erste ? erste.text.slice(0, 40) : null, startStatus: erste ? erste.status : null };
+    });
+    const verloren = [].concat(client.verdraengt.map((v) => ({ art: 'verdrängt', t: v.t - t0, text: v.text })), client.doppelt.map((v) => ({ art: 'doppelt', t: v.t - t0, text: v.text }))).filter((v) => v.t <= fertigT);
+    const lat = gezeigt.map((z) => z.start - z.t);
+    ergebnisse.push({ zz: zeilen.map((z) => [+(z.t - t0).toFixed(1), z.start == null ? null : +(z.start - t0).toFixed(1), z.ende == null ? null : +(z.ende - t0).toFixed(1), z.status, (SCHLUESSEL[z.text] || z.text.slice(0, 20))]), seed, spiel: +fertigT.toFixed(1), zeilen: zeilen.length, zeichen, lese: +(zeichen / LESE_ZEICHEN_S).toFixed(1), anzeige: +gezeigt.reduce((a, z) => a + (z.ende - z.start), 0).toFixed(1),
+      verworfen: verloren.filter((v) => v.art === 'verdrängt').length, doppelt: verloren.filter((v) => v.art === 'doppelt').length, verdraengt: verloren.filter((v) => v.art === 'verdrängt').map((v) => ({ t: v.t, text: v.text })), gleich: verloren.filter((v) => v.art === 'doppelt').map((v) => ({ t: v.t, text: v.text })),
+      verlorenPflicht: verloren.filter((v) => PFLICHT.test(SCHLUESSEL[v.text] || '')).map((v) => ({ art: v.art, t: v.t, schluessel: SCHLUESSEL[v.text] })),
+      maxWarte: +Math.max(0, ...lat).toFixed(1), maxVoll: +Math.max(0, ...gezeigt.map((z) => (z.voll == null ? z.start : z.voll) - z.t)).toFixed(1), proLek, fehler: g.errors,
+      anzeigeEnde: gezeigt.length ? +(gezeigt[gezeigt.length - 1].ende - t0).toFixed(1) : 0, odas: zeilen.map((z) => ({ t: z.t - t0, text: z.text })) });
   }
   return ergebnisse;
 }
-// Harte Prüfung (TRA-03 P2a Nacharbeit): im Normaldurchlauf geht KEINE Zeile verloren. Der Client wirft die älteste wartende Zeile weg, wenn mehr als 6 warten, und verwirft eine Zeile, deren Text schon läuft oder wartet.
+// Harte Prüfung für den lesenden Spieler: im Normaldurchlauf geht KEINE Zeile verloren (verdrängt, als gleicher Text verworfen) und jede erste Zeile eines Lektionsstarts erscheint höchstens LATENZ_START_MAX s nach dem Push.
 function verlorenePruefen(ergebnisse) {
   const probleme = [];
   for (const e of ergebnisse) {
     if (e.fehl) { probleme.push('Seed ' + e.seed + ': Normaldurchlauf ohne Abzeichen'); continue; }
     if (e.verworfen) probleme.push('Seed ' + e.seed + ': ' + e.verworfen + ' verdrängte Zeile(n): ' + e.verdraengt.map((v) => v.t.toFixed(0) + ' s ' + v.text.slice(0, 40)).join(' | '));
     if (e.doppelt) probleme.push('Seed ' + e.seed + ': ' + e.doppelt + ' Zeile(n) als gleicher Text verworfen: ' + e.gleich.map((v) => v.t.toFixed(0) + ' s ' + v.text.slice(0, 40)).join(' | '));
+    for (const l of e.proLek) if (l.startLatenz == null || l.startLatenz > LATENZ_START_MAX) probleme.push('Seed ' + e.seed + ': Lektionsstart ' + l.l + ' erscheint ' + (l.startLatenz == null ? 'nie (' + l.startStatus + ')' : l.startLatenz + ' s') + ' nach dem Push (' + l.startText + ')');
   }
   return probleme;
 }
-function laengeText(ergebnisse) {
+function laengeText(ergebnisse, schnellEr) {
   const ok = ergebnisse.filter((e) => !e.fehl); const md = (k) => median(ok.map((e) => e[k]));
   const L = [];
-  L.push(`Normaldurchlauf (Mensch-Ersatz, ${ergebnisse.length} Seeds, ${ok.length} bis zum Abzeichen, g.errors ${ok.reduce((a, e) => a + e.fehler, 0)}):`);
+  L.push(`Normaldurchlauf, lesender Spieler (Mensch-Ersatz am Client-Modell, ${ergebnisse.length} Seeds, ${ok.length} bis zum Abzeichen, g.errors ${ok.reduce((a, e) => a + e.fehler, 0)}):`);
   L.push('');
   L.push('| Größe | Median | min-max |');
   L.push('|---|---|---|');
   const mm = (k) => `${Math.min(...ok.map((e) => e[k]))}-${Math.max(...ok.map((e) => e[k]))}`;
-  L.push(`| Spielzeit bis Abzeichen (Ersatz reagiert nach 0,6-2 s, kein Nachdenken) | ${md('spiel')} s (${(md('spiel') / 60).toFixed(1)} min) | ${mm('spiel')} s |`);
-  L.push(`| ODA-Zeilen im Normalfall | ${md('zeilen')} | ${mm('zeilen')} |`);
+  L.push(`| Spielzeit bis Abzeichen (liest die Anweisung zu Ende, plus 2 s) | ${md('spiel')} s (${(md('spiel') / 60).toFixed(1)} min) | ${mm('spiel')} s |`);
+  L.push(`| ODA-Zeilen | ${md('zeilen')} | ${mm('zeilen')} |`);
   L.push(`| Zeichen aller ODA-Zeilen | ${md('zeichen')} | ${mm('zeichen')} |`);
   L.push(`| Lesezeit bei ${LESE_ZEICHEN_S} Zeichen/s | ${md('lese')} s (${(md('lese') / 60).toFixed(1)} min) | ${mm('lese')} s |`);
-  L.push(`| tatsächliche Anzeigedauer im Client (Tippen 45/90 Zeichen/s plus Haltezeit 3,5 s + 0,025 s/Zeichen, Nachbau von HUD.update) | ${md('anzeige')} s (${(md('anzeige') / 60).toFixed(1)} min) | ${mm('anzeige')} s |`);
+  L.push(`| Anzeigedauer im Client (Nachbau von HUD.update) | ${md('anzeige')} s (${(md('anzeige') / 60).toFixed(1)} min) | ${mm('anzeige')} s |`);
   L.push(`| Ende der letzten ODA-Anzeige | ${md('anzeigeEnde')} s | ${mm('anzeigeEnde')} s |`);
-  L.push(`| längste Wartezeit einer Zeile in der Warteschlange | ${md('maxWarte')} s | ${mm('maxWarte')} s |`);
-  L.push(`| verdrängte Zeilen (mehr als 6 wartend, der Client wirft die älteste weg) | ${md('verworfen')} | ${mm('verworfen')} |`);
+  L.push(`| größte Latenz Push -> Beginn der Anzeige (irgendeine Zeile) | ${md('maxWarte')} s | ${mm('maxWarte')} s |`);
+  L.push(`| größte Latenz Push -> voll getippt | ${md('maxVoll')} s | ${mm('maxVoll')} s |`);
+  L.push(`| verdrängte Zeilen (mehr als 6 wartend) | ${md('verworfen')} | ${mm('verworfen')} |`);
   L.push(`| als gleicher Text verworfene Zeilen | ${md('doppelt')} | ${mm('doppelt')} |`);
   L.push('');
-  const e1 = ok[0];
-  L.push('Vom Client verdrängte Zeilen (Seed ' + e1.seed + ', die Warteschlange fasst 6, die älteste wartende Zeile fliegt raus, der Spieler liest sie nie):');
+  L.push(`Latenz Push -> Beginn der Anzeige der ersten Zeile eines Lektionsstarts (Grenze ${LATENZ_START_MAX} s), je Lektion Median/Maximum über die Seeds:`);
   L.push('');
-  for (const v of e1.verdraengt) L.push(`- ${v.t.toFixed(0)} s: ${v.text}`);
-  for (const v of e1.gleich) L.push(`- ${v.t.toFixed(0)} s (gleicher Text wie die laufende/wartende Zeile, nicht noch einmal gezeigt): ${v.text}`);
+  L.push('| Lektion | Median s | Maximum s |');
+  L.push('|---|---|---|');
+  for (let i = 0; i < 6; i++) { const a = ok.map((e) => e.proLek[i].startLatenz).filter((x) => x != null); L.push(`| L${i + 1} | ${median(a)} | ${a.length ? Math.max(...a) : '-'} |`); }
   L.push('');
   L.push('Je Lektion (Median über die Seeds): Spielzeit der Lektion, ODA-Zeilen, Lesezeit bei ' + LESE_ZEICHEN_S + ' Zeichen/s:');
   L.push('');
   L.push('| Lektion | Spielzeit s | ODA-Zeilen | Lesezeit s |');
   L.push('|---|---|---|---|');
   for (let i = 0; i < 6; i++) { const a = ok.map((e) => e.proLek[i]); L.push(`| L${i + 1} | ${median(a.map((x) => x.spiel))} | ${median(a.map((x) => x.zeilen))} | ${median(a.map((x) => x.lese))} |`); }
+  if (schnellEr && schnellEr.length) {
+    const s = schnellEr.filter((e) => !e.fehl); const ms = (k) => median(s.map((e) => e[k]));
+    L.push('');
+    L.push(`Profil Schnellspieler (handelt ohne zu lesen, 0,6-2 s nach jedem Schritt; berichtet, nicht geprüft; ${schnellEr.length} Seeds): Spielzeit ${ms('spiel')} s (${Math.min(...s.map((e) => e.spiel))}-${Math.max(...s.map((e) => e.spiel))}), größte Latenz Push -> Anzeige ${ms('maxWarte')} s (max ${Math.max(...s.map((e) => e.maxWarte))}), `
+      + `verdrängt ${s.map((e) => e.verworfen).join('/')}, als gleich verworfen ${s.map((e) => e.doppelt).join('/')} (je Seed); Lektionsstart-Latenz Maximum je Lektion ${[0, 1, 2, 3, 4, 5].map((i) => 'L' + (i + 1) + ' ' + Math.max(...s.map((e) => e.proLek[i].startLatenz == null ? 0 : e.proLek[i].startLatenz))).join(', ')} s.`);
+    const verl = [].concat(...s.map((e) => e.verlorenPflicht.map((v) => 'Seed ' + e.seed + ' ' + v.t.toFixed(0) + ' s ' + v.schluessel + ' (' + v.art + ')')));
+    L.push(`Verlorene Zeilen mit Bestätigung eines Ziels oder Zusatzzeile (ok.*, ansage.*) beim Schnellspieler: ${verl.length ? verl.join('; ') : 'keine'}.`);
+    const alleVerl = [].concat(...s.map((e) => e.verdraengt.concat(e.gleich).map((v) => 'Seed ' + e.seed + ' ' + v.t.toFixed(0) + ' s ' + (SCHLUESSEL[v.text] || v.text.slice(0, 30)))));
+    if (alleVerl.length) L.push('Alle verlorenen Zeilen des Schnellspielers: ' + alleVerl.join('; ') + '.');
+  }
   return L.join('\n');
 }
 
@@ -367,9 +390,8 @@ function main(argv) {
   let verloren = [];
   if (!schnell && (!filter || filter === 'laenge')) {
     const erg = laenge(Array.from({ length: 10 }, (_, i) => i + 1)); verloren = verlorenePruefen(erg);
-    text += '\n' + laengeText(erg) + '\n';
-    const schnellEr = laenge([1, 2, 3], { schnellspieler: true }).filter((e) => !e.fehl);
-    text += '\nGegenprobe Schnellspieler (der Ersatz liest nicht, handelt 0,6-2 s nach jedem Schritt; nur zur Einordnung, keine Prüfung): Spielzeit ' + median(schnellEr.map((e) => e.spiel)) + ' s, verdrängte Zeilen ' + schnellEr.map((e) => e.verworfen).join('/') + ' (je Seed)\n';
+    const schnellEr = laenge(Array.from({ length: 10 }, (_, k) => k + 1), { schnellspieler: true });
+    text += '\n' + laengeText(erg, schnellEr) + '\n';
   } else if (schnell) verloren = verlorenePruefen(laenge([1]));   // kurzer Teil der Kette: ein Seed Normaldurchlauf, 0 verdrängte Zeilen
   schlecht += verloren.length; for (const v of verloren) details.push('Länge: ' + v);
   const fuss = `\nRechenzeit ${((Date.now() - t0) / 1000).toFixed(0)} s, ${tabelle.length} Fälle, ${n} Seed(s), Probleme: ${schlecht}\n` + (details.length ? details.join('\n') + '\n' : '');
@@ -377,5 +399,5 @@ function main(argv) {
   if (!schnell && !filter) { try { fs.writeFileSync(aus, text + fuss); } catch (e) { console.error('Datei nicht geschrieben: ' + e.message); } }
   process.exit(schlecht ? 1 : 0);
 }
-module.exports = { FAELLE, lauf, bewerte, laenge, odaAnzeige, verlorenePruefen };
+module.exports = { FAELLE, lauf, bewerte, laenge, verlorenePruefen };
 if (require.main === module) main(process.argv.slice(2));

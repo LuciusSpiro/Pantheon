@@ -133,8 +133,9 @@ const ZUGEHOERIG = {   // je Buchschritt: was der Mensch jetzt tippt
     if (P.g.ship.docked) gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 }));
     else ansteuern(P, 1300, 760, { stufe: 3 });
   },
-  l1_runter(P, S) { gedrosselt(S, 's', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: -1 })); },
-  l1_ruder(P, S) { P.cmd({ c: 'helm.input', turn: S.richtung, thrust: 0 }); },
+  // Steht die Lerche wieder am Liegeplatz (Stufe 1 gleitet zurück ins Dock), wartet der Mensch auf den Hinweis (20 s, hinweis.wieder_ab) und gibt mit W Schub
+  l1_runter(P, S) { if (P.g.ship.docked) { if (P.g.time - S.schrittAb >= 21) gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 })); return; } gedrosselt(S, 's', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: -1 })); },
+  l1_ruder(P, S) { if (P.g.ship.docked) { if (P.g.time - S.schrittAb >= 21) gedrosselt(S, 'w', P.g, 1, () => P.cmd({ c: 'helm.throttle', delta: 1 })); return; } P.cmd({ c: 'helm.input', turn: S.richtung, thrust: 0 }); },
   l1_stopp(P, S) {   // mindestens 400 von der Station weg (Hafen-Ostseite), dann Allstopp und stehen bleiben
     const st = station(P); const s = P.g.ship;
     if (!S.stoppFern && dist(s.x, s.y, st.x, st.y) < 480) ansteuern(P, 1150, 860, { stufe: 3 });
@@ -179,12 +180,26 @@ function lesepause(P, S, id) {
   halt(P);
   if (id !== 'l1_hoch' && id !== 'l1_runter' && !sh.docked && sh.helm.stage !== 1) P.cmd({ c: 'helm.throttle', set: 1 });   // in l1_runter ist der Schub-zurück-Druck (S) selbst das Ziel
 }
+// TRA-03 Nacharbeit 2: lesender Mensch am Client-Modell (tools/oda-client-modell.js, S.client): Er handelt in einem Schritt mit neuer Anweisung erst, wenn die letzte Eröffnungszeile des Schritts (Eintritt, Ansage-Timer)
+// im Client ANGEZEIGT, also voll getippt ist, plus 2 s. Eine verworfene oder verdrängte Zeile hält ihn nicht auf (er sieht sie nie). Nicht dabei: die Tore 2 bis 5 des Slaloms (nur Lob, der Flug geht weiter)
+// und die Fehlerwege. Wer S.client nicht setzt, liest nach dem alten Modell (liestBis, 15 Zeichen/s).
+const LESEN_NACH_ANZEIGE_S = 2;
+const MIT_ANWEISUNG = new Set(['l1_hoch', 'l1_runter', 'l1_ruder', 'l1_stopp', 'l2_tor1', 'l3_start', 'l4_ring', 'l4_falt', 'l4_zurueck', 'l5_hin', 'l5_rueck', 'l6_dock', 'l6_ablegen']);
+function liestAmClient(P, S, id) {   // true = der Mensch liest noch
+  const g = P.g;
+  if (g.time < S.schrittAb + S.ansageAt + 0.3) return true;   // die letzte Eröffnungszeile ist noch nicht einmal gesprochen
+  if (!MIT_ANWEISUNG.has(id)) return false;
+  const z = S.client.letzteZwischen(S.schrittAb - 0.05, S.schrittAb + S.ansageAt + 0.5);
+  if (!z || z.status === 'doppelt' || z.status === 'verdraengt') return false;
+  return z.voll == null || g.time < z.voll + LESEN_NACH_ANZEIGE_S;
+}
 function skriptFliegen(P, S) {
   const id = P.schritt();
   lesen(P, S);
   if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; S.ansageAt = letzteAnsage(P.g, id); if (id === 'l1_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.stoppFern = false; S.sl = null; S.aPhase = null; S.aVersuch = 0; S.aWeg = false; } }   // neuer Versuch: Skriptzustand zurück
   if (P.g.time - S.schrittAb < S.reaktion) return;   // Lesezeit nach jedem neuen Schritt
-  if (S.ansageAt > 0 && !(S.opt && S.opt.schnellspieler) && (P.g.time - S.schrittAb < S.ansageAt + 0.3 || P.g.time < S.liestBis)) { lesepause(P, S, id); return; }   // liest noch
+  if (S.client && !(S.opt && S.opt.schnellspieler)) { if (liestAmClient(P, S, id)) { lesepause(P, S, id); return; } }   // liest am Client-Modell
+  else if (S.ansageAt > 0 && !(S.opt && S.opt.schnellspieler) && (P.g.time - S.schrittAb < S.ansageAt + 0.3 || P.g.time < S.liestBis)) { lesepause(P, S, id); return; }   // liest noch
   if (id === 'l1_ruder' && S.richtung == null) S.richtung = 1;
   if (S.opt && S.opt.uebersteuern && S.opt.uebersteuern(P, S, id)) return;   // Paket 2b (mess-tra03-sackgassen): ein Fall übernimmt den Schritt
   const f = ZUGEHOERIG[id]; if (f) f(P, S);

@@ -30,13 +30,14 @@ const MUTATIONEN = [
   // TRA-03 P2a: die vier Fehlerbilder der Lektionsreihe
   { name: 'schnellOk über den Ort: l5_hin schließt ab, sobald die Lerche in B-7 ist (atLocation b7 statt Ziel schnellsprung)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l5_hin').next[0].if = { atLocation: 'b7' }; }) },
   { name: 'Satz nicht gewechselt: l2_tor1 stellt den Slalom-Satz nicht', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l2_tor1'); s.enter = s.enter.filter((a) => a.do !== 'training_brocken'); }) },
-  { name: 'Ansage fehlt: Lektion 4 beginnt ohne Ansage (l4_ring)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_ring'); s.timers = (s.timers || []).filter((t) => !/^@ansage\./.test(t.oda || '')); }) },
+  { name: 'Ansage fehlt: Lektion 4 beginnt ohne Zeile (l4_ring spricht ok.ausweichen nicht)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_ring'); s.enter = s.enter.filter((a) => a.oda !== '@ok.ausweichen'); }) },
   { name: 'Zweig S1 fehlt: l4_falt kennt den Gürtel nicht (kein l4_guertel)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l4_falt'); s.next = s.next.filter((x) => x.goto !== 'l4_guertel'); }) },
   { name: 'Route weg bleibt ohne neues Ziel (l5_hin_neu setzt Sprungziel b7 nicht neu)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_hin_neu'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
   { name: 'Treffer im Slalom ohne Kommentar (l2_tor1 on.asteroid leer)', datei: BUCH, aendern: buch((d) => { delete schritt(d, 'l2_tor1').on; }) },
   { name: 'Kein Kommentar bei F statt G (l5_nach_hin ohne kommentar.nach_f)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_nach_hin'); s.enter = s.enter.filter((a) => !(a.oda === '@kommentar.nach_f' || JSON.stringify(a).includes('kommentar.nach_f'))); }) },
   // TRA-03 P2a Nacharbeit: Warteschlange, Zahlen, Fehlversuche
-  { name: 'Zwei Ansagen zu dicht (ansage.l1b schon bei 5 s, vor dem Ende von l1a)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l1_hoch').timers.find((t) => t.oda === '@ansage.l1b').at = 5; }) },
+  { name: 'Zusatzzeile zu dicht (ansage.l4d in l4_ring schon bei 3 s, vor dem Ende der Zeile des Schrittwechsels)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l4_ring').timers.find((t) => t.oda === '@ansage.l4d').at = 3; }) },
+  { name: 'Zwei Zeilen beim Schrittwechsel (l1_runter spricht zusätzlich ansage.l1a)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l1_runter').enter.push({ oda: '@ansage.l1a' }); }) },
   { name: 'Hinweis mitten in den Ansagen (hinweis.ring in l4_ring bei 20 s, zweite Ansage erst bei 26 s)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l4_ring').timers.find((t) => t.oda === '@ansage.l4d').at = 26; }) },
   { name: 'Falsche Zahl im Text (580 m wird 550 m)', datei: BUCH, aendern: ersetzen('Startlinie, 580 m östlich', 'Startlinie, 550 m östlich') },
   { name: 'Fehlversuch zählt nur als Treffer oder Vorbeiflug (l3_start: ausweich_fehl entfällt)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l3_start'); s.next.find((x) => x.goto === 'l3_fehl').if = { check: { name: 'training_ziel', id: 'brocken_treffer' } }; }) },

@@ -118,7 +118,7 @@ class Explore {
       Geld.einnehmen(g, marks, 'erkundung');
       // §21.2: Erstbesuche gehören zu keinem Auftrag (außer dem Wrack -> Zaunkönig)
       this.addLog(`Erstbesuch: ${loc.name}. ${loc.desc} (+${marks} Marken)`, id, LOC_BOOK[id] || null);
-      g.oda(loc.first + (wasKnown ? '' : ' Neuer Ort im Logbuch!'), null);
+      if (!require('./training.js').odaKommentareAus(g)) g.oda(loc.first + (wasKnown ? '' : ' Neuer Ort im Logbuch!'), null);   // TRA-03 Nacharbeit 2: im Fliegen-Training sagt das Buch selbst, wo wir sind
       g.emit('sfx', { name: 'discovery' });
       g.missionEvent('firstVisit', { loc: id });
     }

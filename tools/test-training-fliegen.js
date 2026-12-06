@@ -65,8 +65,10 @@ section('Katalog: Buch und Checker', () => {
   // Lektionen: Ansage am ersten Schritt innerhalb 1 s, Ziele in der Checkliste
   for (const L of LEKTIONEN) {
     const s = schritt(d, L.erster);
-    const a = (s.timers || []).filter((t) => t.at <= 1 && /^@ansage\./.test(t.oda || ''));
-    ok(a.length >= 1, 'Lektion ' + L.nr + ' (' + L.erster + '): Ansage mit Timer bis 1 s (' + a.map((t) => t.oda).join(',') + ')');
+    // TRA-03 Nacharbeit 2: der Lektionsbeginn ist EINE Zeile beim Eintritt (Bestätigung des letzten Ziels der Vorlektion und Ansage mit Begründung, ok.*) oder, am Anfang des Trainings, die Ansage nach höchstens 1 s
+    const a = (s.timers || []).filter((t) => t.at <= 1 && /^@ansage\./.test(t.oda || '')).map((t) => t.oda).concat(alleOdas(s.enter || []).filter((x) => x.if === undefined && /^@(ok|ansage)\./.test(x.oda)).map((x) => x.oda));
+    ok(a.length === 1, 'Lektion ' + L.nr + ' (' + L.erster + '): genau eine Zeile zum Lektionsbeginn, beim Eintritt oder nach höchstens 1 s (' + a.join(',') + ')');
+    ok(d.texte[a[0].slice(1)].length <= 120, 'Lektion ' + L.nr + ': die Zeile zum Lektionsbeginn hat höchstens 120 Zeichen (' + d.texte[a[0].slice(1)].length + ')');
     ok(JSON.stringify((s.objectives || []).map((o) => o.id)) === JSON.stringify(L.ziele), 'Lektion ' + L.nr + ': Checkliste ' + L.ziele.join(', '));
     if (L.satz) {
       const e = (s.enter || []).filter((x) => x.do === 'training_brocken');
@@ -75,7 +77,23 @@ section('Katalog: Buch und Checker', () => {
   }
   // jede Ansage der Lektion sagt, WARUM (Begründung): Ansagen sind vorhanden, ODA-Länge hält der Checker
   const ansagen = Object.keys(d.texte).filter((k) => /^ansage\./.test(k));
-  ok(ansagen.length >= 12, ansagen.length + ' Ansage-Texte');
+  ok(ansagen.length >= 6, ansagen.length + ' Ansage-Texte (Zusatzzeilen); der Lektionsbeginn steht in der Bestätigung des letzten Ziels der Vorlektion (ok.*)');
+  // TRA-03 Nacharbeit 2: an jedem Schrittwechsel höchstens EINE Zeile (Bestätigung und nächste Anweisung zusammen); die Zusatzzeilen eines Schritts kommen als Timer, erst wenn die Zeile des Wechsels ausgezeigt ist
+  {
+    const mehr = []; const zusatz = [];
+    for (const s of d.steps) {
+      const un = alleOdas(s.enter || []).filter((x) => x.if === undefined);
+      if (un.length > 1) mehr.push(s.id + ' (' + un.map((x) => x.oda).join('+') + ')');
+      const bed = alleOdas(s.enter || []).filter((x) => x.if !== undefined);
+      if (un.length && bed.length) mehr.push(s.id + ' (unbedingt und bedingt)');
+      const t = (s.timers || []).filter((x) => /^@(ansage|kommentar)\./.test(x.oda || '') && x.if === undefined);
+      if (un.length === 1 && t.length) { const ende = Math.ceil(Gen.anzeigeDauer(d.texte[un[0].oda.slice(1)])); for (const x of t) if (x.at < ende) zusatz.push(s.id + ' ' + x.oda + ' bei ' + x.at + ' s, Zeile des Wechsels bis ' + ende + ' s'); }
+    }
+    ok(mehr.length === 0, 'höchstens eine Zeile beim Eintritt in einen Schritt (' + (mehr.join(', ') || 'jeder Schritt eine') + ')');
+    ok(zusatz.length === 0, 'Zusatzzeilen eines Schritts erst nach dem Ende der Zeile des Schrittwechsels (' + (zusatz.join('; ') || 'alle') + ')');
+    const ohneOk = d.steps.filter((s) => /^l[1-6]_/.test(s.id) && !/(fehl|neu|wieder|nach|guertel|fertig|heim|versuch)/.test(s.id) && s.id !== 'l1_hoch' && !alleOdas(s.enter || []).some((x) => /^@ok\./.test(x.oda))).map((s) => s.id);
+    ok(ohneOk.length === 0, 'jeder Schritt des Normalwegs (außer dem ersten) beginnt mit der Bestätigung des vorigen Ziels (ok.*, zugleich die nächste Anweisung) (ohne: ' + (ohneOk.join(', ') || 'keiner') + ')');
+  }
   // Ziele: Text (ziel.*), Bestätigung (ok.*), Länge, Zahl je Schritt
   const ziele = []; for (const s of d.steps) for (const o of s.objectives || []) if (!ziele.includes(o.id)) ziele.push(o.id);
   ok(ziele.every((z) => typeof d.texte['ziel.' + z] === 'string'), 'jedes Ziel hat einen Text (ziel.*): ' + ziele.length + ' Ziele');
@@ -115,8 +133,8 @@ section('Katalog: Buch und Checker', () => {
     // Erklärungen am Moment: 8 s Ladung beim Ring, Zwischenhalt, Rückblick
     const regeln = (id) => JSON.stringify(schritt(d, id).rules || []);
     ok(regeln('l5_hin').includes('ok.ring5') && regeln('l5_hin').includes('ansage.l5d') && regeln('l5_hin').includes('"splitter"') && regeln('l5_hin').includes('reise_laeuft'), 'l5_hin: 8 s Ladung beim Erreichen des Rings (ok.ring5), 4 s je Sektor und Zwischensektoren beim Zwischenhalt im Gürtel (ansage.l5d)');
-    ok(JSON.stringify(schritt(d, 'l4_falt').timers).includes('ansage.l4b') && JSON.stringify(schritt(d, 'l4_zurueck').timers).includes('ansage.l4c'), 'L4: die Ladung im Ring wird im Ring erklärt (l4_falt), woher das Ziel kommt beim Rückweg (l4_zurueck)');
-    ok(JSON.stringify(schritt(d, 'l6_dock').enter).includes('ansage.l5e'), 'Rückblick „Wann welcher“ beim Eintritt von l6_dock (beide Sprungarten sind geflogen)');
+    ok(JSON.stringify(schritt(d, 'l4_falt').enter).includes('ok.ring') && JSON.stringify(schritt(d, 'l4_zurueck').enter).includes('ok.falt'), 'L4: die Ladung im Ring wird beim Erreichen des Rings erklärt (ok.ring, Eintritt l4_falt), woher das Ziel kommt beim Rückweg (ok.falt, Eintritt l4_zurueck)');
+    ok(JSON.stringify(schritt(d, 'l6_dock').timers).includes('ansage.l5e'), 'Rückblick „Wann welcher“ als Zusatzzeile von l6_dock (beide Sprungarten sind geflogen)');
   }
   // Konsistenz aller Fliegen-Texte (Designer-Review): Einheiten, Stufen, Tasten, Ton, Begriffe
   {
@@ -143,15 +161,15 @@ section('Katalog: Buch und Checker', () => {
     const t = d.texte; const zahl = (k, re) => { const m = re.exec(t[k]); return m ? Number(m[1]) : null; };
     ok(zahl('hinweis.ausweichen1', /(\d+) m östlich der Station/) === startlinie, 'Startlinie: ' + startlinie + ' m östlich der Station (Tabelle brocken.hafen.ausweichen.start.x - Station.x), Text: ' + zahl('hinweis.ausweichen1', /(\d+) m östlich der Station/));
     ok(Math.abs(T.ausweichen.start.y - dk.y) <= Erk.AUSWEICH_QUER && /auf Höhe des Liegeplatzes/.test(t['hinweis.ausweichen1']), 'Querlage: die Flugachse liegt auf Höhe des Liegeplatzes (innerhalb der ' + Erk.AUSWEICH_QUER + ' m, die die Startlinie auslösen), und der Hinweis sagt es');
-    const tor1 = zahl('ansage.l2b', /gut (\d+) m östlich/); const tor1h = zahl('hinweis.tor1', /gut (\d+) m östlich/); const echt = mitte[0] - st.x;
+    const tor1 = zahl('ok.stopp', /gut (\d+) m östlich/); const tor1h = zahl('hinweis.tor1', /gut (\d+) m östlich/); const echt = mitte[0] - st.x;
     ok(tor1 === tor1h && tor1 <= echt && echt - tor1 < 100, 'Tor 1: gut ' + tor1 + ' m östlich der Station (Tabelle: ' + echt + ' m)');
-    const abst = [2, 3, 4, 5].map((n) => zahl('hinweis.tor' + n, /(\d+) m weiter westlich/)).concat([zahl('ok.tor1', /(\d+) m dahinter/)]);
+    const abst = [2, 3, 4, 5].map((n) => zahl('hinweis.tor' + n, /(\d+) m weiter westlich/));
     const echtAbst = mitte.slice(1).map((x, i) => mitte[i] - x);
     ok(abst.every((a) => a != null && echtAbst.every((e) => Math.abs(e - a) <= 10)), 'Torabstand ' + abst.join('/') + ' m passt zur Tabelle (' + echtAbst.join('/') + ' m)');
     const erlaubt = new Set([startlinie, tor1, 150, 400]);   // 150 = Torabstand und Rollen-Richtwert (kommentar.abstand), 400 = Allstopp
     const fremd = []; for (const k of Object.keys(t)) { if (/^buch\./.test(k)) continue; for (const m of t[k].matchAll(/\b(\d{3,4}) m\b/g)) if (!erlaubt.has(Number(m[1]))) fremd.push(k + ' ' + m[1]); }
     ok(fremd.length === 0, 'jede Abstandszahl im Text stammt aus der Tabelle (' + [...erlaubt].join(', ') + ' m; fremd: ' + (fremd.join(', ') || 'keine') + ')');
-    ok(JSON.stringify(d.steps).includes('"ab":400') && /400 m/.test(t['ziel.stopp']) && /400 m/.test(t['ansage.l1e']), 'Allstopp: 400 m im Text wie in der Prüfung training_steht');
+    ok(JSON.stringify(d.steps).includes('"ab":400') && /400 m/.test(t['ziel.stopp']) && /400 m/.test(t['ok.ruder']), 'Allstopp: 400 m im Text wie in der Prüfung training_steht');
   }
   // Kommentare bei Fehlschlag
   const kom =(id) => alleOdas(schritt(d, id).enter).map(odaSchluessel).filter((k) => /^kommentar\./.test(k));
@@ -195,12 +213,12 @@ section('Katalog: Buch und Checker', () => {
 section('Kernaussagen: Faltsprung und Schnellsprung korrekt erklärt', () => {
   const t = doc().texte; const alle = Object.keys(t).filter((k) => /^(ansage|hinweis|kommentar|ok)\./.test(k)).map((k) => t[k]).join(' ');
   const hat = (re, was) => ok(re.test(alle), was);
-  ok(t['ansage.l4a'].startsWith('Der Faltsprung ist das, was wir tun'), 'Leitformel Faltsprung: „Der Faltsprung ist das, was wir tun …“');
+  ok(t['ok.ausweichen'].includes('Der Faltsprung ist das, was wir tun'), 'Leitformel Faltsprung: „Der Faltsprung ist das, was wir tun …“');
   ok(t['ansage.l5b'].startsWith('Der Schnellsprung ist eine schnelle Abfolge von Faltsprüngen'), 'Leitformel Schnellsprung: „Der Schnellsprung ist eine schnelle Abfolge von Faltsprüngen“');
-  ok(/ein Sprung[^.]*Nachbarsektor/.test(t['ansage.l4a']) && /sofort/.test(t['ansage.l4a']), 'F: ein Sprung in den Nachbarsektor, sofort');
-  ok(/8 s/.test(t['ansage.l4b']) && /Sprungpunkt/.test(t['ansage.l4b']) && /Ring um die Boje/.test(t['ansage.l4b']), 'F: Antrieb braucht 8 s Ladung, nur am Sprungpunkt (Ring um die Boje)');
-  ok(/Ziel kommt vom Ring/.test(t['ansage.l4c']) && /Sternkarte/.test(t['ansage.l4c']) && /Automatik/.test(t['ansage.l4c']), 'F: das Ziel kommt vom Ring, an dem man steht (Automatik) oder von der Sternkarte');
-  ok(/Koordinaten für den Schnellsprung sind gesetzt/.test(t['ansage.l5a']) && /Flieg zur Boje und aktiviere den Schnellsprung/.test(t['ansage.l5a']), 'Kais Szenario: Koordinaten gesetzt, zur Boje, Schnellsprung aktivieren');
+  ok(/ein Sprung[^.]*Nachbarsektor/.test(t['ok.ausweichen']) && /sofort/.test(t['ok.ausweichen']), 'F: ein Sprung in den Nachbarsektor, sofort');
+  ok(/8 s/.test(t['ok.ring']) && /Sprungpunkt/.test(t['ok.ring']) && /Ring um die Boje/.test(t['ok.ring']), 'F: Antrieb braucht 8 s Ladung, nur am Sprungpunkt (Ring um die Boje)');
+  ok(/Ziel kommt vom Ring/.test(t['ok.falt']) && /Sternkarte/.test(t['ok.falt']) && /Automatik/.test(t['ok.falt']), 'F: das Ziel kommt vom Ring, an dem man steht (Automatik) oder von der Sternkarte');
+  ok(/Koordinaten für den Schnellsprung sind gesetzt/.test(t['ok.zurueck']) && /Flieg zur Boje und aktiviere den Schnellsprung/.test(t['ok.zurueck']), 'Kais Szenario: Koordinaten gesetzt, zur Boje, Schnellsprung aktivieren');
   ok(/ganze Route in einem Zug/.test(t['ansage.l5b']) && /4 s je Sektor/.test(t['ansage.l5d']), 'G: die ganze Route in einem Zug (Leitformel), 4 s je Sektor (beim Zwischenhalt)');
   ok(/Ring/.test(t['ok.ring5']) && /8 s/.test(t['ok.ring5']) && /schon waren/.test(t['ok.ring5']), 'G: beginnt im Ring mit 8 s Ladung, nur über Sektoren, in denen wir schon waren (beim Erreichen des Rings, ok.ring5)');
   ok(/Zwischensektoren/.test(t['ansage.l5d']) && /abfangen/.test(t['ansage.l5d']) && /Training sind sie aus/.test(t['ansage.l5d']), 'G: Zwischensektoren real durchflogen, Gegner können abfangen (im Training aus)');
@@ -376,7 +394,7 @@ section('Fehlerwege L3: jeder Fehlversuch (ausweich_fehl) wird kommentiert und g
     ok(P.odas.filter((o) => o.text === d.texte[text]).length === n && !Erk.erreicht(g, 'ausweich_fehl') && /^l3_/.test(P.schritt()), n + '. Fehlversuch: Kommentar „knapp“ (' + P.odas.filter((o) => o.text === d.texte[text]).length + 'x), ausweich_fehl vergessen, Schritt ' + P.schritt());
   }
   ok(g.mission.flags.fehl3 === true && P.schritt() === 'l3_versuch', 'nach dem dritten Fehlversuch steht fehl3 (Zählung beruht auf ausweich_fehl)');
-  lauf(X, 11, () => H.halt(P));
+  lauf(X, 22, () => P.cmd({ c: 'helm.stop' }));
   ok(P.odas.some((o) => o.text === d.texte['kommentar.abstand']), 'nach drei Fehlversuchen nennt der Ausbilder den Abstand (kommentar.abstand)');
   ok(zuEnde(X), 'danach normal weitergespielt bis zum Abzeichen, g.errors 0');
 });

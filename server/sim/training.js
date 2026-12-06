@@ -1,7 +1,7 @@
 'use strict';
 // TRA-01 A1: Rahmen der Trainingsmodi (Lobby-Modi training_fliegen, training_captain) nach dem Muster arena_forschung (UEB-01),
 // aber tabellengesteuert: ein neuer Modus ist ein Eintrag in TRAININGSMODI, kein neuer if-Zweig im Spielcode.
-//   TRAININGSMODI        Tabelle Modus -> { buch, ort, angedockt, consoleHelpAus, sprachwahl, abzeichen, startSchritt?, buchSprache?, bots?, konsole?, vorerkunden?, halter?, brocken?, brockenSchaden?, punkte?, odaKommentareAus? }
+//   TRAININGSMODI        Tabelle Modus -> { buch, ort, angedockt, consoleHelpAus, sprachwahl, abzeichen, startSchritt?, buchSprache?, bots?, konsole?, vorerkunden?, halter?, brocken?, brockenSchaden?, odaKommentareAus? }
 //                        TRA-01 E (Captain): buchSprache = Buch der Sprachvariante (Lobby-Option trainingSprache), bots = Rollen der Bots (vor dem Start angelegt, botsVorStart),
 //                        konsole = Konsole, an die sich der Mensch setzt, vorerkunden = { hex: [...], kanten: [[a, b], ...] } (Sprungvorerkundung, explore.vorerkunden),
 //                        halter = je Tick laufende Wächter aus training-captain.js (HALTER)
@@ -38,7 +38,7 @@
 // game.arena.training = { modus, sprache, start, versuch, verlustAb, gemeldet, erfolgAb, abzeichenVersuch, erreicht, erk, repariere, uebung, uebungOrt }; Lobby-Option trainingSprache (nur Captain) landet in sprache.
 // Tabellenfelder (optional): vorerkunden { hexe: [Hex…], kanten: [Kanten-Id…] } und reise { feindChance, neutralChance, … } (TRA-01 D, Fliegen; Captain nutzt dieselben Felder).
 //   TRA-03 P1 (Fliegen): brocken { <ort>: { <satz>: { brocken: [{ id, x, y, r, b? }], tore?: [[idA, idB]…], uebung?: id, start: { x, y } } } } feste Brockensätze (slalom: Tore = Paare, ausweichen: ein Übungsbrocken, b = Bahn nach shared/drift.js),
-//   brockenSchaden 'schild', punkte { <ort>: { <name>: { x, y } } } (Zahlen für die Texte), odaKommentareAus true. Der Satz der Partie steht in game.arena.training.brockenSatz ('keine' = leer, Standard und nach Neustart),
+//   brockenSchaden 'schild', odaKommentareAus true (auch die Spielzeilen des Schnellsprungs und die Erstbesuch-Zeile entfallen, reise.js/explore.js). Der Satz der Partie steht in game.arena.training.brockenSatz ('keine' = leer, Standard und nach Neustart),
 //   brockenOffen = der Satz ist gewählt, aber noch nicht gesetzt (das Schiff liegt im Weg).
 //   erreicht = Set der erkannten Ziel-Ids, erk = Ausgangslage des letzten Ticks, repariere = befohlene Reparaturen (alles training-erkennung.js), uebung = Übungsziele (training-captain.js); kein Snapshot-Feld.
 const Erkennung = require('./training-erkennung.js');
@@ -70,7 +70,6 @@ const TRAININGSMODI = {
       ausweichen: { start: { x: 1100, y: 700 }, uebung: 'u1', brocken: [{ id: 'u1', x: 1430, y: 700, r: 40, b: [0, 40, 100, 0, 600] }] },
     } },
     brockenSchaden: 'schild',   // ein Brocken kostet nur Schild (Rückstoß bleibt), keine Hülle, kein Systemschaden
-    punkte: { hafen: { stopp: { x: 1150, y: 860 }, slalom: { x: 1880, y: 620 }, ausweichen: { x: 1100, y: 700 } } },
     odaKommentareAus: true },   // das Buch erklärt selbst: keine allgemeinen ODA-Kommentare
   training_captain: { buch: 'tra_captain', buchSprache: 'tra_captain_sprache', ort: 'hafen', angedockt: true, consoleHelpAus: true, sprachwahl: true, abzeichen: 'captain',
     bots: ['navigation', 'ops', 'technik'], konsole: 'captain', halter: ['feuersperre', 'uebungsziele', 'reiseruhe', 'sicherheitsstopp', 'reparaturnachlegen'],

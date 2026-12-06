@@ -2,7 +2,7 @@
 // TRA-03 P1: Engine und Erkennung des Fliegen-Trainings: feste Brockensätze im Hafen, Brocken kosten im Training nur Schild, Erkennung Slalom und Ausweichen,
 // Prüfung training_route, odaKommentareAus. Maße und Entscheidungen: tools/mess-tra03.js (M1: Torbreite, M2: Ausweichen bewegt, Lektionstempo 3/4).
 //   node tools/test-training-brocken.js
-//   Tabelle      Felder (brocken, brockenSchaden, punkte, odaKommentareAus), Geometrie des Slaloms (Torbreite, Randabstand, Abstand zu Ankunft/Liegeplatz/Station/Sprungringen, Ende >= 600 px von der Station)
+//   Tabelle      Felder (brocken, brockenSchaden, odaKommentareAus; punkte gibt es nicht mehr), Geometrie des Slaloms (Torbreite, Randabstand, Abstand zu Ankunft/Liegeplatz/Station/Sprungringen, Ende >= 600 px von der Station)
 //   Gegenrichtung  ausserhalb des Trainings: Brocken (Lage) und Schaden in Hafen, B-7, Vaelen, Splittergürtel über 30 Seeds bytegleich zum Stand vor TRA-03 (Digest), Brocken verletzen dort Systeme
 //   Schaden      20 Treffer im Training: alle Systeme ok, Integrität unverändert, Schild sinkt und lädt wieder, Rückstoß, kein Reaktor-Countdown/Notfall, nicht tot, hit shield + shield_hit
 //   Sätze        Satzwechsel, Idempotenz, Kopie, Neustart -> keine, Wiederbetreten, andere Orte unverändert, Schiff im Weg (wartet), Schilde voll, Erkennungsstand vergessen
@@ -22,6 +22,7 @@ const Training = require('../server/sim/training.js');
 const Erk = require('../server/sim/training-erkennung.js');
 const Interior = require('../server/sim/interior.js');
 const Sprung = require('../server/sim/sprung.js');
+const Reise = require('../server/sim/reise.js');
 const Registry = require('../server/mission/registry.js');
 const Sim = require('./sim-training.js');
 
@@ -92,7 +93,7 @@ section('Tabelle und Geometrie', () => {
   }
   ok(SLALOM.tore.length === 5 && SLALOM.tore.every((t) => t.length === 2 && t.every((id) => SLALOM.brocken.some((b) => b.id === id))), 'slalom: fünf Tore, jedes aus zwei Brocken des Satzes');
   ok(AUSW.uebung === 'u1' && AUSW.brocken.some((b) => b.id === AUSW.uebung && Array.isArray(b.b) && b.b.length === 5), 'ausweichen: Übungsbrocken u1 mit Bahn b (bewegt, M2)');
-  ok(Object.keys(DEF.punkte.hafen).sort().join() === 'ausweichen,slalom,stopp', 'punkte.hafen: stopp, slalom, ausweichen');
+  ok(DEF.punkte === undefined, 'kein totes Tabellenfeld punkte (die Quelle der Zahlen ist brocken)');
   // Torbreite: freie Lücke zwischen den Brockenflächen >= Schiff (72) + gemessene Wendemarge (M1: 3/4 braucht 148, Stufe 1/2 98, 1/4 78)
   const luecken = SLALOM.tore.map(([a, b]) => { const A = SLALOM.brocken.find((x) => x.id === a), B = SLALOM.brocken.find((x) => x.id === b); return dist(A.x, A.y, B.x, B.y) - A.r - B.r; });
   ok(luecken.every((l) => l >= 2 * SCHIFF_R + 148 - 1), 'Torbreite: freie Lücke ' + luecken.map(Math.round).join('/') + ' px >= 72 + Wendemarge 148 (M1)');
@@ -100,7 +101,7 @@ section('Tabelle und Geometrie', () => {
   const alle = SLALOM.brocken;
   ok(Math.min(...alle.map((b) => x(b) - b.r)) >= 120 && Math.max(...alle.map((b) => x(b) + b.r)) <= 2000 - 120 && Math.min(...alle.map((b) => y(b) - b.r)) >= 120 && Math.max(...alle.map((b) => y(b) + b.r)) <= 1400 - 120, 'Slalom liegt mit mindestens 120 px Randabstand in der Szene (2000 x 1400)');
   const minAbst = (p) => Math.min(...alle.map((b) => dist(b.x, b.y, p.x, p.y) - b.r));
-  const P0 = { arrive: { x: 1650, y: 860 }, dock: { x: 700, y: 700 }, station: { x: 520, y: 700 }, stopp: DEF.punkte.hafen.stopp, slalomStart: SLALOM.start, ausw: AUSW.start };
+  const P0 = { arrive: { x: 1650, y: 860 }, dock: { x: 700, y: 700 }, station: { x: 520, y: 700 }, stopp: { x: 1150, y: 860 }, slalomStart: SLALOM.start, ausw: AUSW.start };
   ok(minAbst(P0.arrive) >= SCHIFF_R + 30 && minAbst(P0.dock) >= 300 && minAbst(P0.station) >= 400 && minAbst(P0.stopp) >= SCHIFF_R + 30 && minAbst(P0.slalomStart) >= SCHIFF_R + 30, 'Brocken halten Abstand zu Ankunft, Liegeplatz, Station, Stopp-Punkt, Slalom-Start (Ankunft ' + Math.round(minAbst(P0.arrive)) + ')');
   const ende = (() => { const [a, b] = SLALOM.tore[SLALOM.tore.length - 1].map((id) => SLALOM.brocken.find((q) => q.id === id)); return { x: a.x, y: (a.y + b.y) / 2 }; })();
   ok(dist(ende.x, ende.y, 520, 700) >= 600, 'Parcours-Ende ' + Math.round(dist(ende.x, ende.y, 520, 700)) + ' px von der Station (>= 600)');
@@ -571,6 +572,39 @@ section('odaKommentareAus: nur Fliegen-Training', () => {
   ok(Object.values(f).every((v) => v === false), 'training_fliegen: kein allgemeiner Kommentar (asteroid, undocked, jumpReady, shieldDown stumm)');
   const P = Sim.partie('training_fliegen', { seed: 3 }); const odas = P.odas.length;
   P.g.missionEvent('asteroid', {}); ok(P.odas.length === odas, 'training_fliegen: auch der erste Treffer ruft keine ODA-Zeile auf');
+});
+
+// ---------- TRA-03 Nacharbeit 2: Spielzeilen des Schnellsprungs und Erstbesuch-Zeilen ----------
+// Im Fliegen-Training sagt das Buch, was passiert; die Spielzeilen „Schnellsprung: n Sektoren …“, „… abgeschlossen: …“ und die Erstbesuch-Zeile eines Ortes entfallen dort (sonst verdrängen sie Zeilen der Warteschlange des Clients).
+// Gegenrichtung: Kampagne/Tutorial, Freie Fahrt und Captain-Training bekommen sie unverändert.
+section('odaKommentareAus: Schnellsprung- und Erstbesuch-Zeilen nur im Fliegen-Training', () => {
+  const V = Training.TRAININGSMODI.training_captain.vorerkunden;
+  const probe = (modus, seed) => {
+    const G = new Game({ noStore: true, worlds: false, seed, debug: true, env: { MISSION_SOURCE: 'fallback' }, log: () => {} });
+    const c = { inbox: [], send() {}, sendRaw() {} }; G.addConnection(c);
+    G.handleMessage(c, { t: 'hello', clientId: 'X', name: 'X', color: 0 }); G.handleMessage(c, { t: 'lobbyOpt', startMission: modus }); G.handleMessage(c, { t: 'ready', ready: true });
+    for (let i = 0; i < 10; i++) G.step();
+    const odas = []; const o0 = G.oda.bind(G); G.oda = (t, x) => { odas.push(String(t)); return o0(t, x); };
+    // Erstbesuch: ein Ort, der noch nicht besucht ist
+    G.explore.visited.delete('b7'); G.explore.arrive('b7');
+    // Schnellsprung Hafen > Splittergürtel > B-7 (Route gesetzt, Antrieb bereit, Abfangen aus)
+    G.explore.vorerkunden(V.hexe, V.kanten); G.explore.location = 'hafen'; G.ship.scene = 'hafen'; G.ship.docked = false; G.ship.dockedAt = null;
+    G.reiseWerte = Object.assign({}, G.reiseWerte, { feindChance: 0, neutralChance: 0, neutralPlus: 0 });
+    G.reisePlan = { hops: ['0306', '0406'], ziel: 'b7' }; G.ship.jump.ready = true; G.ship.jump.dest = 'splitter';
+    const fehler = Reise.befehl(G);
+    for (let i = 0; i < 30 * 12 && G.reise; i++) G.step();
+    return { odas, fehler, ende: !G.reise };
+  };
+  const RE = { start: /^Schnellsprung: 2 Sektoren/, ende: /^Schnellsprung abgeschlossen/, erst: /Neuer Ort im Logbuch|Boje B-7\. Kein Leuchtfeuer/ };
+  const hat = (r, k) => r.odas.some((t) => RE[k].test(t));
+  for (const modus of ['m1', 'free', 'training_captain']) {
+    const r = probe(modus, 5);
+    ok(r.fehler === null && r.ende, modus + ': Schnellsprung gestartet und beendet (Probe greift)');
+    ok(hat(r, 'start') && hat(r, 'ende') && hat(r, 'erst'), modus + ': Start-, Abschluss- und Erstbesuch-Zeile unverändert vorhanden (' + r.odas.map((t) => t.slice(0, 24)).join(' | ') + ')');
+  }
+  const f = probe('training_fliegen', 5);
+  ok(f.fehler === null && f.ende, 'training_fliegen: Schnellsprung gestartet und beendet (Probe greift)');
+  ok(!hat(f, 'start') && !hat(f, 'ende') && !hat(f, 'erst'), 'training_fliegen: keine Start-, Abschluss- und Erstbesuch-Zeile (' + f.odas.map((t) => t.slice(0, 24)).join(' | ') + ')');
 });
 
 console.log('\ntest-training-brocken: ' + (n - fails) + '/' + n + ' ok' + (fails ? ', ' + fails + ' FEHLER' : ''));

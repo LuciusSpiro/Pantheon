@@ -17,6 +17,8 @@ const Besitz = require('./besitz.js');   // SUND-01 D: aktueller Besitzer statt 
 
 let sprungMod = null;
 const sprung = () => sprungMod || (sprungMod = require('./sprung.js'));
+// TRA-03 Nacharbeit 2: ein Trainingsmodus mit odaKommentareAus (Fliegen-Training) spricht nur mit seinem Buch: die Spielzeilen des Schnellsprungs (Start, abgeschlossen, abgebrochen) entfallen dort
+const trainingStumm = (game) => require('./training.js').odaKommentareAus(game);
 let spaceMod = null;
 const space = () => spaceMod || (spaceMod = require('./space.js'));
 // TRA-01 D: game.reiseWerte (Training, nur Tabelle TRAININGSMODI in training.js) überlagert game.C.reise je Partie; Reise.reset leert es
@@ -98,7 +100,7 @@ function befehl(game) {
   game.reise = { hops: p.hops.slice(), i: 0, t: 0, ziel: p.ziel, abbruch: false };
   game.emit('sfx', { name: 'jump_charge' });
   game.emit('schnellsprung', { phase: 'start', n: p.hops.length });
-  game.oda(`Schnellsprung: ${p.hops.length} Sektor${p.hops.length === 1 ? '' : 'en'} bis ${Sektoren.hexName(p.hops[p.hops.length - 1])}. Steuer: G bricht ab.`, null);
+  if (!trainingStumm(game)) game.oda(`Schnellsprung: ${p.hops.length} Sektor${p.hops.length === 1 ? '' : 'en'} bis ${Sektoren.hexName(p.hops[p.hops.length - 1])}. Steuer: G bricht ab.`, null);
   return null;
 }
 
@@ -137,6 +139,7 @@ function hop(game, r) {
   if (halt) return stop(game, halt);   // BEA-03: der Halt kommt VOR dem Abfangen (kein Zufallswurf, kein Doppelkampf aus Zufalls-Jaegern und Szenen-Gegnern); ohne Halt bleibt der Ablauf unveraendert
   if (abfangen(game, next)) { game.reisePlan = null; return stop(game, null); }
   if (r.abbruch || r.i >= r.hops.length) {   // (die Rest-Route bleibt bei einem Abbruch gewählt: Faltsprung setzt sie fort)
+    if (trainingStumm(game)) return stop(game, null);   // TRA-03 Nacharbeit 2: im Fliegen-Training sagt das Buch, dass die Reise zu Ende ist
     return stop(game, r.i >= r.hops.length ? `Schnellsprung abgeschlossen: ${Sektoren.hexName(next)}.` : `Schnellsprung abgebrochen: ${Sektoren.hexName(next)}.`);
   }
 }

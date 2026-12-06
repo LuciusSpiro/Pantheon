@@ -50,7 +50,7 @@ const vergessen = (praefix) => ({ do: 'training_vergessen', praefix });
 
 // ---------- Zahlen ----------
 // Die Abstände in den Texten stehen NICHT frei im Text, sondern kommen aus der Tabelle (server/sim/training.js TRAININGSMODI.training_fliegen.brocken.hafen.*) und der Lage von Station und Liegeplatz
-// (shared/locations.js), gerundet; tools/test-training-fliegen.js rechnet sie unabhängig nach. Die Tabellenfelder punkte werden nirgends gelesen (siehe Bericht), die Quelle ist brocken.
+// (shared/locations.js), gerundet; tools/test-training-fliegen.js rechnet sie unabhängig nach. Die Quelle ist brocken.
 const ALLSTOPP_AB = 400;        // Abstand zur Station, ab dem der Allstopp der Lektion 1 gilt (Prüfung training_steht und Text, eine Zahl)
 const ROLLE_RICHTWERT = 150;    // Anhaltspunkt im Text „näher als … vor dem Bug“; muss innerhalb der Erkennung liegen (ROLLE_NAH 450, tools/test-training-fliegen.js)
 function zahlen() {
@@ -102,83 +102,70 @@ const TEXTE = {
   'ziel.ablegen': 'Wieder ablegen (W)',
 
   // ----- Lektion 1: Ablegen und Gefühl fürs Schiff -----
-  'ansage.l1a': 'Wir fliegen heute selbst. Erst das Gefühl: Die Lerche ist träge, und wer das kennt, trifft später, wohin er will.',
-  'ansage.l1b': 'Dafür setzen wir uns mit E an die Steuerkonsole ganz vorn auf der Brücke. Ein W gibt Schub, und die Lerche legt ab.',
+  // TRA-03 Nacharbeit 2: an jedem Schrittwechsel genau EINE Zeile (Bestätigung des erreichten Ziels und die nächste Anweisung zusammen, höchstens 120 Zeichen): der Client zeigt eine ODA-Zeile 5 bis 9 s lang und fasst 6 wartende Zeilen
+  'ansage.l1a': 'Wir fliegen selbst: erst das Gefühl für die träge Lerche. Mit E an die Steuerkonsole vorn, dann legt W ab.',
   'hinweis.hoch': 'Die Steuerkonsole steht ganz vorn auf der Brücke: Mit E setzt du dich dran, mit W gibt die Lerche Schub und legt ab.',
-  'ok.hoch': 'Abgelegt. Das erste W löst die Leinen, jedes weitere W gibt eine Stufe mehr Schub.',
-  'ansage.l1c': 'Mehr Tempo ist nicht immer besser. Nimm mit S eine Stufe zurück und achte darauf, wie träge die Lerche reagiert.',
+  'ok.hoch': 'Abgelegt, jedes weitere W gibt eine Stufe mehr. Aber mehr Tempo ist nicht immer besser: Nimm mit S eine Stufe zurück.',
   'hinweis.runter': 'Mit S an der Steuerkonsole nehmen wir eine Stufe Schub zurück; der Temporegler zeigt sie, die Lerche gleitet nach.',
-  'ok.runter': 'Gut. Sie bremst nicht sofort, sie gleitet noch ein Stück. Merk dir das für enge Stellen.',
-  'ansage.l1d': 'Jetzt lenken: A dreht nach links, D nach rechts. Erst dreht sich die Nase, dann folgt der Kurs; das braucht Gefühl.',
+  'ok.runter': 'Sie gleitet noch nach, merk dir das für enge Stellen. Jetzt lenken: A dreht nach links, D nach rechts.',
   'hinweis.ruder': 'A dreht die Lerche nach links, D nach rechts; kurz halten genügt, die Nase folgt träge.',
-  'ok.ruder': 'So fühlt sich Lenken an: erst die Drehung, dann der Kurs. Das brauchen wir gleich im Slalom.',
-  'ansage.l1e': `Zum Anhalten gibt es den Allstopp: Flieg mindestens ${ALLSTOPP_AB} m von der Station weg, dann X, und wir warten, bis sie steht.`,
+  'ok.ruder': `So lenkt sich die Lerche. Zum Anhalten: ${ALLSTOPP_AB} m von der Station weg, dann X.`,
   'hinweis.stopp': `X ist der Allstopp: Schub auf null, die Lerche bremst von selbst. Dafür brauchen wir ${ALLSTOPP_AB} m Abstand zur Station.`,
   'hinweis.stopp_nah': `Wir stehen noch zu nah an der Station. Flieg weiter raus, mindestens ${ALLSTOPP_AB} m, und drück dort noch einmal X.`,
   'hinweis.wieder_ab': 'Wir liegen wieder am Liegeplatz, das passiert beim Rangieren. W gibt Schub und legt ab, dann geht es weiter.',
-  'ok.stopp': 'Sie steht. So bremsen wir, wenn es eng wird. Und eng wird es gleich: der Slalom.',
 
   // ----- Lektion 2: Slalom -----
-  'ansage.l2a': 'Slalom: Im Osten stehen fünf Tore aus je zwei Brocken. Wer hier sauber fliegt, kommt später überall durch.',
-  'ansage.l2b': `Wir fliegen von Ost nach West. Tor 1 ist das östlichste, gut ${Z.tor1} m östlich der Station; ruhig, die Lerche ist träge.`,
+  'ok.stopp': `Sie steht. Slalom übt Kurs und Tempo: fünf Tore im Osten, Tor 1 liegt gut ${Z.tor1} m östlich der Station.`,
   'kommentar.parcours_wartet': 'Flieg ein Stück weiter, dann bauen wir den Parcours auf.',
   'hinweis.tor1': `Tor 1 liegt gut ${Z.tor1} m östlich der Station, etwa auf Höhe des Liegeplatzes. Mit Stufe ½ kommen wir ruhig hin.`,
   'hinweis.tor2': `Tor 2 liegt ${Z.torAbstand} m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.`,
   'hinweis.tor3': `Tor 3 liegt ${Z.torAbstand} m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.`,
   'hinweis.tor4': `Tor 4 liegt ${Z.torAbstand} m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.`,
   'hinweis.tor5': `Tor 5 ist das letzte, ${Z.torAbstand} m weiter westlich. Auch hier drehen wir früh mit A oder D ein und bleiben ruhig.`,
-  'ok.tor1': `Tor 1 geschafft. Weiter nach Westen, das nächste Tor liegt ${Z.torAbstand} m dahinter.`,
-  'ok.tor2': 'Tor 2 sitzt. Kurs halten und früh eindrehen, dann bleiben wir in der Mitte.',
-  'ok.tor3': 'Tor 3 geschafft, mehr als die Hälfte. Das Tempo bestimmen wir, nicht die Lerche.',
-  'ok.tor4': 'Tor 4 sitzt. Noch eins, dann ist die Gasse geschafft.',
-  'ok.tor5': 'Slalom geschafft. Kurs halten und Tempo dosieren: genau das haben wir geübt.',
-  'kommentar.treffer1': 'Ein Treffer: Der Schild fängt ihn ab und wirft uns zurück. Kein Schaden, aber wir wollen die Mitte der Tore treffen.',
+  'ok.tor1': 'Tor 1 geschafft. Weiter nach Westen, Tor für Tor.',
+  'ok.tor2': 'Tor 2 sitzt. Kurs halten.',
+  'ok.tor3': 'Tor 3 geschafft, über die Hälfte.',
+  'ok.tor4': 'Tor 4 sitzt. Noch eins.',
+  'kommentar.treffer1': 'Ein Treffer: Der Schild fängt ihn ab und stößt uns weg. Kein Schaden, aber wir wollen die Mitte der Tore treffen.',
   'kommentar.treffer2': 'Wieder ein Brocken. Tempo runter und früher eindrehen, dann bleiben wir in der Mitte.',
 
   // ----- Lektion 3: Ausweichen -----
-  // Zwei Ansagen zum Lektionsbeginn (mehr passen vor den Hinweis nicht); wo die Startlinie liegt, sagt der Hinweis ausweichen1 (nach 20 s), jeder Fehlversuch bekommt einen Kommentar
-  'ansage.l3a': 'Ausweichen: Treibt uns ein Brocken vor den Bug, kommt Lenken oft zu spät. Dann ist die Rolle unser Ausweg zur Seite.',
-  'ansage.l3b': 'Shift+A rollt nach links, Shift+D nach rechts: ein Ruck zur Seite, danach lädt die Rolle 7 s. Wir fliegen Stufe ¾.',
+  // Lektionsbeginn: ok.tor5 (Bestätigung und Ansage in einer Zeile), danach eine Zusatzzeile, wenn die Warteschlange leer ist; wo die Startlinie liegt, sagt der Hinweis ausweichen1 (nach 20 s), jeder Fehlversuch bekommt einen Kommentar
+  'ok.tor5': 'Geschafft. Ausweichen: Wenn Lenken zu spät kommt, ist die Rolle der Ausweg: Shift+A nach links, Shift+D nach rechts.',
+  'ansage.l3b': 'Die Rolle lädt danach 7 s nach. Wir fliegen mit Stufe ¾.',
   'kommentar.brocken_wartet': 'Flieg ein Stück weiter, dann setzen wir den Übungsbrocken.',
   'hinweis.ausweichen1': `Wir brauchen Anlauf: mit ¾ von Westen über die Startlinie, ${Z.startlinie} m östlich der Station auf Höhe des Liegeplatzes.`,
-  'hinweis.ausweichen2': 'Shift+A oder Shift+D an der Steuerkonsole rollt die Lerche ruckartig zur Seite, kurz bevor der Brocken uns erreicht.',
   'kommentar.vorbei': 'Sauber vorbeigelenkt, aber das war das Ruder. Hier üben wir die Rolle: Shift+A oder Shift+D, kurz vor dem Brocken.',
   'kommentar.treffer': 'Erwischt, der Schild hat es abgefangen. Die Rolle muss kommen, bevor der Brocken da ist; genau das üben wir.',
   'kommentar.knapp': 'Das hat noch nicht gepasst. Shift+A oder Shift+D, wenn der Brocken nah vor dem Bug steht, nicht viel früher.',
   'kommentar.wieder': 'Die Rolle lädt 7 s. Wir fliegen hinter die Startlinie zurück und mit ¾ noch einmal nach Osten, dann von vorn.',
   'kommentar.abstand': `Ein Anhaltspunkt: Ist der Brocken näher als ${ROLLE_RICHTWERT} m vor dem Bug, sofort Shift+A oder Shift+D. Etwas früher schadet nicht.`,
   'hinweis.ausweichen3': 'Neuer Anlauf: hinter die Startlinie, mit Stufe ¾ nach Osten darüber und kurz vor dem Brocken Shift+A oder Shift+D.',
-  'ok.ausweichen': 'Ausgewichen. Mit der Rolle haben wir uns Platz verschafft, ohne zu bremsen.',
 
   // ----- Lektion 4: Faltsprung -----
-  // Am Lektionsbeginn die Leitformel und der Weg (zwei Ansagen); die Ladung wird im Ring erklärt (l4_falt), woher das Ziel kommt, beim Rückweg (l4_zurueck)
-  'ansage.l4a': 'Der Faltsprung ist das, was wir tun, wenn wir den Sektor wechseln: ein Sprung, sofort, in den Nachbarsektor.',
+  // Lektionsbeginn: ok.ausweichen (Leitformel), danach der Weg (ansage.l4d); die Ladung wird beim Erreichen des Rings erklärt (ok.ring), woher das Ziel kommt, beim Rückweg (ok.falt)
+  'ok.ausweichen': 'Ausgewichen. Der Faltsprung ist das, was wir tun, um den Sektor zu wechseln: ein Sprung, sofort, in den Nachbarsektor.',
   'ansage.l4d': 'Heute springen wir nach Vaelen und zurück. Der Ring nach Vaelen liegt unten am Südrand, der Randpfeil zeigt hin.',
   'hinweis.ring': 'Der Randpfeil zeigt zum Ring nach Vaelen, unten am Südrand. Flieg hinein: Im Ring lädt der Antrieb, 8 s.',
   'kommentar.falscher_ring': 'Achtung, das ist der Ring zum Gürtel: F springt von hier in den Gürtel. Nach Vaelen geht es am Ring unten.',
-  'ok.ring': 'Im Ring. Hier lädt der Antrieb, das Ziel Vaelen ist gesetzt. Wir bleiben im Ring, bis der Antrieb geladen ist.',
-  'ansage.l4b': 'Der Antrieb braucht dafür 8 s Ladung, und das geht nur am Sprungpunkt: im Ring um die Boje am Sektorrand.',
-  'kommentar.bereit_f': 'Antrieb geladen. Jetzt F: ein Sprung in den Nachbarsektor, sofort.',
+  'ok.ring': 'Im Ring, Ziel Vaelen. Der Antrieb lädt 8 s, und das geht nur am Sprungpunkt: im Ring um die Boje. Bereit: F.',
   'hinweis.falt': 'Im Ring lädt der Antrieb 8 s; ist er geladen, löst F an der Steuerkonsole den Faltsprung nach Vaelen aus.',
   'hinweis.falt_ring': 'Wir sind aus dem Ring nach Vaelen gerutscht, von hier ginge F woandershin. Zurück in den Ring unten am Südrand.',
-  'ok.falt': 'Vaelen. Ein Sprung, ein Sektor: So ist der Faltsprung gedacht.',
-  'ansage.l4c': 'Das Ziel kommt vom Ring, in dem wir stehen, die Automatik setzt es; sonst wählt es der Captain auf der Sternkarte.',
+  'ok.falt': 'Vaelen: ein Sprung, ein Sektor. Das Ziel kommt vom Ring, an dem wir stehen (Automatik), sonst von der Sternkarte.',
   'hinweis.zurueck': 'Das Ziel Hafen steht. Sobald der Antrieb geladen ist, springt F an der Steuerkonsole zurück in den Hafen.',
   'kommentar.guertel': 'Du standst am Ring zum Gürtel. Dort geht F in den Gürtel. Wir wollen nach Vaelen: der Ring unten.',
   'kommentar.guertel_weg': 'Kein Problem: Wir springen mit F zurück in den Hafen und nehmen dort den Ring nach Vaelen.',
   'hinweis.guertel': 'Wir stehen im Ring zurück zum Hafen: Ist der Antrieb geladen, löst F an der Steuerkonsole den Sprung aus.',
   'kommentar.wieder_hafen': 'Wieder im Hafen. Jetzt den Ring unten nehmen, nach Vaelen: Der Randpfeil zeigt hin.',
-  'ok.zurueck': 'Zurück im Hafen. Der Faltsprung sitzt: ein Sprung, ein Sektor.',
 
   // ----- Lektion 5: Schnellsprung -----
-  // Am Lektionsbeginn zwei Ansagen (Weg, Leitformel); der Rest kommt dort, wo er passiert: 8 s Ladung beim Erreichen des Rings (ok.ring5),
-  // 4 s je Sektor, Zwischensektoren und Abfangen beim ersten Zwischenhalt (ansage.l5d), „Wann welcher“ als Rückblick nach dem Rückweg (Eintritt von l6_dock)
-  'ansage.l5a': 'Die Koordinaten für den Schnellsprung sind gesetzt: Boje B-7. Flieg zur Boje und aktiviere den Schnellsprung, G.',
+  // Lektionsbeginn: ok.zurueck (kais Szenario in einer Zeile), danach die Leitformel (ansage.l5b); der Rest kommt dort, wo er passiert: 8 s Ladung beim Erreichen des Rings (ok.ring5),
+  // 4 s je Sektor, Zwischensektoren und Abfangen beim ersten Zwischenhalt (ansage.l5d), „Wann welcher“ als Rückblick nach dem Rückweg (zweite Zeile von l6_dock). Der Schnellsprung selbst
+  // spricht im Training nicht (reise.js, explore.js: odaKommentareAus): Start, Abschluss und Erstbesuch-Zeilen des Spiels entfallen, das Buch sagt das Nötige
+  'ok.zurueck': 'Zurück. Die Koordinaten für den Schnellsprung sind gesetzt: Boje B-7. Flieg zur Boje und aktiviere den Schnellsprung, G.',
   'ansage.l5b': 'Der Schnellsprung ist eine schnelle Abfolge von Faltsprüngen: die ganze Route in einem Zug.',
   'hinweis.hin1': 'Der Randpfeil zeigt zum Ring Richtung Gürtel, oben rechts. Im Ring lädt der Antrieb 8 s, dann löst G die Route aus.',
-  'hinweis.hin2': 'Sind wir im Ring und der Antrieb geladen, startet G an der Steuerkonsole die ganze Route nach Boje B-7 in einem Zug.',
-  'ok.ring5': 'Im Ring, die Route steht. Der Antrieb lädt 8 s; geführt wird nur über Sektoren, in denen wir schon waren.',
-  'kommentar.bereit_g': 'Antrieb geladen. Jetzt G: die ganze Route in einem Zug.',
+  'ok.ring5': 'Im Ring, die Route steht. Der Antrieb lädt 8 s; geführt wird nur über Sektoren, in denen wir schon waren. Dann G.',
   'ansage.l5d': '4 s je Sektor. Die Zwischensektoren fliegen wir real durch; Gegner könnten uns abfangen, im Training sind sie aus.',
   'kommentar.route_weg_b7': 'Die Route war weg. Ich habe das Ziel B-7 neu gesetzt.',
   'kommentar.route_weg_hafen': 'Die Route war weg. Ich habe das Ziel Hafen neu gesetzt.',
@@ -190,32 +177,27 @@ const TEXTE = {
   'kommentar.heim': 'Das waren Faltsprünge, kein Schnellsprung. Von hier holt uns G über den Gürtel in einem Zug zurück in den Hafen.',
   'hinweis.heim': 'Im Ring bei Boje B-7: Ist der Antrieb geladen, bringt G an der Steuerkonsole die ganze Route zurück in den Hafen.',
   'kommentar.wieder_hin': 'Wieder im Hafen. Noch einmal hin, diesmal ganz mit G: Ring zum Gürtel, laden, G.',
-  'ok.hin': 'Boje B-7. Mehrere Sektoren in einem Zug, ohne anzuhalten: Das war der Schnellsprung.',
-  'ansage.l5f': 'Zurück ebenso: Das Ziel Hafen ist gesetzt. Sobald der Antrieb geladen ist, G.',
+  'ok.hin': 'Boje B-7. Mehrere Sektoren in einem Zug, das war der Schnellsprung. Zurück ebenso: Ziel Hafen steht, dann G.',
   'ansage.l5e': 'Wann welcher: F für den Nachbarsektor, G für eine Strecke über mehrere erkundete Sektoren; bei nur einem geht G nicht.',
   'hinweis.rueck': 'G an der Steuerkonsole bringt uns über den Gürtel zurück in den Hafen, sobald der Antrieb geladen ist.',
-  'ok.rueck': 'Zurück im Hafen. Hin und zurück, beides mit G: Jetzt kennst du den Unterschied zu F.',
 
   // ----- Lektion 6: Rückkehr -----
-  'ansage.l6a': 'Zum Schluss das Andocken: Wer sauber anlegt, schont die Hülle. Langsam heran, der Rest geht von selbst.',
+  // Lektionsbeginn: ok.rueck (Bestätigung und Andock-Anweisung), danach der Rückblick „Wann welcher“ (ansage.l5e)
+  'ok.rueck': 'Zurück im Hafen, beides mit G. Zum Schluss das Andocken: langsam heran, Temporegler runter, den Rest macht die Lerche.',
   'hinweis.dock': 'Der Liegeplatz liegt rechts der Station. Langsam heranfliegen, Temporegler runter: Angedockt wird von selbst.',
-  'ok.dock': 'Fest. Sanft angelegt, so schonen wir Schiff und Nerven.',
-  'ansage.l6b': 'Noch einmal ablegen, W: Dann ist das Training geschafft.',
+  'ok.dock': 'Fest. Sanft angelegt, so schonen wir Schiff und Nerven. Noch einmal ablegen mit W, dann ist das Training geschafft.',
   'hinweis.ablegen': 'W an der Steuerkonsole gibt Schub und legt ab.',
   'ok.ablegen': 'Abgelegt. Das war das Flugtraining: Du kannst die Lerche fliegen.',
 };
 
 // ---------- Zeitgeber ----------
 const HINWEIS_S = 20;   // spätestens so viele Sekunden nach Schrittstart kommt der erste Hinweis (Begleitung), wenn das Ziel fehlt
-// Anzeigedauer einer ODA-Zeile im Client (public/js/hud.js update): Tippen 45 Zeichen/s plus Haltezeit 3,5 s + 0,025 s je Zeichen, bei leerer Warteschlange. Zwei Ansagen eines Schritts liegen
-// mindestens so weit auseinander, der Hinweis kommt erst nach der letzten (tools/test-training-fliegen.js). Die Warteschlange des Clients fasst 6 Zeilen, die älteste fliegt raus.
+// Anzeigedauer einer ODA-Zeile im Client (public/js/hud.js update): Tippen 45 Zeichen/s plus Haltezeit 3,5 s + 0,025 s je Zeichen, bei leerer Warteschlange. Eine Zusatzzeile eines Schritts kommt erst, wenn die Zeile
+// des Schrittwechsels ausgezeigt ist (nach), der Hinweis (20 s) erst nach der letzten (tools/test-training-fliegen.js). Die Warteschlange des Clients fasst 6 Zeilen, die älteste fliegt raus,
+// eine Zeile mit demselben Text wie die laufende oder eine wartende wird verworfen (public/js/hud.js pushOda).
 const anzeigeDauer = (text) => text.length / 45 + 3.5 + text.length * 0.025;
+const nachAnzeige = (key) => Math.ceil(anzeigeDauer(TEXTE[key]));   // Sekunden ab Schrittstart, zu denen die Zeile key (Schrittwechsel) ausgezeigt ist
 const ansage = (at, key) => ({ at, oda: '@' + key });
-function ansagenFolge(keys, ab) {   // Ansagen hintereinander: jede erst, wenn die vorige ausgezeigt ist (ganze Sekunden)
-  const out = []; let at = ab == null ? 1 : ab;
-  for (const key of keys) { out.push(ansage(at, key)); at = Math.ceil(at + anzeigeDauer(TEXTE[key])); }
-  return out;
-}
 const hinweis = (at, bedingung, key) => ({ at, if: bedingung, oda: '@hinweis.' + key, garantie: 'hinweis' });
 const wiederAb = () => hinweis(HINWEIS_S, angedockt(true), 'wieder_ab');   // wer noch/wieder am Liegeplatz steht, bekommt den Ablege-Hinweis
 const kommentar = (at, key, bedingung) => (bedingung === undefined ? { at, oda: '@kommentar.' + key } : { at, if: bedingung, oda: '@kommentar.' + key });
@@ -255,19 +237,19 @@ function lektion1() {
   return [
     l1(0, 'l1_hoch', 'l1_runter', {
       enter: [brocken('keine')],
-      timers: ansagenFolge(['ansage.l1a', 'ansage.l1b']).concat([hinweis(HINWEIS_S, nicht(z('tempo_hoch')), 'hoch')]),
+      timers: [ansage(1, 'ansage.l1a'), hinweis(HINWEIS_S, nicht(z('tempo_hoch')), 'hoch')],
     }),
     l1(1, 'l1_runter', 'l1_ruder', {
       enter: [oda('ok.hoch')],
-      timers: [ansage(1, 'ansage.l1c'), hinweis(HINWEIS_S, alle(nicht(z('tempo_runter')), unterwegs), 'runter'), wiederAb()],
+      timers: [hinweis(HINWEIS_S, alle(nicht(z('tempo_runter')), unterwegs), 'runter'), wiederAb()],
     }),
     l1(2, 'l1_ruder', 'l1_stopp', {
       enter: [oda('ok.runter')],
-      timers: [ansage(1, 'ansage.l1d'), hinweis(HINWEIS_S, alle(nicht(z('ruder')), unterwegs), 'ruder'), wiederAb()],
+      timers: [hinweis(HINWEIS_S, alle(nicht(z('ruder')), unterwegs), 'ruder'), wiederAb()],
     }),
     l1(3, 'l1_stopp', 'l2_tor1', {
       enter: [oda('ok.ruder'), vergessen('allstopp')],   // Allstopp frisch: er zählt hier, an der genannten Stelle
-      timers: [ansage(1, 'ansage.l1e'), hinweis(HINWEIS_S, zuNah, 'stopp_nah'), hinweis(HINWEIS_S, alle(nicht(zuNah), unterwegs), 'stopp'), wiederAb()],
+      timers: [hinweis(HINWEIS_S, zuNah, 'stopp_nah'), hinweis(HINWEIS_S, alle(nicht(zuNah), unterwegs), 'stopp'), wiederAb()],
     }),
   ];
 }
@@ -283,7 +265,7 @@ function lektion2() {
     out.push(schritt(id, {
       loc: 'hafen',
       enter: i === 0 ? [oda(vorher), brocken('slalom')] : [oda(vorher)],
-      timers: (i === 0 ? ansagenFolge(['ansage.l2a', 'ansage.l2b']) : []).concat([hinweis(HINWEIS_S, nicht(L2_BED['tor' + n]), 'tor' + n)]),
+      timers: [hinweis(HINWEIS_S, nicht(L2_BED['tor' + n]), 'tor' + n)],
       rules: i === 0 ? [{ if: brockenWartet, do: [oda('kommentar.parcours_wartet')] }] : undefined,   // der Satz steht erst, wenn die Lerche dem Brocken nicht mehr im Weg liegt: das sagen wir an
       objectives: liste(L2, i, L2_BED),
       on: { asteroid: [wenn(nicht(flag('slalomTreffer')), oda('kommentar.treffer1')), wenn(flag('slalomTreffer'), oda('kommentar.treffer2')), setze('slalomTreffer')] },
@@ -304,7 +286,7 @@ function lektion3() {
   return [
     schritt('l3_start', gemeinsam({
       enter: [oda('ok.tor5'), brocken('ausweichen')],
-      timers: ansagenFolge(['ansage.l3a', 'ansage.l3b']).concat([hinweis(HINWEIS_S, nicht(ausgewichen), 'ausweichen1'), hinweis(45, nicht(ausgewichen), 'ausweichen2')]),
+      timers: [ansage(nachAnzeige('ok.tor5'), 'ansage.l3b'), hinweis(HINWEIS_S, nicht(ausgewichen), 'ausweichen1')],
       rules: [{ if: brockenWartet, do: [oda('kommentar.brocken_wartet')] }],
       next: naechste(),
     })),
@@ -321,8 +303,9 @@ function lektion3() {
       timers: [hinweis(HINWEIS_S, nicht(ausgewichen), 'ausweichen3')],
       next: [weiter(true, 'l3_versuch')],
     })),
+    // die Zusatzzeilen erst, wenn der Kommentar des Fehlversuchs ausgezeigt ist (der längste dauert 10 s)
     schritt('l3_versuch', gemeinsam({
-      timers: [kommentar(3, 'wieder'), kommentar(9, 'abstand', flag('fehl3')), hinweis(HINWEIS_S, nicht(ausgewichen), 'ausweichen3')],
+      timers: [kommentar(10, 'wieder'), kommentar(19, 'abstand', flag('fehl3')), hinweis(HINWEIS_S, nicht(ausgewichen), 'ausweichen3')],
       next: naechste(),
     })),
   ];
@@ -333,7 +316,6 @@ const L4 = ['ring', 'falt', 'zurueck'];
 const ringVaelen = alle(z('sprungpunkt'), ziel('vaelen'));   // im Ring, und die Automatik hat Vaelen gesetzt (am Ring zum Gürtel steht dort der Gürtel)
 const L4_BED = { ring: ringVaelen, falt: ort('vaelen'), zurueck: ort('hafen') };
 const imGuertelOhneReise = alle(ort('splitter'), nicht(reiseLaeuft));
-const bereitF = { jumpReady: [oda('kommentar.bereit_f')] };
 function lektion4() {
   const ringSchritt = (id, enter, ansagen) => schritt(id, {
     loc: 'hafen',
@@ -345,27 +327,24 @@ function lektion4() {
   });
   return [
     ringSchritt('l4_ring', [oda('ok.ausweichen'), brocken('keine'), vergessen('sprungpunkt'), sprungziel('vaelen')],
-      ansagenFolge(['ansage.l4a', 'ansage.l4d'])),
+      [ansage(nachAnzeige('ok.ausweichen'), 'ansage.l4d')]),
     schritt('l4_falt', {
       enter: [oda('ok.ring')],
-      timers: [ansage(1, 'ansage.l4b'), hinweis(HINWEIS_S, alle(nicht(ort('vaelen')), nicht(ziel('vaelen'))), 'falt_ring'), hinweis(HINWEIS_S, alle(nicht(ort('vaelen')), ziel('vaelen')), 'falt')],
+      timers: [hinweis(HINWEIS_S, alle(nicht(ort('vaelen')), nicht(ziel('vaelen'))), 'falt_ring'), hinweis(HINWEIS_S, alle(nicht(ort('vaelen')), ziel('vaelen')), 'falt')],
       objectives: liste(L4, 1, L4_BED),
-      on: bereitF,
       next: [weiter(ort('vaelen'), 'l4_zurueck'), weiter(imGuertelOhneReise, 'l4_guertel')],   // S1: im Splittergürtel gelandet (falscher Ring)
     }),
     schritt('l4_zurueck', {
       enter: [oda('ok.falt'), sprungziel('hafen')],
-      timers: [ansage(1, 'ansage.l4c'), hinweis(HINWEIS_S, nicht(ort('hafen')), 'zurueck')],
+      timers: [hinweis(HINWEIS_S, nicht(ort('hafen')), 'zurueck')],
       objectives: liste(L4, 2, L4_BED),
-      on: bereitF,
       next: [weiter(ort('hafen'), 'l5_hin')],
     }),
     // S1: Rückweg aus dem Gürtel. Wir stehen im Gürtel am Ring zurück zum Hafen; das Ziel Hafen ist gesetzt, F bringt uns zurück
     schritt('l4_guertel', {
       enter: [oda('kommentar.guertel'), vergessen('sprung'), sprungziel('hafen')],
-      timers: [kommentar(2, 'guertel_weg'), hinweis(HINWEIS_S, nicht(ort('hafen')), 'guertel')],
+      timers: [kommentar(nachAnzeige('kommentar.guertel'), 'guertel_weg'), hinweis(HINWEIS_S, nicht(ort('hafen')), 'guertel')],
       objectives: [punkt('heim4', ort('hafen'))],
-      on: bereitF,
       next: [weiter(ort('hafen'), 'l4_ring_wieder')],
     }),
     ringSchritt('l4_ring_wieder', [oda('kommentar.wieder_hafen'), vergessen('sprungpunkt'), sprungziel('vaelen')], []),
@@ -380,7 +359,6 @@ const L5 = ['ring5', 'hin', 'rueck'];
 const schnell = z('schnellsprung');
 const ringZumGuertel = alle(z('sprungpunkt'), route('b7'), nicht(ziel('vaelen')));   // im Ring, die Route nach B-7 steht und die Automatik hat nicht Vaelen gesetzt
 const L5_BED = { ring5: ringZumGuertel, hin: schnell, rueck: schnell };
-const bereitG = { jumpReady: [oda('kommentar.bereit_g')] };
 const routeVerloren = (wohin) => alle(nicht(route(wohin)), nicht(reiseLaeuft), nicht(ort(wohin)), nicht(ort('splitter')));   // Route zum Ziel verfallen, nicht gerade angekommen, nicht im Zwischenhalt
 // o: { ziel (Ort-Id des Sprungziels), enter (Aktionen des Eintritts), ansagen, hinweise, erfolg (Folgeschritt), ueberF (Schritt, wenn das Ziel über Faltsprünge erreicht ist), nachholen (Schritt bei F/Abbruch im Zwischenhalt), neu (Schritt bei verfallener Route) }
 function gSchritt(id, o) {
@@ -389,24 +367,24 @@ function gSchritt(id, o) {
     timers: (o.ansagen || []).concat(o.hinweise),
     rules: o.regeln,
     objectives: o.objectives,
-    on: bereitG,
     // Reihenfolge zählt: Erfolg nur über das Ziel schnellsprung; am Ziel angekommen, aber über Faltsprünge (sprung ohne Schnellsprung, F,F): die Lektion ist NICHT abgeschlossen (o.ueberF);
     // im Zwischenhalt ohne laufende Reise: nachholen; Route verfallen: neu setzen
     next: [weiter(schnell, o.erfolg), weiter(alle(ort(o.ziel), z('sprung'), nicht(schnell)), o.ueberF), weiter(imGuertelOhneReise, o.nachholen), weiter(routeVerloren(o.ziel), o.neu)],
   });
 }
-const neuEnter = (wohin, key) => [vergessen('sprungpunkt'), vergessen('sprung'), vergessen('schnellsprung'), sprungziel(wohin), oda(key), oda('kommentar.route_weg_warum')];
+const neuEnter = (wohin, key) => [vergessen('sprungpunkt'), vergessen('sprung'), vergessen('schnellsprung'), sprungziel(wohin), oda(key)];
+const neuWarum = (key) => [kommentar(nachAnzeige(key), 'route_weg_warum')];   // die Begründung erst, wenn die Meldung ausgezeigt ist
 function lektion5() {
   const hinObj = liste(L5, [0, 1], L5_BED);
-  const hinHinweise = [hinweis(HINWEIS_S, nicht(ringZumGuertel), 'hin1'), hinweis(40, alle(ringZumGuertel, nicht(schnell)), 'hin2')];
+  const hinHinweise = [hinweis(HINWEIS_S, nicht(ringZumGuertel), 'hin1')];
   const hinRegeln = [{ if: ringZumGuertel, do: [oda('ok.ring5')] },   // 8 s Ladung und erkundete Sektoren: dort, wo es passiert
     { if: alle(ort('splitter'), reiseLaeuft), do: [oda('ansage.l5d')] }];   // 4 s je Sektor, Zwischensektoren real, Gegner könnten abfangen: beim ersten Zwischenhalt (der erste Sektor hat dann 4 s gedauert)
   const hinVon = (id, enter, ansagen) => gSchritt(id, { ziel: 'b7', enter, ansagen, hinweise: hinHinweise, regeln: hinRegeln, objectives: hinObj, erfolg: 'l5_rueck', ueberF: 'l5_heim', nachholen: 'l5_nach_hin', neu: 'l5_hin_neu' });
   const rueckObj = [punkt('ring5', true), punkt('hin', flag('hinOk')), punkt('rueck', schnell)];
   const rueckHinweise = [hinweis(HINWEIS_S, nicht(schnell), 'rueck')];
-  const rueckVon = (id, enter, ansagen) => gSchritt(id, { ziel: 'hafen', enter, ansagen, hinweise: rueckHinweise, objectives: rueckObj, erfolg: 'l6_dock', ueberF: 'l5_hin_wieder', nachholen: 'l5_nach_rueck', neu: 'l5_rueck_neu' });
+  const rueckVon = (id, enter, ansagen) => gSchritt(id, { ziel: 'hafen', enter, ansagen, hinweise: rueckHinweise, objectives: rueckObj, erfolg: 'l6_dock', ueberF: 'l5_hin_wieder', nachholen: 'l5_nach_rueck', neu: 'l5_rueck_neu', });
   const heimObj = [punkt('heim', schnell)];
-  const heimVon = (id, enter) => gSchritt(id, { ziel: 'hafen', enter, hinweise: [hinweis(HINWEIS_S, nicht(schnell), 'heim')], objectives: heimObj, erfolg: 'l5_hin_wieder', ueberF: 'l5_hin_wieder', nachholen: 'l5_nach_rueck', neu: 'l5_heim_neu' });
+  const heimVon = (id, enter, ansagen) => gSchritt(id, { ziel: 'hafen', enter, ansagen, hinweise: [hinweis(HINWEIS_S, nicht(schnell), 'heim')], objectives: heimObj, erfolg: 'l5_hin_wieder', ueberF: 'l5_hin_wieder', nachholen: 'l5_nach_rueck', neu: 'l5_heim_neu', });
   const vergiss = [vergessen('sprungpunkt'), vergessen('sprung'), vergessen('schnellsprung')];
   // Nachholen: wir stehen im Gürtel am Ring, an dem wir angekommen sind (gemessen: nach F wie nach einem Abbruch der Reise ist das der Ring zurück zum Herkunftsort); F bringt uns zurück, dann beginnt die Strecke von vorn.
   // herkunft = Ort, aus dem wir kamen. Wer stattdessen quer durch den Gürtel zum anderen Ring fliegt und dort springt, landet auf der Gegenseite (der Folgeschritt fängt es ab).
@@ -415,19 +393,18 @@ function lektion5() {
       sprungziel(herkunft), vergessen('sprung'), vergessen('schnellsprung')],
     timers: [hinweis(HINWEIS_S, nicht(eines(ort('hafen'), ort('b7'))), 'nachholen')],
     objectives: [punkt('nachholen', eines(ort('hafen'), ort('b7')))],
-    on: bereitF,
     next: id === 'l5_nach_hin' ? [weiter(ort('b7'), 'l5_heim'), weiter(ort('hafen'), 'l5_hin_wieder')] : [weiter(ort('b7'), 'l5_rueck_wieder'), weiter(ort('hafen'), 'l5_hin_wieder')],
   });
   return [
     hinVon('l5_hin', [oda('ok.zurueck')].concat(vergiss, [sprungziel('b7')]),
-      ansagenFolge(['ansage.l5a', 'ansage.l5b'])),
-    hinVon('l5_hin_neu', neuEnter('b7', 'kommentar.route_weg_b7'), []),
+      [ansage(nachAnzeige('ok.zurueck'), 'ansage.l5b')]),
+    hinVon('l5_hin_neu', neuEnter('b7', 'kommentar.route_weg_b7'), neuWarum('kommentar.route_weg_b7')),
     hinVon('l5_hin_wieder', [oda('kommentar.wieder_hin')].concat(vergiss, [sprungziel('b7')]), []),
-    rueckVon('l5_rueck', [oda('ok.hin'), setze('hinOk'), vergessen('schnellsprung'), vergessen('sprung'), sprungziel('hafen')], [ansage(1, 'ansage.l5f')]),
-    rueckVon('l5_rueck_neu', neuEnter('hafen', 'kommentar.route_weg_hafen'), []),
+    rueckVon('l5_rueck', [oda('ok.hin'), setze('hinOk'), vergessen('schnellsprung'), vergessen('sprung'), sprungziel('hafen')], []),
+    rueckVon('l5_rueck_neu', neuEnter('hafen', 'kommentar.route_weg_hafen'), neuWarum('kommentar.route_weg_hafen')),
     rueckVon('l5_rueck_wieder', [oda('kommentar.wieder_b7')].concat(vergiss, [sprungziel('hafen')]), []),
     heimVon('l5_heim', [oda('kommentar.heim')].concat(vergiss, [sprungziel('hafen')])),
-    heimVon('l5_heim_neu', neuEnter('hafen', 'kommentar.route_weg_hafen')),
+    heimVon('l5_heim_neu', neuEnter('hafen', 'kommentar.route_weg_hafen'), neuWarum('kommentar.route_weg_hafen')),
     nach('l5_nach_hin', 'hafen'),
     nach('l5_nach_rueck', 'b7'),
   ];
@@ -440,15 +417,15 @@ function lektion6() {
   return [
     schritt('l6_dock', {
       loc: 'hafen',
-      enter: [oda('ok.rueck'), oda('ansage.l5e')],   // „Wann welcher“ als Rückblick, wenn beide Sprungarten geflogen sind
-      timers: [ansage(1, 'ansage.l6a'), hinweis(HINWEIS_S, angedockt(false), 'dock')],
+      enter: [oda('ok.rueck')],
+      timers: [ansage(nachAnzeige('ok.rueck'), 'ansage.l5e'), hinweis(HINWEIS_S, angedockt(false), 'dock')],   // „Wann welcher“ als Rückblick, wenn beide Sprungarten geflogen sind (nach der Zeile des Lektionsbeginns)
       objectives: liste(L6, 0, L6_BED),
       next: [weiter(angedockt(true), 'l6_ablegen')],
     }),
     schritt('l6_ablegen', {
       loc: 'hafen',
       enter: [oda('ok.dock'), setze('dockOk')],
-      timers: [ansage(1, 'ansage.l6b'), hinweis(HINWEIS_S, angedockt(true), 'ablegen')],
+      timers: [hinweis(HINWEIS_S, angedockt(true), 'ablegen')],
       objectives: liste(L6, 1, L6_BED),
       next: [weiter(angedockt(false), 'l6_fertig')],
     }),

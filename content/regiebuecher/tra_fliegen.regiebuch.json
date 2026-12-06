@@ -52,10 +52,6 @@
           "oda": "@ansage.l1a"
         },
         {
-          "at": 10,
-          "oda": "@ansage.l1b"
-        },
-        {
           "at": 20,
           "if": {
             "not": {
@@ -118,10 +114,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l1c"
-        },
         {
           "at": 20,
           "if": {
@@ -200,10 +192,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l1d"
-        },
         {
           "at": 20,
           "if": {
@@ -286,10 +274,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l1e"
-        },
         {
           "at": 20,
           "if": {
@@ -421,14 +405,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l2a"
-        },
-        {
-          "at": 10,
-          "oda": "@ansage.l2b"
-        },
         {
           "at": 20,
           "if": {
@@ -901,11 +877,7 @@
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l3a"
-        },
-        {
-          "at": 10,
+          "at": 9,
           "oda": "@ansage.l3b"
         },
         {
@@ -919,19 +891,6 @@
             }
           },
           "oda": "@hinweis.ausweichen1",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 45,
-          "if": {
-            "not": {
-              "check": {
-                "name": "training_ziel",
-                "id": "ausgewichen"
-              }
-            }
-          },
-          "oda": "@hinweis.ausweichen2",
           "garantie": "hinweis"
         }
       ],
@@ -1112,11 +1071,11 @@
       "loc": "hafen",
       "timers": [
         {
-          "at": 3,
+          "at": 10,
           "oda": "@kommentar.wieder"
         },
         {
-          "at": 9,
+          "at": 19,
           "if": {
             "flag": "fehl3"
           },
@@ -1191,10 +1150,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l4a"
-        },
         {
           "at": 10,
           "oda": "@ansage.l4d"
@@ -1317,10 +1272,6 @@
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l4b"
-        },
-        {
           "at": 20,
           "if": {
             "all": [
@@ -1376,13 +1327,6 @@
           "done": false
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_f"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -1421,10 +1365,6 @@
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l4c"
-        },
-        {
           "at": 20,
           "if": {
             "not": {
@@ -1454,13 +1394,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_f"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -1488,7 +1421,7 @@
       ],
       "timers": [
         {
-          "at": 2,
+          "at": 9,
           "oda": "@kommentar.guertel_weg"
         },
         {
@@ -1511,13 +1444,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_f"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -1679,10 +1605,6 @@
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l5a"
-        },
-        {
           "at": 10,
           "oda": "@ansage.l5b"
         },
@@ -1712,44 +1634,6 @@
             }
           },
           "oda": "@hinweis.hin1",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 40,
-          "if": {
-            "all": [
-              {
-                "all": [
-                  {
-                    "check": {
-                      "name": "training_ziel",
-                      "id": "sprungpunkt"
-                    }
-                  },
-                  {
-                    "check": {
-                      "name": "training_route",
-                      "ziel": "b7"
-                    }
-                  },
-                  {
-                    "not": {
-                      "dest": "vaelen"
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "schnellsprung"
-                  }
-                }
-              }
-            ]
-          },
-          "oda": "@hinweis.hin2",
           "garantie": "hinweis"
         }
       ],
@@ -1842,13 +1726,6 @@
           "done": false
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -1952,12 +1829,13 @@
         },
         {
           "oda": "@kommentar.route_weg_b7"
-        },
-        {
-          "oda": "@kommentar.route_weg_warum"
         }
       ],
       "timers": [
+        {
+          "at": 7,
+          "oda": "@kommentar.route_weg_warum"
+        },
         {
           "at": 20,
           "if": {
@@ -1984,44 +1862,6 @@
             }
           },
           "oda": "@hinweis.hin1",
-          "garantie": "hinweis"
-        },
-        {
-          "at": 40,
-          "if": {
-            "all": [
-              {
-                "all": [
-                  {
-                    "check": {
-                      "name": "training_ziel",
-                      "id": "sprungpunkt"
-                    }
-                  },
-                  {
-                    "check": {
-                      "name": "training_route",
-                      "ziel": "b7"
-                    }
-                  },
-                  {
-                    "not": {
-                      "dest": "vaelen"
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "schnellsprung"
-                  }
-                }
-              }
-            ]
-          },
-          "oda": "@hinweis.hin2",
           "garantie": "hinweis"
         }
       ],
@@ -2114,13 +1954,6 @@
           "done": false
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -2254,44 +2087,6 @@
           },
           "oda": "@hinweis.hin1",
           "garantie": "hinweis"
-        },
-        {
-          "at": 40,
-          "if": {
-            "all": [
-              {
-                "all": [
-                  {
-                    "check": {
-                      "name": "training_ziel",
-                      "id": "sprungpunkt"
-                    }
-                  },
-                  {
-                    "check": {
-                      "name": "training_route",
-                      "ziel": "b7"
-                    }
-                  },
-                  {
-                    "not": {
-                      "dest": "vaelen"
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "check": {
-                    "name": "training_ziel",
-                    "id": "schnellsprung"
-                  }
-                }
-              }
-            ]
-          },
-          "oda": "@hinweis.hin2",
-          "garantie": "hinweis"
         }
       ],
       "rules": [
@@ -2383,13 +2178,6 @@
           "done": false
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -2498,10 +2286,6 @@
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l5f"
-        },
-        {
           "at": 20,
           "if": {
             "not": {
@@ -2539,13 +2323,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -2649,12 +2426,13 @@
         },
         {
           "oda": "@kommentar.route_weg_hafen"
-        },
-        {
-          "oda": "@kommentar.route_weg_warum"
         }
       ],
       "timers": [
+        {
+          "at": 7,
+          "oda": "@kommentar.route_weg_warum"
+        },
         {
           "at": 20,
           "if": {
@@ -2693,13 +2471,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -2844,13 +2615,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -2983,13 +2747,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -3093,12 +2850,13 @@
         },
         {
           "oda": "@kommentar.route_weg_hafen"
-        },
-        {
-          "oda": "@kommentar.route_weg_warum"
         }
       ],
       "timers": [
+        {
+          "at": 7,
+          "oda": "@kommentar.route_weg_warum"
+        },
         {
           "at": 20,
           "if": {
@@ -3125,13 +2883,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_g"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -3285,13 +3036,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_f"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -3379,13 +3123,6 @@
           }
         }
       ],
-      "on": {
-        "jumpReady": [
-          {
-            "oda": "@kommentar.bereit_f"
-          }
-        ]
-      },
       "next": [
         {
           "if": {
@@ -3408,15 +3145,12 @@
       "enter": [
         {
           "oda": "@ok.rueck"
-        },
-        {
-          "oda": "@ansage.l5e"
         }
       ],
       "timers": [
         {
-          "at": 1,
-          "oda": "@ansage.l6a"
+          "at": 10,
+          "oda": "@ansage.l5e"
         },
         {
           "at": 20,
@@ -3465,10 +3199,6 @@
         }
       ],
       "timers": [
-        {
-          "at": 1,
-          "oda": "@ansage.l6b"
-        },
         {
           "at": 20,
           "if": {
@@ -3560,71 +3290,56 @@
     "ziel.heim": "Schnellsprung zum Hafen (G)",
     "ziel.dock": "Im Hafen andocken",
     "ziel.ablegen": "Wieder ablegen (W)",
-    "ansage.l1a": "Wir fliegen heute selbst. Erst das Gefühl: Die Lerche ist träge, und wer das kennt, trifft später, wohin er will.",
-    "ansage.l1b": "Dafür setzen wir uns mit E an die Steuerkonsole ganz vorn auf der Brücke. Ein W gibt Schub, und die Lerche legt ab.",
+    "ansage.l1a": "Wir fliegen selbst: erst das Gefühl für die träge Lerche. Mit E an die Steuerkonsole vorn, dann legt W ab.",
     "hinweis.hoch": "Die Steuerkonsole steht ganz vorn auf der Brücke: Mit E setzt du dich dran, mit W gibt die Lerche Schub und legt ab.",
-    "ok.hoch": "Abgelegt. Das erste W löst die Leinen, jedes weitere W gibt eine Stufe mehr Schub.",
-    "ansage.l1c": "Mehr Tempo ist nicht immer besser. Nimm mit S eine Stufe zurück und achte darauf, wie träge die Lerche reagiert.",
+    "ok.hoch": "Abgelegt, jedes weitere W gibt eine Stufe mehr. Aber mehr Tempo ist nicht immer besser: Nimm mit S eine Stufe zurück.",
     "hinweis.runter": "Mit S an der Steuerkonsole nehmen wir eine Stufe Schub zurück; der Temporegler zeigt sie, die Lerche gleitet nach.",
-    "ok.runter": "Gut. Sie bremst nicht sofort, sie gleitet noch ein Stück. Merk dir das für enge Stellen.",
-    "ansage.l1d": "Jetzt lenken: A dreht nach links, D nach rechts. Erst dreht sich die Nase, dann folgt der Kurs; das braucht Gefühl.",
+    "ok.runter": "Sie gleitet noch nach, merk dir das für enge Stellen. Jetzt lenken: A dreht nach links, D nach rechts.",
     "hinweis.ruder": "A dreht die Lerche nach links, D nach rechts; kurz halten genügt, die Nase folgt träge.",
-    "ok.ruder": "So fühlt sich Lenken an: erst die Drehung, dann der Kurs. Das brauchen wir gleich im Slalom.",
-    "ansage.l1e": "Zum Anhalten gibt es den Allstopp: Flieg mindestens 400 m von der Station weg, dann X, und wir warten, bis sie steht.",
+    "ok.ruder": "So lenkt sich die Lerche. Zum Anhalten: 400 m von der Station weg, dann X.",
     "hinweis.stopp": "X ist der Allstopp: Schub auf null, die Lerche bremst von selbst. Dafür brauchen wir 400 m Abstand zur Station.",
     "hinweis.stopp_nah": "Wir stehen noch zu nah an der Station. Flieg weiter raus, mindestens 400 m, und drück dort noch einmal X.",
     "hinweis.wieder_ab": "Wir liegen wieder am Liegeplatz, das passiert beim Rangieren. W gibt Schub und legt ab, dann geht es weiter.",
-    "ok.stopp": "Sie steht. So bremsen wir, wenn es eng wird. Und eng wird es gleich: der Slalom.",
-    "ansage.l2a": "Slalom: Im Osten stehen fünf Tore aus je zwei Brocken. Wer hier sauber fliegt, kommt später überall durch.",
-    "ansage.l2b": "Wir fliegen von Ost nach West. Tor 1 ist das östlichste, gut 1200 m östlich der Station; ruhig, die Lerche ist träge.",
+    "ok.stopp": "Sie steht. Slalom übt Kurs und Tempo: fünf Tore im Osten, Tor 1 liegt gut 1200 m östlich der Station.",
     "kommentar.parcours_wartet": "Flieg ein Stück weiter, dann bauen wir den Parcours auf.",
     "hinweis.tor1": "Tor 1 liegt gut 1200 m östlich der Station, etwa auf Höhe des Liegeplatzes. Mit Stufe ½ kommen wir ruhig hin.",
     "hinweis.tor2": "Tor 2 liegt 150 m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.",
     "hinweis.tor3": "Tor 3 liegt 150 m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.",
     "hinweis.tor4": "Tor 4 liegt 150 m weiter westlich. Wir drehen früh mit A oder D ein und nehmen Tempo raus, wenn es eng wird.",
     "hinweis.tor5": "Tor 5 ist das letzte, 150 m weiter westlich. Auch hier drehen wir früh mit A oder D ein und bleiben ruhig.",
-    "ok.tor1": "Tor 1 geschafft. Weiter nach Westen, das nächste Tor liegt 150 m dahinter.",
-    "ok.tor2": "Tor 2 sitzt. Kurs halten und früh eindrehen, dann bleiben wir in der Mitte.",
-    "ok.tor3": "Tor 3 geschafft, mehr als die Hälfte. Das Tempo bestimmen wir, nicht die Lerche.",
-    "ok.tor4": "Tor 4 sitzt. Noch eins, dann ist die Gasse geschafft.",
-    "ok.tor5": "Slalom geschafft. Kurs halten und Tempo dosieren: genau das haben wir geübt.",
-    "kommentar.treffer1": "Ein Treffer: Der Schild fängt ihn ab und wirft uns zurück. Kein Schaden, aber wir wollen die Mitte der Tore treffen.",
+    "ok.tor1": "Tor 1 geschafft. Weiter nach Westen, Tor für Tor.",
+    "ok.tor2": "Tor 2 sitzt. Kurs halten.",
+    "ok.tor3": "Tor 3 geschafft, über die Hälfte.",
+    "ok.tor4": "Tor 4 sitzt. Noch eins.",
+    "kommentar.treffer1": "Ein Treffer: Der Schild fängt ihn ab und stößt uns weg. Kein Schaden, aber wir wollen die Mitte der Tore treffen.",
     "kommentar.treffer2": "Wieder ein Brocken. Tempo runter und früher eindrehen, dann bleiben wir in der Mitte.",
-    "ansage.l3a": "Ausweichen: Treibt uns ein Brocken vor den Bug, kommt Lenken oft zu spät. Dann ist die Rolle unser Ausweg zur Seite.",
-    "ansage.l3b": "Shift+A rollt nach links, Shift+D nach rechts: ein Ruck zur Seite, danach lädt die Rolle 7 s. Wir fliegen Stufe ¾.",
+    "ok.tor5": "Geschafft. Ausweichen: Wenn Lenken zu spät kommt, ist die Rolle der Ausweg: Shift+A nach links, Shift+D nach rechts.",
+    "ansage.l3b": "Die Rolle lädt danach 7 s nach. Wir fliegen mit Stufe ¾.",
     "kommentar.brocken_wartet": "Flieg ein Stück weiter, dann setzen wir den Übungsbrocken.",
     "hinweis.ausweichen1": "Wir brauchen Anlauf: mit ¾ von Westen über die Startlinie, 580 m östlich der Station auf Höhe des Liegeplatzes.",
-    "hinweis.ausweichen2": "Shift+A oder Shift+D an der Steuerkonsole rollt die Lerche ruckartig zur Seite, kurz bevor der Brocken uns erreicht.",
     "kommentar.vorbei": "Sauber vorbeigelenkt, aber das war das Ruder. Hier üben wir die Rolle: Shift+A oder Shift+D, kurz vor dem Brocken.",
     "kommentar.treffer": "Erwischt, der Schild hat es abgefangen. Die Rolle muss kommen, bevor der Brocken da ist; genau das üben wir.",
     "kommentar.knapp": "Das hat noch nicht gepasst. Shift+A oder Shift+D, wenn der Brocken nah vor dem Bug steht, nicht viel früher.",
     "kommentar.wieder": "Die Rolle lädt 7 s. Wir fliegen hinter die Startlinie zurück und mit ¾ noch einmal nach Osten, dann von vorn.",
     "kommentar.abstand": "Ein Anhaltspunkt: Ist der Brocken näher als 150 m vor dem Bug, sofort Shift+A oder Shift+D. Etwas früher schadet nicht.",
     "hinweis.ausweichen3": "Neuer Anlauf: hinter die Startlinie, mit Stufe ¾ nach Osten darüber und kurz vor dem Brocken Shift+A oder Shift+D.",
-    "ok.ausweichen": "Ausgewichen. Mit der Rolle haben wir uns Platz verschafft, ohne zu bremsen.",
-    "ansage.l4a": "Der Faltsprung ist das, was wir tun, wenn wir den Sektor wechseln: ein Sprung, sofort, in den Nachbarsektor.",
+    "ok.ausweichen": "Ausgewichen. Der Faltsprung ist das, was wir tun, um den Sektor zu wechseln: ein Sprung, sofort, in den Nachbarsektor.",
     "ansage.l4d": "Heute springen wir nach Vaelen und zurück. Der Ring nach Vaelen liegt unten am Südrand, der Randpfeil zeigt hin.",
     "hinweis.ring": "Der Randpfeil zeigt zum Ring nach Vaelen, unten am Südrand. Flieg hinein: Im Ring lädt der Antrieb, 8 s.",
     "kommentar.falscher_ring": "Achtung, das ist der Ring zum Gürtel: F springt von hier in den Gürtel. Nach Vaelen geht es am Ring unten.",
-    "ok.ring": "Im Ring. Hier lädt der Antrieb, das Ziel Vaelen ist gesetzt. Wir bleiben im Ring, bis der Antrieb geladen ist.",
-    "ansage.l4b": "Der Antrieb braucht dafür 8 s Ladung, und das geht nur am Sprungpunkt: im Ring um die Boje am Sektorrand.",
-    "kommentar.bereit_f": "Antrieb geladen. Jetzt F: ein Sprung in den Nachbarsektor, sofort.",
+    "ok.ring": "Im Ring, Ziel Vaelen. Der Antrieb lädt 8 s, und das geht nur am Sprungpunkt: im Ring um die Boje. Bereit: F.",
     "hinweis.falt": "Im Ring lädt der Antrieb 8 s; ist er geladen, löst F an der Steuerkonsole den Faltsprung nach Vaelen aus.",
     "hinweis.falt_ring": "Wir sind aus dem Ring nach Vaelen gerutscht, von hier ginge F woandershin. Zurück in den Ring unten am Südrand.",
-    "ok.falt": "Vaelen. Ein Sprung, ein Sektor: So ist der Faltsprung gedacht.",
-    "ansage.l4c": "Das Ziel kommt vom Ring, in dem wir stehen, die Automatik setzt es; sonst wählt es der Captain auf der Sternkarte.",
+    "ok.falt": "Vaelen: ein Sprung, ein Sektor. Das Ziel kommt vom Ring, an dem wir stehen (Automatik), sonst von der Sternkarte.",
     "hinweis.zurueck": "Das Ziel Hafen steht. Sobald der Antrieb geladen ist, springt F an der Steuerkonsole zurück in den Hafen.",
     "kommentar.guertel": "Du standst am Ring zum Gürtel. Dort geht F in den Gürtel. Wir wollen nach Vaelen: der Ring unten.",
     "kommentar.guertel_weg": "Kein Problem: Wir springen mit F zurück in den Hafen und nehmen dort den Ring nach Vaelen.",
     "hinweis.guertel": "Wir stehen im Ring zurück zum Hafen: Ist der Antrieb geladen, löst F an der Steuerkonsole den Sprung aus.",
     "kommentar.wieder_hafen": "Wieder im Hafen. Jetzt den Ring unten nehmen, nach Vaelen: Der Randpfeil zeigt hin.",
-    "ok.zurueck": "Zurück im Hafen. Der Faltsprung sitzt: ein Sprung, ein Sektor.",
-    "ansage.l5a": "Die Koordinaten für den Schnellsprung sind gesetzt: Boje B-7. Flieg zur Boje und aktiviere den Schnellsprung, G.",
+    "ok.zurueck": "Zurück. Die Koordinaten für den Schnellsprung sind gesetzt: Boje B-7. Flieg zur Boje und aktiviere den Schnellsprung, G.",
     "ansage.l5b": "Der Schnellsprung ist eine schnelle Abfolge von Faltsprüngen: die ganze Route in einem Zug.",
     "hinweis.hin1": "Der Randpfeil zeigt zum Ring Richtung Gürtel, oben rechts. Im Ring lädt der Antrieb 8 s, dann löst G die Route aus.",
-    "hinweis.hin2": "Sind wir im Ring und der Antrieb geladen, startet G an der Steuerkonsole die ganze Route nach Boje B-7 in einem Zug.",
-    "ok.ring5": "Im Ring, die Route steht. Der Antrieb lädt 8 s; geführt wird nur über Sektoren, in denen wir schon waren.",
-    "kommentar.bereit_g": "Antrieb geladen. Jetzt G: die ganze Route in einem Zug.",
+    "ok.ring5": "Im Ring, die Route steht. Der Antrieb lädt 8 s; geführt wird nur über Sektoren, in denen wir schon waren. Dann G.",
     "ansage.l5d": "4 s je Sektor. Die Zwischensektoren fliegen wir real durch; Gegner könnten uns abfangen, im Training sind sie aus.",
     "kommentar.route_weg_b7": "Die Route war weg. Ich habe das Ziel B-7 neu gesetzt.",
     "kommentar.route_weg_hafen": "Die Route war weg. Ich habe das Ziel Hafen neu gesetzt.",
@@ -3636,15 +3351,12 @@
     "kommentar.heim": "Das waren Faltsprünge, kein Schnellsprung. Von hier holt uns G über den Gürtel in einem Zug zurück in den Hafen.",
     "hinweis.heim": "Im Ring bei Boje B-7: Ist der Antrieb geladen, bringt G an der Steuerkonsole die ganze Route zurück in den Hafen.",
     "kommentar.wieder_hin": "Wieder im Hafen. Noch einmal hin, diesmal ganz mit G: Ring zum Gürtel, laden, G.",
-    "ok.hin": "Boje B-7. Mehrere Sektoren in einem Zug, ohne anzuhalten: Das war der Schnellsprung.",
-    "ansage.l5f": "Zurück ebenso: Das Ziel Hafen ist gesetzt. Sobald der Antrieb geladen ist, G.",
+    "ok.hin": "Boje B-7. Mehrere Sektoren in einem Zug, das war der Schnellsprung. Zurück ebenso: Ziel Hafen steht, dann G.",
     "ansage.l5e": "Wann welcher: F für den Nachbarsektor, G für eine Strecke über mehrere erkundete Sektoren; bei nur einem geht G nicht.",
     "hinweis.rueck": "G an der Steuerkonsole bringt uns über den Gürtel zurück in den Hafen, sobald der Antrieb geladen ist.",
-    "ok.rueck": "Zurück im Hafen. Hin und zurück, beides mit G: Jetzt kennst du den Unterschied zu F.",
-    "ansage.l6a": "Zum Schluss das Andocken: Wer sauber anlegt, schont die Hülle. Langsam heran, der Rest geht von selbst.",
+    "ok.rueck": "Zurück im Hafen, beides mit G. Zum Schluss das Andocken: langsam heran, Temporegler runter, den Rest macht die Lerche.",
     "hinweis.dock": "Der Liegeplatz liegt rechts der Station. Langsam heranfliegen, Temporegler runter: Angedockt wird von selbst.",
-    "ok.dock": "Fest. Sanft angelegt, so schonen wir Schiff und Nerven.",
-    "ansage.l6b": "Noch einmal ablegen, W: Dann ist das Training geschafft.",
+    "ok.dock": "Fest. Sanft angelegt, so schonen wir Schiff und Nerven. Noch einmal ablegen mit W, dann ist das Training geschafft.",
     "hinweis.ablegen": "W an der Steuerkonsole gibt Schub und legt ab.",
     "ok.ablegen": "Abgelegt. Das war das Flugtraining: Du kannst die Lerche fliegen."
   }

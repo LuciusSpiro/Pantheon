@@ -12,6 +12,8 @@ const ROOT = path.join(__dirname, '..');
 const TRAINING = 'server/sim/training.js';
 const ERKENNUNG = 'server/sim/training-erkennung.js';
 const SPACE = 'server/sim/space.js';
+const REISE = 'server/sim/reise.js';
+const EXPLORE = 'server/sim/explore.js';
 
 // Eine Mutation: { name, datei, aendern(text) -> neuer Text }. Der Text wird zeilenendeunabhängig gesucht (Arbeitskopie teils CRLF) und mit dem alten Zeilenende zurückgegeben.
 const ersetzen = (von, nach) => (t) => {
@@ -35,6 +37,9 @@ const MUTATIONEN = [
   if (!o) return null;
   if (stand(game)) stand(game).brockenOffen = false;`) },
   { name: 'odaKommentareAus wirkt in allen Modi (Kampagne, Freie Fahrt, Captain werden stumm)', datei: TRAINING, aendern: ersetzen('function odaKommentareAus(game) { const d = def(game); return !!(d && d.odaKommentareAus); }', 'function odaKommentareAus(game) { return true; }') },
+  { name: 'Schnellsprung-Zeilen entfallen in allen Modi (trainingStumm ohne Modusabfrage)', datei: REISE, aendern: ersetzen("const trainingStumm = (game) => require('./training.js').odaKommentareAus(game);", 'const trainingStumm = (game) => true;') },
+  { name: 'Schnellsprung-Zeilen entfallen im Fliegen-Training nicht (Abschluss/Start gesprochen)', datei: REISE, aendern: ersetzen("const trainingStumm = (game) => require('./training.js').odaKommentareAus(game);", 'const trainingStumm = (game) => false;') },
+  { name: 'Erstbesuch-Zeile entfällt in allen Modi', datei: EXPLORE, aendern: ersetzen("if (!require('./training.js').odaKommentareAus(g)) g.oda(loc.first + (wasKnown", "if (false) g.oda(loc.first + (wasKnown") },
   { name: 'Neustart behält den Brockensatz', datei: TRAINING, aendern: ersetzen('  T.brockenSatz = SATZ_KEINE; T.brockenOffen = false;   // TRA-03 P1: vor enterScene (ausgangszustand): die Szene beginnt ohne Brocken', '') },
   { name: 'Satzwechsel füllt die Schilde nicht', datei: TRAINING, aendern: ersetzen(`  Erkennung.saetzeVergessen(game);
   schildeFuellen(game);`, `  Erkennung.saetzeVergessen(game);`) },
