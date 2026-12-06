@@ -376,4 +376,4 @@ function ereignis(game, name, data) {
   try { EREIGNIS[name](game, data || {}); } catch (e) { game.countError('training-erkennung', e); }
 }
 
-module.exports = { RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, kursStrecke, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, saetzeVergessen, erreicht, ziele, update, ereignis };
+module.exports = { AUSWEICH_QUER, ROLLE_NAH, RUDER_MIN, FAHRT_MIN, STEHT_MAX, ANFLUG_R, KURS_MIN_STRECKE, kursStrecke, SCHNELL_MIN_HOPS, FLAG_PRAEFIX, FESTE_ZIELE, istZielId, flagName, zuruecksetzen, vergessen, saetzeVergessen, erreicht, ziele, update, ereignis };

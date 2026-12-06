@@ -5,7 +5,7 @@
 // Ein Lauf zählt nur dann als sauber, wenn g.errors 0 ist, kein Hänger-Hinweis (hinweis.*) vor 19,5 s nach Schrittstart kam und der erwartete Fehlerweg wirklich betreten wurde (erwartet: Schritte).
 //   node tools/mess-tra03-sackgassen.js                 alle Fälle, 3 Seeds (--seeds N), Tabelle auf stdout und in die Datei (--aus Pfad)
 //   node tools/mess-tra03-sackgassen.js --fall l5       nur Fälle, deren Kennung mit l5 beginnt (l1 … l6, laenge)
-//   node tools/mess-tra03-sackgassen.js --schnell       kurzer Teil für die Kette (je ein Fehlerweg von L1, L4, L5, ein Seed), Exit 1 bei Hänger
+//   node tools/mess-tra03-sackgassen.js --schnell       kurzer Teil für die Kette (je ein Fehlerweg von L1, L4, L5, ein Seed; dazu ein Normaldurchlauf mit der harten Prüfung 0 verdrängte Zeilen), Exit 1 bei Hänger oder verlorener Zeile
 const path = require('path'); process.chdir(path.join(__dirname, '..'));
 const fs = require('fs');
 const Sim = require('./sim-training.js');
@@ -36,10 +36,10 @@ function ringImSprung(P, S, hex, taste) {   // anfliegen, im Ring warten, bei Be
   const p = ringZu(P, hex); const g = P.g, sh = g.ship;
   if (g.reise) return;
   if (bereit(P)) { halt(P); gedrosselt(S, 'tasteR', g, 1, () => P.cmd({ c: taste })); return; }
-  // Steht das Schiff im Ring (Ankunft am Gegenring: Sprungsperre bis 250 px Abstand) und lädt nicht, fliegt der Mensch erst hinaus und von außen wieder hinein
+  // Steht das Schiff im Ring und lädt nicht (charge bleibt 0, z. B. das Ziel liegt woanders), fliegt der Mensch erst hinaus und von außen wieder hinein. Gemessen (TRA-03 P2a Nacharbeit): am Gegenring der Ankunft lädt der Antrieb mit einem vom Modus gesetzten Ziel sofort (die Sprungsperre 250 px wirkt nur auf die Zielautomatik); lädt er, bleibt der Mensch stehen
   const imRing = dist(sh.x, sh.y, p.x, p.y) < 70;
   if (imRing && S.rwT == null) S.rwT = g.time; if (!imRing && !S.rwRaus) S.rwT = null;
-  if (S.rwRaus || (S.rwT != null && g.time - S.rwT > 4)) { S.rwRaus = true; ansteuern(P, g.space.w / 2, g.space.h / 2, { stufe: 3 }); if (dist(sh.x, sh.y, p.x, p.y) > 420) { S.rwRaus = false; S.rwT = null; } return; }
+  if (S.rwRaus || (S.rwT != null && g.time - S.rwT > 4 && sh.jump.charge <= 0.01)) { S.rwRaus = true; ansteuern(P, g.space.w / 2, g.space.h / 2, { stufe: 3 }); if (dist(sh.x, sh.y, p.x, p.y) > 420) { S.rwRaus = false; S.rwT = null; } return; }
   // Hängt das Schiff an einem Brocken fest (Splittergürtel), weicht der Mensch 4 s seitlich aus
   if (g.time < (S.frT || 0)) { if (g.time < S.frT - 3) { P.cmd({ c: 'helm.input', turn: clamp(wrap(Math.atan2(S.frY - sh.y, S.frX - sh.x) - sh.angle) * 3, -1, 1), thrust: 0 }); if (sh.helm.stage !== 3) P.cmd({ c: 'helm.throttle', set: 3 }); } else ansteuern(P, S.frX, S.frY, { stufe: 3 }); return; }
   if (sh.speed < 8 && dist(sh.x, sh.y, p.x, p.y) > 150) { S.frN = (S.frN || 0) + 1; if (S.frN > 45) { S.frN = 0; S.frT = g.time + 5; const d = S.rng.chance(0.5) ? 1 : -1; S.frX = clamp(sh.x - 250 * Math.sign(p.x - sh.x), 80, g.space.w - 80); S.frY = clamp(sh.y - d * 260, 80, g.space.h - 80); } } else S.frN = 0;
@@ -77,10 +77,10 @@ function stoppAn(d, modus, langsam) {   // modus 'x' (Allstopp bei d), 'drossel'
     return true;
   };
 }
-for (const d of [250, 420, 800]) fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'Stopp (X) bei ' + d + ' Abstand zur Station, zügig angeflogen', lektion: 0, u: stoppAn(d, 'x', false), hinweis: d < 400 ? 'noch zu nah' : null });
+for (const d of [250, 420, 800]) fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'Stopp (X) bei ' + d + ' Abstand zur Station, zügig angeflogen', lektion: 0, u: stoppAn(d, 'x', false), hinweis: d < 400 ? 'noch zu nah' : null, schnellspieler: d < 400 });   // schnellspieler: handelt vor dem 20-s-Hinweis, ohne die Ansagen auszulesen (sonst käme der Stopp erst nach dem Hinweis)
 fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'Stopp (X) bei 250 Abstand, langsam angeflogen (steht erst nach dem 20-s-Hinweis)', lektion: 0, u: stoppAn(250, 'x', true) });
-fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'gedrosselt auf Stopp ohne X, rutscht vor dem 400er Radius aus (Ziel 340), danach X bei 520', lektion: 0, u: stoppAn(340, 'drossel', false), hinweis: 'noch zu nah' });
-fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'zurück zum Liegeplatz, dockt beim Anhalten wieder an, W, dann X bei 520', lektion: 0, u: stoppAn(0, 'dock', false), hinweis: 'Wieder am Liegeplatz', bem: 'Wiederandocken (nahe Liegeplatz)' });
+fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'gedrosselt auf Stopp ohne X, rutscht vor dem 400er Radius aus (Ziel 340), danach X bei 520', lektion: 0, u: stoppAn(340, 'drossel', false), hinweis: 'noch zu nah', schnellspieler: true });
+fall({ id: 'l1', name: 'L1 Ablegen und Stopp', variante: 'zurück zum Liegeplatz, dockt beim Anhalten wieder an, W, dann X bei 520', lektion: 0, u: stoppAn(0, 'dock', false), hinweis: 'wieder am Liegeplatz', bem: 'Wiederandocken (nahe Liegeplatz)', schnellspieler: true });
 
 // L2 Slalom: Zeiger-Pilot (Linie durch die Torachsen mit Vorhalt, mess-tra03 m1b) aus Anflugwinkel und Tempostufe; Ausnahmen: Tor ausgelassen, Brockentreffer
 const WINKEL = [{ n: 'gerade', y0: 620, a: Math.PI }, { n: 'von Norden', y0: 520, a: Math.PI * 0.85 }, { n: 'von Süden', y0: 720, a: -Math.PI * 0.85 }];
@@ -193,7 +193,7 @@ function lauf(f, seed, o) {
   o = o || {};
   const P = Sim.partie('training_fliegen', { seed }); const g = P.g;
   const rng = makeRng((seed * 2654435761) >>> 0);
-  const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: { uebersteuern: null }, seedIndex: seed - 1, brockenN: 0 };
+  const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: { uebersteuern: null, schnellspieler: !!f.schnellspieler }, seedIndex: seed - 1, brockenN: 0 };
   if (f.u) S.opt.uebersteuern = (P2, S2, id) => f.u(P2, S2, id);
   const K = Sim.SKRIPTE.training_fliegen;
   const me0 = g.missionEvent.bind(g); g.missionEvent = (n, d) => { if (n === 'asteroid') S.brockenN++; return me0(n, d); };
@@ -276,11 +276,11 @@ function odaAnzeige(odas, bis) {
   }
   return { zeilen: out, verworfen, doppelt, verdraengt, gleich };
 }
-function laenge(seeds) {
+function laenge(seeds, o) {   // o.schnellspieler: der Ersatz liest nicht (Gegenprobe: ein Spieler, der jede Zeile sofort wegklickt, ist schneller als jeder Leser)
   const ergebnisse = [];
   for (const seed of seeds) {
     const P = Sim.partie('training_fliegen', { seed }); const g = P.g;
-    const rng = makeRng((seed * 2654435761) >>> 0); const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: null };
+    const rng = makeRng((seed * 2654435761) >>> 0); const S = { rng, reaktion: 0.6 + rng.range(0, 1.4), schrittAb: 0, opt: o && o.schnellspieler ? { schnellspieler: true } : null };
     const K = Sim.SKRIPTE.training_fliegen; const T = () => g.arena.training;
     const t0 = g.time; const lek = {}; let letzterLek = null; let fertigT = null;
     while (g.time - t0 < 2400) {
@@ -298,6 +298,16 @@ function laenge(seeds) {
     ergebnisse.push({ seed, spiel: +fertigT.toFixed(1), zeilen: odas.length, zeichen, lese: +(zeichen / LESE_ZEICHEN_S).toFixed(1), anzeige: +an.zeilen.reduce((a, z) => a + (z.ende - z.start), 0).toFixed(1), verworfen: an.verworfen, doppelt: an.doppelt, maxWarte: +Math.max(0, ...an.zeilen.map((z) => z.start - z.push)).toFixed(1), proLek, fehler: g.errors, verdraengt: an.verdraengt, gleich: an.gleich, anzeigeEnde: an.zeilen.length ? +an.zeilen[an.zeilen.length - 1].ende.toFixed(1) : 0, odas, zeilenAnzeige: an.zeilen });
   }
   return ergebnisse;
+}
+// Harte Prüfung (TRA-03 P2a Nacharbeit): im Normaldurchlauf geht KEINE Zeile verloren. Der Client wirft die älteste wartende Zeile weg, wenn mehr als 6 warten, und verwirft eine Zeile, deren Text schon läuft oder wartet.
+function verlorenePruefen(ergebnisse) {
+  const probleme = [];
+  for (const e of ergebnisse) {
+    if (e.fehl) { probleme.push('Seed ' + e.seed + ': Normaldurchlauf ohne Abzeichen'); continue; }
+    if (e.verworfen) probleme.push('Seed ' + e.seed + ': ' + e.verworfen + ' verdrängte Zeile(n): ' + e.verdraengt.map((v) => v.t.toFixed(0) + ' s ' + v.text.slice(0, 40)).join(' | '));
+    if (e.doppelt) probleme.push('Seed ' + e.seed + ': ' + e.doppelt + ' Zeile(n) als gleicher Text verworfen: ' + e.gleich.map((v) => v.t.toFixed(0) + ' s ' + v.text.slice(0, 40)).join(' | '));
+  }
+  return probleme;
 }
 function laengeText(ergebnisse) {
   const ok = ergebnisse.filter((e) => !e.fehl); const md = (k) => median(ok.map((e) => e[k]));
@@ -354,11 +364,18 @@ function main(argv) {
     text += '| Fall | Variante | Seeds | Ergebnis | Zeit | Bemerkung |\n|---|---|---|---|---|---|\n';
     for (const z of tabelle) text += `| ${z.fall} | ${z.variante} | ${z.seeds} | ${z.ergebnis} | ${z.zeit} | ${z.bem.replace(/\|/g, '/')} |\n`;
   }
-  if (!schnell && (!filter || filter === 'laenge')) { text += '\n' + laengeText(laenge(Array.from({ length: 10 }, (_, i) => i + 1))) + '\n'; }
+  let verloren = [];
+  if (!schnell && (!filter || filter === 'laenge')) {
+    const erg = laenge(Array.from({ length: 10 }, (_, i) => i + 1)); verloren = verlorenePruefen(erg);
+    text += '\n' + laengeText(erg) + '\n';
+    const schnellEr = laenge([1, 2, 3], { schnellspieler: true }).filter((e) => !e.fehl);
+    text += '\nGegenprobe Schnellspieler (der Ersatz liest nicht, handelt 0,6-2 s nach jedem Schritt; nur zur Einordnung, keine Prüfung): Spielzeit ' + median(schnellEr.map((e) => e.spiel)) + ' s, verdrängte Zeilen ' + schnellEr.map((e) => e.verworfen).join('/') + ' (je Seed)\n';
+  } else if (schnell) verloren = verlorenePruefen(laenge([1]));   // kurzer Teil der Kette: ein Seed Normaldurchlauf, 0 verdrängte Zeilen
+  schlecht += verloren.length; for (const v of verloren) details.push('Länge: ' + v);
   const fuss = `\nRechenzeit ${((Date.now() - t0) / 1000).toFixed(0)} s, ${tabelle.length} Fälle, ${n} Seed(s), Probleme: ${schlecht}\n` + (details.length ? details.join('\n') + '\n' : '');
   console.log(text + fuss);
   if (!schnell && !filter) { try { fs.writeFileSync(aus, text + fuss); } catch (e) { console.error('Datei nicht geschrieben: ' + e.message); } }
   process.exit(schlecht ? 1 : 0);
 }
-module.exports = { FAELLE, lauf, bewerte, laenge, odaAnzeige };
+module.exports = { FAELLE, lauf, bewerte, laenge, odaAnzeige, verlorenePruefen };
 if (require.main === module) main(process.argv.slice(2));

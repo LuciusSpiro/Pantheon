@@ -35,6 +35,11 @@ const MUTATIONEN = [
   { name: 'Route weg bleibt ohne neues Ziel (l5_hin_neu setzt Sprungziel b7 nicht neu)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_hin_neu'); s.enter = s.enter.filter((a) => a.do !== 'training_sprungziel'); }) },
   { name: 'Treffer im Slalom ohne Kommentar (l2_tor1 on.asteroid leer)', datei: BUCH, aendern: buch((d) => { delete schritt(d, 'l2_tor1').on; }) },
   { name: 'Kein Kommentar bei F statt G (l5_nach_hin ohne kommentar.nach_f)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l5_nach_hin'); s.enter = s.enter.filter((a) => !(a.oda === '@kommentar.nach_f' || JSON.stringify(a).includes('kommentar.nach_f'))); }) },
+  // TRA-03 P2a Nacharbeit: Warteschlange, Zahlen, Fehlversuche
+  { name: 'Zwei Ansagen zu dicht (ansage.l1b schon bei 5 s, vor dem Ende von l1a)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l1_hoch').timers.find((t) => t.oda === '@ansage.l1b').at = 5; }) },
+  { name: 'Hinweis mitten in den Ansagen (hinweis.ring in l4_ring bei 20 s, zweite Ansage erst bei 26 s)', datei: BUCH, aendern: buch((d) => { schritt(d, 'l4_ring').timers.find((t) => t.oda === '@ansage.l4d').at = 26; }) },
+  { name: 'Falsche Zahl im Text (580 m wird 550 m)', datei: BUCH, aendern: ersetzen('Startlinie, 580 m östlich', 'Startlinie, 550 m östlich') },
+  { name: 'Fehlversuch zählt nur als Treffer oder Vorbeiflug (l3_start: ausweich_fehl entfällt)', datei: BUCH, aendern: buch((d) => { const s = schritt(d, 'l3_start'); s.next.find((x) => x.goto === 'l3_fehl').if = { check: { name: 'training_ziel', id: 'brocken_treffer' } }; }) },
 ];
 
 function lauf(m, i) {

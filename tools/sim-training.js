@@ -88,17 +88,19 @@ function wegpunkte(P, S, key, pts, o) {
 }
 const satz = (name) => Training.TRAININGSMODI.training_fliegen.brocken.hafen[name];
 // Slalom: erst um die Gasse herum nach Osten, dann gerade (y = Mittelwert der Tormitten, in jedem Tor mit Luft) von Ost nach West durch alle Tore
-function slalomPunkte() {
+function slalomPunkte(ab) {   // ab: Lage des Schiffs; wer schon östlich von x 1200 steht, muss nicht erst nach (1000,1000) zurück
   const sd = satz('slalom'); const b = (id) => sd.brocken.find((a) => a.id === id);
   const mitten = sd.tore.map(([p, q]) => [(b(p).x + b(q).x) / 2, (b(p).y + b(q).y) / 2]);
   const y = Math.round(mitten.reduce((s, m) => s + m[1], 0) / mitten.length);
-  return [[1000, 1000], [1450, 1010], [1950, 900], [1950, y], [1850, y]].concat(mitten.map((m) => [m[0], y]), [[mitten[4][0] - 150, y]]);
+  return ((ab && ab.x > 1200) ? [] : [[1000, 1000]]).concat([[1450, 1010], [1950, 900], [1950, y + 90], [1830, y]]).concat(mitten.map((m) => [m[0], y]), [[mitten[4][0] - 150, y]]);
 }
-function slalom(P, S) { wegpunkte(P, S, 'sl', S.slPunkte || (S.slPunkte = slalomPunkte()), { stufe: 3, r: 45 }); }
-// Ausweichen: hinter die Startlinie, dann mit 3/4 nach Osten; die Rolle, wenn der Übungsbrocken keine ~170 mehr vor dem Bug liegt, weg von der Seite, auf der er gerade steht
+function slalom(P, S) { wegpunkte(P, S, 'sl', S.slPunkte || (S.slPunkte = slalomPunkte(P.g.ship)), { stufe: 3, r: 45 }); }
+// Ausweichen: hinter die Startlinie, dann mit 3/4 nach Osten; die Rolle, wenn der Übungsbrocken keine 150 m (Anhaltspunkt im Text kommentar.abstand) mehr vor dem Bug liegt, weg von der Seite, auf der er gerade steht
 function ausweichen(P, S) {
   const g = P.g; const s = g.ship; const T = g.arena.training; const sd = satz('ausweichen'); const A = T.ausw;
   if (S.aPhase == null || (S.aPhase === 'lauf' && s.x > sd.brocken[0].x + 220)) { S.aPhase = 'weg'; S.aRolle = false; }
+  // Nach einem Fehlversuch (Erkennung gesperrt, schärft sich erst hinter der Startlinie oder hinter dem Brocken wieder) fliegt der Mensch zurück hinter die Startlinie, statt am Brocken zu kleben
+  if (A && A.z === 'sperre' && !S.aSperre) { S.aSperre = true; S.aPhase = 'weg'; S.aRolle = false; S.aAnlauf = false; } else if (A && A.z !== 'sperre') S.aSperre = false;
   if (S.aPhase === 'weg' && opt(S, 'l3', 'ausrichten', true)) {   // Paket 2b: sauberer Anlauf auf der Achse (y 700 + quer) von Westen: erst hinter die Startlinie, dann ruhig nach Osten, damit der Auslöser (höchstens 150 neben der Achse) greift
     const ay = 700 + opt(S, 'l3', 'quer', 0); S.aWeg = true;
     if (!S.aAnlauf) { if (dist(s.x, s.y, 760, ay) < 50) S.aAnlauf = true; else { ansteuern(P, 760, ay, { stufe: 3, langsamAb: 150, maxSpeed: 25 }); return; } }
@@ -113,7 +115,7 @@ function ausweichen(P, S) {
   if (A && A.z === 'laeuft' && !S.aRolle) {
     const u = Drift.jetzt(g.space.asteroids, g.time).find((o) => o.id === sd.uebung);
     const dx = u.x - s.x; const seite = u.y - s.y;   // seite > 0: der Brocken steht südlich (y wächst nach unten)
-    if (dx < 170 && dx > -40) {
+    if (dx < 150 && dx > -40) {
       S.aRolle = true; S.aVersuch = (S.aVersuch || 0) + 1;
       if (S.aVersuch > opt(S, 'l3', 'ohneRolle', 0)) { S.aDir = (seite >= 0 ? -1 : 1) * (Math.cos(s.angle) >= 0 ? 1 : -1); P.cmd({ c: 'helm.dodge', dir: S.aDir }); }
     }
@@ -160,10 +162,29 @@ const ZUGEHOERIG = {   // je Buchschritt: was der Mensch jetzt tippt
 // Varianten desselben Handelns unter anderem Schritt-Namen (Wiederholungen, Nachholen)
 Object.assign(ZUGEHOERIG, { l4_ring_wieder: ZUGEHOERIG.l4_ring, l5_hin_neu: ZUGEHOERIG.l5_hin, l5_hin_wieder: ZUGEHOERIG.l5_hin, l5_rueck_neu: ZUGEHOERIG.l5_rueck, l5_rueck_wieder: ZUGEHOERIG.l5_rueck,
   l5_heim: ZUGEHOERIG.l5_rueck, l5_heim_neu: ZUGEHOERIG.l5_rueck, l5_nach_hin: ZUGEHOERIG.l4_guertel, l5_nach_rueck: ZUGEHOERIG.l4_guertel });
+// TRA-03 P2a Nacharbeit: der Mensch-Ersatz liest wie ein Mensch. Jede ODA-Zeile, die das Spiel spricht, liest er hintereinander mit LESE_ZEICHEN_S Zeichen/s (auch die Zeilen des Spiels selbst, z. B. Erstbesuch);
+// in einem Schritt mit Ansagen handelt er erst, wenn die letzte Ansage des Schritts gesprochen UND gelesen ist (die Anweisung steht oft in der zweiten). Währenddessen hält er das Schiff an (Ruder neutral, Schub auf Stopp; nur in l1_hoch/l1_runter nicht, dort ist W bzw. S selbst das Ziel).
+// Ohne das wäre er schneller als jeder Mensch und der Client müsste Zeilen verwerfen, die ein Mensch nie so überspringt.
+const LESE_ZEICHEN_S = 15;
+function lesen(P, S) {
+  if (S.odaN == null) { S.odaN = 0; S.liestBis = 0; }
+  for (; S.odaN < P.odas.length; S.odaN++) { const o = P.odas[S.odaN]; S.liestBis = Math.max(S.liestBis, o.t) + o.text.length / LESE_ZEICHEN_S; }
+}
+function letzteAnsage(g, id) {   // Zeit (ab Schrittstart) der letzten Ansage des Schritts im Buch, 0 ohne Ansage
+  const d = g.mission.def; const st = d && d.steps && d.steps.find((x) => x.id === id);
+  return st ? Math.max(0, ...(st.timers || []).filter((t) => /^@ansage[.]/.test(t.oda || '')).map((t) => t.at)) : 0;
+}
+function lesepause(P, S, id) {
+  const g = P.g; const sh = g.ship;
+  halt(P);
+  if (id !== 'l1_hoch' && id !== 'l1_runter' && !sh.docked && sh.helm.stage !== 1) P.cmd({ c: 'helm.throttle', set: 1 });   // in l1_runter ist der Schub-zurück-Druck (S) selbst das Ziel
+}
 function skriptFliegen(P, S) {
   const id = P.schritt();
-  if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; if (id === 'l1_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.stoppFern = false; S.sl = null; S.aPhase = null; S.aVersuch = 0; S.aWeg = false; } }   // neuer Versuch: Skriptzustand zurück
+  lesen(P, S);
+  if (id !== S.letzterSchritt) { S.letzterSchritt = id; S.schrittAb = P.g.time; S.ansageAt = letzteAnsage(P.g, id); if (id === 'l1_hoch') { S.richtung = S.rng.chance(0.5) ? 1 : -1; S.stoppFern = false; S.sl = null; S.aPhase = null; S.aVersuch = 0; S.aWeg = false; } }   // neuer Versuch: Skriptzustand zurück
   if (P.g.time - S.schrittAb < S.reaktion) return;   // Lesezeit nach jedem neuen Schritt
+  if (S.ansageAt > 0 && !(S.opt && S.opt.schnellspieler) && (P.g.time - S.schrittAb < S.ansageAt + 0.3 || P.g.time < S.liestBis)) { lesepause(P, S, id); return; }   // liest noch
   if (id === 'l1_ruder' && S.richtung == null) S.richtung = 1;
   if (S.opt && S.opt.uebersteuern && S.opt.uebersteuern(P, S, id)) return;   // Paket 2b (mess-tra03-sackgassen): ein Fall übernimmt den Schritt
   const f = ZUGEHOERIG[id]; if (f) f(P, S);

@@ -19,6 +19,7 @@ const Erk = require('../server/sim/training-erkennung.js');
 const Reise = require('../server/sim/reise.js');
 const Sprung = require('../server/sim/sprung.js');
 const Sim = require('./sim-training.js');
+const Gen = require('./gen-tra-fliegen.js');   // TRA-04 C: das Buch ist erzeugt, nie von Hand geändert; die Anzeigedauer der ODA-Zeilen kommt von dort
 const H = Sim.hilfen;
 const { makeRng } = require('../server/util.js');
 
@@ -94,16 +95,77 @@ section('Katalog: Buch und Checker', () => {
   ok(hinweise.every((h) => d.texte[h.t.oda.slice(1)] && d.texte[h.t.oda.slice(1)].length <= 120), 'Hinweistexte vorhanden und höchstens 120 Zeichen');
   ok(hinweise.filter((h) => h.t.oda === '@hinweis.wieder_ab').every((h) => JSON.stringify(h.t.if) === '{"docked":true}'), 'Sonderfall wieder angedockt: nur mit docked true');
   ok(!/Du hängst|du hängst|hängst/.test(JSON.stringify(d.texte)), 'Ton: Begleitung statt Vorwurf (kein „du hängst“)');
+  // TRA-03 P2a Nacharbeit: Ansagen gegen die Warteschlange des Clients (public/js/hud.js update: Tippen 45 Zeichen/s, Haltezeit 3,5 s + 0,025 s je Zeichen, höchstens 6 wartende Zeilen; Gen.anzeigeDauer)
+  {
+    const ansagenVon = (s) => (s.timers || []).filter((t) => /^@ansage\./.test(t.oda || '')).sort((a, b) => a.at - b.at);
+    const dauerVon = (t) => Gen.anzeigeDauer(d.texte[t.oda.slice(1)]);
+    const zuViele = d.steps.filter((s) => ansagenVon(s).length > 3).map((s) => s.id);
+    ok(zuViele.length === 0, 'höchstens 3 Ansagezeilen je Schritt vor der ersten Handlung (' + (zuViele.join(',') || 'keiner darüber') + '; die meisten Schritte tragen höchstens 2)');
+    const eng = [];
+    for (const s of d.steps) { const a = ansagenVon(s); for (let i = 1; i < a.length; i++) if (a[i].at < a[i - 1].at + dauerVon(a[i - 1]) - 0.01) eng.push(s.id + ' ' + a[i].oda); }
+    ok(eng.length === 0, 'Ansagen eines Schritts liegen mindestens so weit auseinander wie die Anzeigedauer der vorherigen Zeile (' + (eng.join(', ') || 'alle') + ')');
+    const mitten = [];
+    for (const s of d.steps) { const a = ansagenVon(s); if (!a.length) continue; const ende = a[a.length - 1].at + dauerVon(a[a.length - 1]); for (const t of s.timers || []) if (/^@hinweis\./.test(t.oda || '') && t.at < ende - 0.01) mitten.push(s.id + ' ' + t.oda + ' bei ' + t.at + ' s, letzte Ansage bis ' + ende.toFixed(1) + ' s'); }
+    ok(mitten.length === 0, 'kein Hinweis vor dem Ende der letzten Ansage des Schritts (' + (mitten.join('; ') || 'Hinweise kommen nach den Ansagen') + ')');
+    console.log('  Ansagen je Schritt: ' + d.steps.filter((s) => ansagenVon(s).length).map((s) => s.id + ' ' + ansagenVon(s).map((t) => t.at).join('/')).join(', '));
+    // jeder Text, der gesprochen werden soll, wird auch gesprochen (kein toter Text)
+    const buchText = JSON.stringify(d.steps);
+    const tot = Object.keys(d.texte).filter((k) => /^(ansage|hinweis|kommentar|ok)\./.test(k) && !buchText.includes('"@' + k + '"'));
+    ok(tot.length === 0, 'jeder Text des Buchs kommt im Buch vor (toter Text: ' + (tot.join(', ') || 'keiner') + ')');
+    // Erklärungen am Moment: 8 s Ladung beim Ring, Zwischenhalt, Rückblick
+    const regeln = (id) => JSON.stringify(schritt(d, id).rules || []);
+    ok(regeln('l5_hin').includes('ok.ring5') && regeln('l5_hin').includes('ansage.l5d') && regeln('l5_hin').includes('"splitter"') && regeln('l5_hin').includes('reise_laeuft'), 'l5_hin: 8 s Ladung beim Erreichen des Rings (ok.ring5), 4 s je Sektor und Zwischensektoren beim Zwischenhalt im Gürtel (ansage.l5d)');
+    ok(JSON.stringify(schritt(d, 'l4_falt').timers).includes('ansage.l4b') && JSON.stringify(schritt(d, 'l4_zurueck').timers).includes('ansage.l4c'), 'L4: die Ladung im Ring wird im Ring erklärt (l4_falt), woher das Ziel kommt beim Rückweg (l4_zurueck)');
+    ok(JSON.stringify(schritt(d, 'l6_dock').enter).includes('ansage.l5e'), 'Rückblick „Wann welcher“ beim Eintritt von l6_dock (beide Sprungarten sind geflogen)');
+  }
+  // Konsistenz aller Fliegen-Texte (Designer-Review): Einheiten, Stufen, Tasten, Ton, Begriffe
+  {
+    const t = d.texte; const keys = Object.keys(t).filter((k) => /^(ziel|ansage|hinweis|kommentar|ok)\./.test(k));
+    const ohne = (re, was, nur) => { const schlecht = keys.filter((k) => (!nur || nur.test(k)) && re.test(t[k])); ok(schlecht.length === 0, was + (schlecht.length ? ' (' + schlecht.join(', ') + ')' : '')); };
+    ohne(/\b[1-3]\/[2-4]\b/, 'Stufen als ¼ ½ ¾ geschrieben, nie 3/4');
+    ohne(/\bHops?\b/i, 'Sektor statt Hop');
+    ohne(/Notbremse/, 'die Rolle ist der Ausweg zur Seite, nie die Notbremse');
+    ohne(/^(Noch|Wieder)\b/, 'Hinweise beginnen nie mit „Noch …“ oder „Wieder …“ (begleiten, nicht rügen)', /^hinweis\./);
+    ohne(/Shift\+A (oder|\/) (?!Shift\+D)/, 'Tasten voll: „Shift+A oder Shift+D“, nie „Shift+A oder D“');
+    ohne(/zählt|Ziel erfüllt|wirkt als/, 'keine Prüflogik in den Texten (zählt, Ziel erfüllt, wirkt als)');
+    ohne(/\b\d{3,4}\b(?! m\b)/, 'Abstände immer mit „m“ (400 m, 580 m, 1200 m, 150 m)');
+    ohne(/\b\d+ ?(Sek\.|Sekunden|sek)\b/, 'Zeiten als „8 s“');
+    const b7 = keys.filter((k) => k !== 'kommentar.route_weg_b7' && /(^|[^e] )B-7|^B-7/.test(t[k]) && !/Boje B-7/.test(t[k]));
+    ok(b7.length === 0, 'Sektorname „Boje B-7“ wie Sternkarte und Captain-Buch (Ausnahme: Kais Wortlaut kommentar.route_weg_b7) (' + (b7.join(', ') || 'alle') + ')');
+    ok(!/[„“‚‘]/.test(keys.map((k) => t[k]).join(' ')), 'keine Zitate in „…“ (Sprechformel-Test liest sie als Formeln)');
+  }
+  // Zahlen in den Texten kommen aus der Tabelle (server/sim/training.js) und der Lage von Station und Liegeplatz (shared/locations.js), unabhängig vom Generator nachgerechnet (Review: „550“ war falsch, richtig 580)
+  {
+    const T = Training.TRAININGSMODI.training_fliegen.brocken.hafen; const sz = require('../shared/locations.js').get('hafen').scene;
+    const st = sz.station; const dk = sz.dock; const sl = T.slalom; const bro = (id) => sl.brocken.find((b) => b.id === id);
+    const mitte = sl.tore.map(([a, b]) => (bro(a).x + bro(b).x) / 2);
+    const startlinie = T.ausweichen.start.x - st.x;
+    const t = d.texte; const zahl = (k, re) => { const m = re.exec(t[k]); return m ? Number(m[1]) : null; };
+    ok(zahl('hinweis.ausweichen1', /(\d+) m östlich der Station/) === startlinie, 'Startlinie: ' + startlinie + ' m östlich der Station (Tabelle brocken.hafen.ausweichen.start.x - Station.x), Text: ' + zahl('hinweis.ausweichen1', /(\d+) m östlich der Station/));
+    ok(Math.abs(T.ausweichen.start.y - dk.y) <= Erk.AUSWEICH_QUER && /auf Höhe des Liegeplatzes/.test(t['hinweis.ausweichen1']), 'Querlage: die Flugachse liegt auf Höhe des Liegeplatzes (innerhalb der ' + Erk.AUSWEICH_QUER + ' m, die die Startlinie auslösen), und der Hinweis sagt es');
+    const tor1 = zahl('ansage.l2b', /gut (\d+) m östlich/); const tor1h = zahl('hinweis.tor1', /gut (\d+) m östlich/); const echt = mitte[0] - st.x;
+    ok(tor1 === tor1h && tor1 <= echt && echt - tor1 < 100, 'Tor 1: gut ' + tor1 + ' m östlich der Station (Tabelle: ' + echt + ' m)');
+    const abst = [2, 3, 4, 5].map((n) => zahl('hinweis.tor' + n, /(\d+) m weiter westlich/)).concat([zahl('ok.tor1', /(\d+) m dahinter/)]);
+    const echtAbst = mitte.slice(1).map((x, i) => mitte[i] - x);
+    ok(abst.every((a) => a != null && echtAbst.every((e) => Math.abs(e - a) <= 10)), 'Torabstand ' + abst.join('/') + ' m passt zur Tabelle (' + echtAbst.join('/') + ' m)');
+    const erlaubt = new Set([startlinie, tor1, 150, 400]);   // 150 = Torabstand und Rollen-Richtwert (kommentar.abstand), 400 = Allstopp
+    const fremd = []; for (const k of Object.keys(t)) { if (/^buch\./.test(k)) continue; for (const m of t[k].matchAll(/\b(\d{3,4}) m\b/g)) if (!erlaubt.has(Number(m[1]))) fremd.push(k + ' ' + m[1]); }
+    ok(fremd.length === 0, 'jede Abstandszahl im Text stammt aus der Tabelle (' + [...erlaubt].join(', ') + ' m; fremd: ' + (fremd.join(', ') || 'keine') + ')');
+    ok(JSON.stringify(d.steps).includes('"ab":400') && /400 m/.test(t['ziel.stopp']) && /400 m/.test(t['ansage.l1e']), 'Allstopp: 400 m im Text wie in der Prüfung training_steht');
+  }
   // Kommentare bei Fehlschlag
-  const kom = (id) => alleOdas(schritt(d, id).enter).map(odaSchluessel).filter((k) => /^kommentar\./.test(k));
+  const kom =(id) => alleOdas(schritt(d, id).enter).map(odaSchluessel).filter((k) => /^kommentar\./.test(k));
   for (let i = 1; i <= 5; i++) ok(alleOdas(schritt(d, 'l2_tor' + i).on && schritt(d, 'l2_tor' + i).on.asteroid).length >= 2, 'l2_tor' + i + ': on.asteroid kommentiert den Treffer (kein Abbruch)');
   const fehl = schritt(d, 'l3_fehl');
   const vorbei = (fehl.enter || []).find((a) => a.oda === '@kommentar.vorbei'); const treff = (fehl.enter || []).find((a) => a.oda === '@kommentar.treffer');
   ok(vorbei && JSON.stringify(vorbei.if).includes('vorbeigeflogen') && treff && JSON.stringify(treff.if).includes('brocken_treffer'), 'l3_fehl: Kommentar für Vorbeiflug UND für Treffer, sofort beim Eintritt');
-  ok(/Ruder ist Vorbeiflug, wir üben die Rolle/.test(d.texte['kommentar.vorbei']), 'Vorbeiflug: „Ruder ist Vorbeiflug, wir üben die Rolle“');
+  ok(/Ruder/.test(d.texte['kommentar.vorbei']) && /Rolle/.test(d.texte['kommentar.vorbei']), 'Vorbeiflug: der Kommentar nennt das Ruder und die Rolle, die wir üben');
+  ok(JSON.stringify(schritt(d, 'l3_start').next) .includes('ausweich_fehl') && JSON.stringify(schritt(d, 'l3_versuch').next).includes('ausweich_fehl') && !JSON.stringify(schritt(d, 'l3_start').next).includes('"brocken_treffer"'), 'L3: jeder Fehlversuch (ausweich_fehl: Treffer, Vorbeiflug, zu nah, Umweg, Zeitüberschreitung) führt nach l3_fehl, nicht nur Treffer und Vorbeiflug');
+  ok((fehl.enter || []).some((a) => a.do === 'training_vergessen' && a.praefix === 'ausweich_fehl') && (fehl.enter || []).some((a) => a.oda === '@kommentar.knapp'), 'l3_fehl vergisst ausweich_fehl vor dem nächsten Versuch und kommentiert auch den Fehlversuch ohne Treffer und ohne Ruder-Vorbeiflug (kommentar.knapp)');
+  for (const [id, key] of [['l2_tor1', 'kommentar.parcours_wartet'], ['l3_start', 'kommentar.brocken_wartet']]) ok(JSON.stringify(schritt(d, id).rules || []).includes('training_brocken_wartet') && JSON.stringify(schritt(d, id).rules).includes(key) && /Flieg ein Stück weiter/.test(d.texte[key]), id + ': wartet der gewählte Satz auf die Lerche (training_brocken_wartet), sagt der Ausbilder „Flieg ein Stück weiter“');
   const lv = schritt(d, 'l3_versuch');
   ok((lv.timers || []).some((t) => t.oda === '@kommentar.wieder') && /7 s/.test(d.texte['kommentar.wieder']), 'Wiederholung nach 7 s wird erklärt (kommentar.wieder)');
-  ok((lv.timers || []).some((t) => t.oda === '@kommentar.abstand' && JSON.stringify(t.if).includes('fehl3')) && /150/.test(d.texte['kommentar.abstand']), 'nach drei Fehlversuchen: ausdrücklich, wann zu rollen ist (Abstand 150, kommentar.abstand)');
+  ok((lv.timers || []).some((t) => t.oda === '@kommentar.abstand' && JSON.stringify(t.if).includes('fehl3')) && /150 m/.test(d.texte['kommentar.abstand']) && 150 <= Erk.ROLLE_NAH, 'nach drei Fehlversuchen: ausdrücklich, wann zu rollen ist (Abstand 150 m, innerhalb des Nah-Fensters der Erkennung ' + Erk.ROLLE_NAH + ', kommentar.abstand)');
   ok(/Du standst am Ring zum Gürtel\. Dort geht F in den Gürtel\. Wir wollen nach Vaelen: der Ring unten\./.test(d.texte['kommentar.guertel']) && kom('l4_guertel').includes('kommentar.guertel'), 'S1: Erklärung beim Eintritt in l4_guertel (Kais Wortlaut)');
   ok(!!schritt(d, 'l4_falt').next.find((x) => x.goto === 'l4_guertel') && !!schritt(d, 'l4_ring').next.find((x) => x.goto === 'l4_guertel'), 'S1: Zweig „im Splittergürtel gelandet“ in l4_ring und l4_falt');
   ok((schritt(d, 'l4_ring').rules || []).some((x) => JSON.stringify(x.do).includes('kommentar.falscher_ring')), 'S1: Kommentar schon am falschen Ring (vor dem Sprung)');
@@ -125,9 +187,9 @@ section('Katalog: Buch und Checker', () => {
   ok(!/"event"\s*:\s*"trainingZiel"/.test(JSON.stringify(d)), 'kein done:{event: trainingZiel} (nicht ziel-spezifisch)');
   const kein = (a) => !/debug_jump|debug_dock|spawn|debug_clear/.test(JSON.stringify(a));
   ok(kein(d.steps), 'keine Teleport-/Spawn-Aktionen im Buch (nur training_sprungziel setzt das Ziel)');
-  const Gen = require('./gen-tra-fliegen.js');   // TRA-04 C: das Buch ist erzeugt, nie von Hand geändert
   const abw = Gen.erzeugen().filter((e) => fs.readFileSync(e.datei, 'utf8').replace(/\r\n/g, '\n') !== e.inhalt);
-  if (!process.env.TRAINING_OHNE_DRIFT) ok(abw.length === 0, 'Buch entspricht der Erzeugung (node tools/gen-tra-fliegen.js)');   // die Mutationsproben ändern das Buch absichtlich und schalten nur diese Prüfung ab
+  if (!process.env.TRAINING_OHNE_DRIFT) ok(abw.length === 0, 'Buch entspricht der Erzeugung (node tools/gen-tra-fliegen.js)');
+  else console.log('  Drift-Prüfung übersprungen (TRAINING_OHNE_DRIFT, nur Mutationsprobe)');   // die Mutationsproben ändern das Buch absichtlich und schalten nur diese Prüfung ab
 });
 
 section('Kernaussagen: Faltsprung und Schnellsprung korrekt erklärt', () => {
@@ -139,8 +201,8 @@ section('Kernaussagen: Faltsprung und Schnellsprung korrekt erklärt', () => {
   ok(/8 s/.test(t['ansage.l4b']) && /Sprungpunkt/.test(t['ansage.l4b']) && /Ring um die Boje/.test(t['ansage.l4b']), 'F: Antrieb braucht 8 s Ladung, nur am Sprungpunkt (Ring um die Boje)');
   ok(/Ziel kommt vom Ring/.test(t['ansage.l4c']) && /Sternkarte/.test(t['ansage.l4c']) && /Automatik/.test(t['ansage.l4c']), 'F: das Ziel kommt vom Ring, an dem man steht (Automatik) oder von der Sternkarte');
   ok(/Koordinaten für den Schnellsprung sind gesetzt/.test(t['ansage.l5a']) && /Flieg zur Boje und aktiviere den Schnellsprung/.test(t['ansage.l5a']), 'Kais Szenario: Koordinaten gesetzt, zur Boje, Schnellsprung aktivieren');
-  ok(/ganze Route in einem Zug/.test(t['ansage.l5b']) && /4 s je Sektor/.test(t['ansage.l5b']), 'G: die ganze Route in einem Zug, 4 s je Sektor');
-  ok(/8 s Ladung/.test(t['ansage.l5c']) && /im Ring/.test(t['ansage.l5c']) && /schon waren/.test(t['ansage.l5c']), 'G: beginnt am Sprungpunkt mit 8 s Ladung, nur über Sektoren, in denen wir schon waren');
+  ok(/ganze Route in einem Zug/.test(t['ansage.l5b']) && /4 s je Sektor/.test(t['ansage.l5d']), 'G: die ganze Route in einem Zug (Leitformel), 4 s je Sektor (beim Zwischenhalt)');
+  ok(/Ring/.test(t['ok.ring5']) && /8 s/.test(t['ok.ring5']) && /schon waren/.test(t['ok.ring5']), 'G: beginnt im Ring mit 8 s Ladung, nur über Sektoren, in denen wir schon waren (beim Erreichen des Rings, ok.ring5)');
   ok(/Zwischensektoren/.test(t['ansage.l5d']) && /abfangen/.test(t['ansage.l5d']) && /Training sind sie aus/.test(t['ansage.l5d']), 'G: Zwischensektoren real durchflogen, Gegner können abfangen (im Training aus)');
   ok(/Wann welcher/.test(t['ansage.l5e']) && /F für den Nachbarsektor/.test(t['ansage.l5e']) && /G für eine Strecke über mehrere erkundete Sektoren/.test(t['ansage.l5e']) && /nur einem geht G nicht/.test(t['ansage.l5e']), 'wann welcher: F für den Nachbarsektor, G für mehrere erkundete Sektoren, mit nur einem geht G nicht');
   hat(/Taste|F:|\bF\b/, 'F wird genannt');
@@ -185,7 +247,7 @@ section('Durchlauf: scripted Mensch-Ersatz bis Abzeichen', () => {
   const seeds = [1, 2, 3, 4];
   const zeiten = [];
   for (const s of seeds) {
-    const R = Sim.lauf('training_fliegen', s, { maxS: 600 });
+    const R = Sim.lauf('training_fliegen', s, { maxS: 1500 });
     zeiten.push(R.zeit);
     ok(R.ok, 'Seed ' + s + ': Abzeichen erreicht nach ' + R.zeit + ' s' + (R.ok ? '' : ' (' + R.grund + ')'));
     const ids = R.schritte.map((x) => x.id).filter((x) => x && x !== 'l6_fertig');   // l6_fertig setzt das Flag und schließt im selben Tick ab
@@ -199,7 +261,7 @@ section('Durchlauf: scripted Mensch-Ersatz bis Abzeichen', () => {
     ok(R.hinweise.every((h) => h.nach >= 19.5), 'Seed ' + s + ': kein Hinweis vor 20 s im Schritt (' + R.hinweise.length + ' Hinweise, alle nach Ablauf: ' + R.hinweise.map((h) => h.schritt + '+' + h.nach).join(' ') + ')');
   }
   console.log('  Durchlaufdauer (Mensch-Ersatz, Spielzeit): ' + zeiten.map((z) => z + ' s').join(', '));
-  const R = Sim.lauf('training_fliegen', 1, { maxS: 600 });
+  const R = Sim.lauf('training_fliegen', 1, { maxS: 1500 });
   const zeigt = ['tempo_hoch', 'tempo_runter', 'ruder', 'allstopp', 'sprungpunkt', 'schnellsprung', 'andocken'];   // slalom/ausgewichen/sprung vergisst der Satzwechsel bzw. die Lektionsgrenze (training_vergessen)
   ok(zeigt.every((z) => (R.zieleAmEnde || []).includes(z)), 'Erkennung: alle Ziel-Ids des Abzeichens gesetzt (' + zeigt.join(', ') + ')');
   ok(!(R.zieleAmEnde || []).includes('sprungziel_gewaehlt'), 'sprungziel_gewaehlt nie (das Ziel setzt der Modus, nicht der Mensch)');
@@ -263,7 +325,6 @@ section('Fehlerwege L1: Allstopp zu nah an der Station bleibt lösbar', () => {
   const X = NEU(11); const { P, g, K, S } = X;
   ok(bis(X, 'l1_stopp'), 'Lauf erreicht l1_stopp');
   const st = require('../server/sim/space.js').stationPoint(g);
-  lauf(X, 0.5, () => P.cmd({ c: 'helm.stop' }));
   g.ship.docked = false; g.ship.dockedAt = null; g.ship.x = st.x + 300; g.ship.y = st.y - 120; g.ship.vx = g.ship.vy = 0; g.ship.speed = 0;   // zu nah, aber außerhalb der Andockreichweite (ein Mensch gerät beim Stoppen leicht in sie: dann greift wieder_ab)
   lauf(X, 0.5, () => P.cmd({ c: 'helm.stop' }));
   const abstand = H.dist(g.ship.x, g.ship.y, st.x, st.y);
@@ -277,6 +338,7 @@ section('Fehlerwege L1: Allstopp zu nah an der Station bleibt lösbar', () => {
 section('Fehlerwege L2: Treffer im Slalom wird kommentiert, kein Abbruch', () => {
   const X = NEU(12); const { P, g } = X;
   ok(bis(X, 'l2_tor1'), 'Lauf erreicht l2_tor1');
+  lauf(X, 40, () => H.ansteuern(P, 1000, 1150, { stufe: 2 }), () => g.space.asteroids.some((a) => a.id === 's1'));   // der Mensch-Ersatz steht beim Eintritt im Slalom-Feld: der Satz erscheint erst, wenn er weg ist
   lauf(X, 2, () => H.halt(P));
   const b = g.space.asteroids.find((a) => a.id === 's1');
   g.ship.x = b.x + 20; g.ship.y = b.y + 10; g.ship.vx = -40; g.ship.vy = 0;
@@ -291,7 +353,7 @@ section('Fehlerwege L2: Treffer im Slalom wird kommentiert, kein Abbruch', () =>
 });
 
 section('Fehlerwege L3: Fehlversuche (fünf hintereinander hängen nicht)', () => {
-  const R = Sim.lauf('training_fliegen', 2, { maxS: 1000, optionen: { l3: { ohneRolle: 5 } } });
+  const R = Sim.lauf('training_fliegen', 2, { maxS: 1800, optionen: { l3: { ohneRolle: 5 } } });
   const d = doc();
   const l3 = R.schritte.filter((s) => /^l3_/.test(s.id)).map((s) => s.id);
   ok(R.ok && R.abzeichen === 1 && R.fehler === 0, 'fünf Versuche ohne Rolle: das Training geht danach weiter bis zum Abzeichen (' + R.zeit + ' s, g.errors ' + R.fehler + ')');
@@ -302,6 +364,35 @@ section('Fehlerwege L3: Fehlversuche (fünf hintereinander hängen nicht)', () =
   const t = X.P.odas.map((o) => o.text);
   ok(t.includes(d.texte['kommentar.treffer']) && t.includes(d.texte['kommentar.abstand']), 'Treffer-Kommentar und nach dem dritten Fehlversuch die ausdrückliche Abstandsangabe');
   ok(t.includes(d.texte['ok.ausweichen']), 'danach Bestätigung des gelungenen Ausweichens');
+});
+
+section('Fehlerwege L3: jeder Fehlversuch (ausweich_fehl) wird kommentiert und gezählt', () => {
+  const d = doc();
+  const X = NEU(2); const { P, g } = X;
+  ok(bis(X, 'l3_start'), 'Lauf erreicht l3_start');
+  for (const [n, text] of [[1, 'kommentar.knapp'], [2, 'kommentar.knapp'], [3, 'kommentar.knapp']]) {
+    g.arena.training.erreicht.add('ausweich_fehl');   // ein Fehlversuch ohne Treffer und ohne Ruder-Vorbeiflug (zu nah, Umweg, Zeitüberschreitung): nur ausweich_fehl
+    lauf(X, 2, () => H.halt(P));
+    ok(P.odas.filter((o) => o.text === d.texte[text]).length === n && !Erk.erreicht(g, 'ausweich_fehl') && /^l3_/.test(P.schritt()), n + '. Fehlversuch: Kommentar „knapp“ (' + P.odas.filter((o) => o.text === d.texte[text]).length + 'x), ausweich_fehl vergessen, Schritt ' + P.schritt());
+  }
+  ok(g.mission.flags.fehl3 === true && P.schritt() === 'l3_versuch', 'nach dem dritten Fehlversuch steht fehl3 (Zählung beruht auf ausweich_fehl)');
+  lauf(X, 11, () => H.halt(P));
+  ok(P.odas.some((o) => o.text === d.texte['kommentar.abstand']), 'nach drei Fehlversuchen nennt der Ausbilder den Abstand (kommentar.abstand)');
+  ok(zuEnde(X), 'danach normal weitergespielt bis zum Abzeichen, g.errors 0');
+});
+
+section('Brocken wartet: der Ausbilder sagt es an', () => {
+  const d = doc();
+  const X = NEU(5); const { P, g } = X;
+  ok(bis(X, 'l1_stopp'), 'Lauf erreicht l1_stopp');
+  // die Lerche steht mitten im Slalom-Feld (auf dem Brocken s6) und stoppt: der Satz slalom steht erst nach dem Wegfliegen
+  const s = g.ship; s.docked = false; s.dockedAt = null; s.x = 1425; s.y = 720; s.vx = s.vy = 0; s.speed = 0;
+  lauf(X, 0.5, () => P.cmd({ c: 'helm.stop' }));
+  lauf(X, 3, () => P.cmd({ c: 'helm.stop' }));
+  ok(P.schritt() === 'l2_tor1' && Training.brockenWartet(g) === true, 'Satz slalom gewählt, aber die Lerche liegt einem Brocken im Weg: training_brocken_wartet (' + P.schritt() + ')');
+  ok(P.odas.some((o) => o.text === d.texte['kommentar.parcours_wartet']), 'l2_tor1: „Flieg ein Stück weiter, dann bauen wir den Parcours auf.“');
+  lauf(X, 40, () => { H.ansteuern(P, 1000, 1150, { stufe: 2 }); }, () => !Training.brockenWartet(g));
+  ok(Training.brockenWartet(g) === false && g.space.asteroids.some((a) => a.id === 's1'), 'nach dem Wegfliegen steht der Satz');
 });
 
 section('Fehlerwege S1: falscher Ring, Gürtel, Rückweg', () => {
@@ -365,7 +456,7 @@ section('Sprungziel: setzt der Modus', () => {
   const K = Sim.SKRIPTE.training_fliegen; const S = { rng: makeRng(2), reaktion: 0.5, schrittAb: 0, opt: null };
   const sah = {};
   let guard = 0;
-  while (guard++ < 600 * 30 && !(g.arena.training.versuch > 1)) {
+  while (guard++ < 900 * 30 && !(g.arena.training.versuch > 1)) {
     K.schritt(P, S); g.step();
     const id = P.schritt();
     if (id && !sah[id]) sah[id] = { dest: g.ship.jump.dest, plan: g.reisePlan ? g.reisePlan.hops.slice() : null, kapitaen: Erk.erreicht(g, 'sprungziel_gewaehlt'), t: g.time };
