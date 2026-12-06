@@ -370,7 +370,7 @@ function main(argv) {
   const schnell = argv.includes('--schnell');
   const n = Number(arg('--seeds', schnell ? 1 : 3));
   const filter = arg('--fall', null);
-  const aus = arg('--aus', 'C:/Users/Luciu/AppData/Local/Temp/claude/s/896693343320/scratchpad/tra03-sackgassen.md');
+  const aus = arg('--aus', require('path').join(require('os').tmpdir(), 'tra03-sackgassen.md'));
   const t0 = Date.now();
   let faelle = FAELLE;
   if (schnell) faelle = FAELLE.filter((f) => /Stopp \(X\) bei 250|falscher Ring|F,F-Weg|Route verfällt|Abbruch in der 1/.test(f.variante));

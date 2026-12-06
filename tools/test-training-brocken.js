@@ -435,7 +435,7 @@ section('Ausweichen: Umweg, Rolle ohne nahen Brocken, ausweich_fehl', () => {
     const P = ausweichBereit(3, 'statisch'); const g = P.g; setze(g, 840, 700, 0, STUFE_AUSWEICHEN);
     const trig = pfadFlug(P, [[840, 700], [1110, 700], [1300, 1250], [1900, 1250], [1900, 700]], { rolleBei: 82 });
     const z = ziele(g); const A = g.arena.training.ausw;
-    ok(trig != null && z.has('ausweichen') && A.min > 196 && !z.has('ausgewichen') && z.has('vorbeigeflogen') && z.has('ausweich_fehl'), 'Umweg (550 px seitlich, kleinster Abstand ' + Math.round(A.min) + ' px > 196): zählt nicht als ausgewichen, nur vorbeigeflogen, ausweich_fehl');
+    ok(trig != null && z.has('ausweichen') && A.min > 196 && !z.has('ausgewichen') && !z.has('vorbeigeflogen') && z.has('ausweich_fehl'), 'Umweg (550 px seitlich, kleinster Abstand ' + Math.round(A.min) + ' px > 196) mit Rolle: nicht ausgewichen, kein vorbeigeflogen (es war eine Rolle), nur ausweich_fehl');
   }
   {   // Rolle, als der Brocken noch weit weg war (über 400 px): zählt nicht; Rolle nah voraus bei knappem Vorbeiflug zählt
     for (const [rolleBei, soll] of [[82, false], [(1500 - 840) / 100 * 30, true]]) {
@@ -605,6 +605,31 @@ section('odaKommentareAus: Schnellsprung- und Erstbesuch-Zeilen nur im Fliegen-T
   const f = probe('training_fliegen', 5);
   ok(f.fehler === null && f.ende, 'training_fliegen: Schnellsprung gestartet und beendet (Probe greift)');
   ok(!hat(f, 'start') && !hat(f, 'ende') && !hat(f, 'erst'), 'training_fliegen: keine Start-, Abschluss- und Erstbesuch-Zeile (' + f.odas.map((t) => t.slice(0, 24)).join(' | ') + ')');
+});
+
+// Nachreview TRA-03: echte Physik (die Rolle versetzt ~147 px). Wer bis 120 px neben der Achse anfliegt und früh vom Brocken weg rollt, ist ausgewichen;
+// ohne Rolle bleibt es ein Fehlversuch. Brocken ohne Bahn (still), damit die Lage fest ist.
+section('Ausweichen mit echter Physik: Querlage beim Auslösen und frühe Rolle', () => {
+  const Sim = require('./sim-training.js');
+  function lauf(y0, rollDist, stufe) {
+    const P = Sim.partie('training_fliegen', { seed: 3 }); const g = P.g; P.sitz('helm'); for (let i = 0; i < 40; i++) g.step();
+    g.ship.docked = false; g.ship.dockedAt = null; g.space.enemies = [];
+    Training.brockenSetzen(g, 'ausweichen'); g.space.asteroids = g.space.asteroids.map((a) => { const k = Object.assign({}, a); delete k.b; return k; });
+    const s = g.ship; s.x = 840; s.y = 700 + y0; s.angle = 0; s.vx = s.vy = 0; s.turnVel = 0; s.dodgeCd = 0; s.speed = 0; s.helm.stage = stufe; s.helm.autoStop = false; s.helm.turn = 0;
+    const u = g.space.asteroids[0]; let gerollt = false;
+    for (let i = 0; i < 30 * 24; i++) {
+      P.cmd({ c: 'helm.input', turn: 0, thrust: 0 }); g.step(); const A = g.arena.training.ausw;
+      if (rollDist != null && !gerollt && A && A.z === 'laeuft' && u.x - s.x <= rollDist) { gerollt = true; P.cmd({ c: 'helm.dodge', dir: 1 }); }
+      if (A && (A.z === 'sperre' || A.z === 'fertig')) break;
+    }
+    return { z: new Set(Erk.ziele(g)), min: g.arena.training.ausw.min };
+  }
+  for (const stufe of [3, 4]) for (const y0 of [0, 60, 120]) for (const d of [450, 250, 150]) {
+    const r = lauf(y0, d, stufe);
+    ok(r.z.has('ausgewichen') && !r.z.has('vorbeigeflogen') && !r.z.has('ausweich_fehl'), 'Stufe ' + stufe + ', ' + y0 + ' px neben der Achse, Rolle weg vom Brocken bei ' + d + ' px: ausgewichen (kleinster Abstand ' + Math.round(r.min) + ' px)');
+  }
+  const ohne = lauf(60, null, 4);
+  ok(!ohne.z.has('ausgewichen') && ohne.z.has('ausweich_fehl'), 'ohne Rolle, 60 px neben der Achse: nicht ausgewichen, ausweich_fehl');
 });
 
 console.log('\ntest-training-brocken: ' + (n - fails) + '/' + n + ' ok' + (fails ? ', ' + fails + ' FEHLER' : ''));

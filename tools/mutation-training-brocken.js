@@ -27,7 +27,7 @@ const ersetzen = (von, nach) => (t) => {
 const MUTATIONEN = [
   { name: 'Brocken verletzen im Training die Systeme (brockenSchaden nicht mehr schild)', datei: TRAINING, aendern: ersetzen("brockenSchaden: 'schild',", "brockenSchaden: 'systeme',") },
   { name: 'Erkennung zählt den Tastendruck der Rolle als ausgewichen', datei: ERKENNUNG, aendern: ersetzen("const A = stand(game).ausw; if (A && A.z === 'laeuft' && brockenNahVoraus(game, A)) A.rolle = true;", "markieren(game, 'ausgewichen'); const A = stand(game).ausw; if (A && A.z === 'laeuft' && brockenNahVoraus(game, A)) A.rolle = true;") },
-  { name: 'Ruder allein zählt als ausgewichen (Rolle im Intervall nicht verlangt)', datei: ERKENNUNG, aendern: ersetzen('A.min <= grenze + AUSWEICH_UMWEG_MAX && A.rolle) {', 'A.min <= grenze + AUSWEICH_UMWEG_MAX) {') },
+  { name: 'Ruder allein zählt als ausgewichen (Rolle im Intervall nicht verlangt)', datei: ERKENNUNG, aendern: ersetzen('A.min <= grenze + AUSWEICH_UMWEG_MAX + (A.quer0 || 0) && A.rolle) {', 'A.min <= grenze + AUSWEICH_UMWEG_MAX + (A.quer0 || 0)) {') },
   { name: 'Ein Treffer ignoriert das Scheitern des Versuchs (A.treffer greift nicht)', datei: ERKENNUNG, aendern: ersetzen('if (A.treffer) ausweichFehl(game, A);', "if (false) A.z = 'sperre';") },
   { name: 'Tor zählt ohne Durchflug (Kreuzung der Torstrecke nicht geprüft)', datei: ERKENNUNG, aendern: ersetzen('if (!a || !b || !kreuzt(v, s, a, b)) return;', 'if (!a || !b) return;') },
   { name: 'Hook greift ausserhalb des Trainings (brockenFuerSzene ohne laeuft-Prüfung)', datei: TRAINING, aendern: ersetzen(`  if (!laeuft(game)) return null;
@@ -48,7 +48,7 @@ const MUTATIONEN = [
   { name: 'Ausweichversuch schärft sich nicht wieder (Fehlversuche hängen)', datei: ERKENNUNG, aendern: ersetzen("if (s.dodgeCd <= 0 && (L.lang < 0 || lang > grenze + 8)) A.z = 'bereit';", "if (false) A.z = 'bereit';") },
   { name: 'Wiederholung ohne Abklingzeit der Rolle', datei: ERKENNUNG, aendern: ersetzen('if (s.dodgeCd <= 0 && (L.lang < 0 || lang > grenze + 8)) A.z', 'if ((L.lang < 0 || lang > grenze + 8)) A.z') },
   { name: 'Auslösen setzt die Phase des Übungsbrockens neu (Positionssprung)', datei: ERKENNUNG, aendern: ersetzen('// der Brocken wird nie angefasst: seine Lage ist eine stetige Funktion der Spielzeit', 'game.space.asteroids = game.space.asteroids.map((o) => (o.b ? Object.assign({}, o, { b: [o.b[0], o.b[1], o.b[2], o.b[3] + 1500, o.b[4]] }) : o));') },
-  { name: 'Weiter Umweg plus Rolle zählt als ausgewichen (kein Höchstabstand)', datei: ERKENNUNG, aendern: ersetzen('A.min <= grenze + AUSWEICH_UMWEG_MAX && A.rolle', 'A.rolle') },
+  { name: 'Weiter Umweg plus Rolle zählt als ausgewichen (kein Höchstabstand)', datei: ERKENNUNG, aendern: ersetzen('A.min <= grenze + AUSWEICH_UMWEG_MAX + (A.quer0 || 0) && A.rolle', 'A.rolle') },
   { name: 'Rolle zählt auch, wenn der Brocken weit weg ist (kein Nah-Fenster)', datei: ERKENNUNG, aendern: ersetzen(' && brockenNahVoraus(game, A)) A.rolle = true;', ') A.rolle = true;') },
   { name: 'Treffer markiert kein ausweich_fehl', datei: ERKENNUNG, aendern: ersetzen('if (A.treffer) ausweichFehl(game, A);', "if (A.treffer) A.z = 'sperre';") },
   { name: 'Vorbeiflug nur mit Ruder markiert kein ausweich_fehl', datei: ERKENNUNG, aendern: ersetzen("markieren(game, 'vorbeigeflogen'); ausweichFehl(game, A); }", "markieren(game, 'vorbeigeflogen'); A.z = 'sperre'; }") },

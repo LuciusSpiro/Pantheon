@@ -49,10 +49,10 @@
 //   ausgewichen                     Satz ausweichen: Der Übungsbrocken (uebung) wird nach dem Auslöser mit Mindestabstand r + 36 passiert, ohne Ereignis asteroid seit dem Auslöser, mit Ereignis ausweichen
 //                                   (Rolle eines Menschen) zwischen Auslöser und Passage. Auslöser: das Schiff überfliegt die Startlinie (Senkrechte zur Achse start -> Brocken durch start) von hinten, in Fahrt (FAHRT_MIN)
 //                                   und höchstens AUSWEICH_QUER px neben der Achse; der Brocken pendelt auf der Achse und wird beim Auslösen nie verändert (kein Positionssprung)
-//   vorbeigeflogen                  dieselbe Passage ohne Rolle und ohne Treffer (Ruder allein)
+//   vorbeigeflogen                  dieselbe Passage ohne (zählende) Rolle und ohne Treffer (Ruder allein)
 //   brocken_treffer                 Ereignis asteroid, während ein Mensch fliegt (der Hinweis nach einem Treffer; Tabelle brockenSchaden hält den Treffer harmlos)
 //   ausweich_fehl                   JEDER nicht gelungene Versuch (zusätzlich zu brocken_treffer / vorbeigeflogen): Treffer, Vorbeiflug nur mit Ruder, zu nah (unter r + 36) ohne Ereignis asteroid, Zeitüberschreitung (AUSWEICH_MAX_S), Umweg mit Rolle
-//   ausgewichen zählt nur bei Abstand der größten Annäherung zwischen r + 36 und r + 36 + AUSWEICH_UMWEG_MAX UND einer Rolle, als der Brocken höchstens ROLLE_NAH px entfernt und vor dem Schiff lag
+//   ausgewichen zählt nur bei Abstand der größten Annäherung zwischen r + 36 und r + 36 + AUSWEICH_UMWEG_MAX + Querlage beim Auslösen UND einer Rolle, als der Brocken höchstens ROLLE_NAH px entfernt und vor dem Schiff lag
 //   Der Ausweichversuch schärft sich selbst wieder: nach Treffer, Vorbeiflug oder Zeitüberschreitung, sobald die Rollen-Abklingzeit (ship.dodgeCd) vorbei ist und das Schiff hinter der Startlinie
 //   oder hinter dem Brocken liegt. Die Buchaktion training_brocken (Satzwechsel) vergisst alle diese Ziele (saetzeVergessen).
 // vergessen(game, praefix) nimmt Ziele wieder zurück (Buchaktion training_vergessen): ein Schritt kann damit eine frische Handlung verlangen (z. B. Feuer halt NACH Feuer frei).
@@ -65,7 +65,7 @@ const KURS_MIN_STRECKE = 150;   // px: Obergrenze der Strecke, die das Schiff na
 const ANFLUG_R = 220;        // px: nav.kurs auf die Captain-Marke gilt als angekommen (der Bot hält ab 200 px, navziel.js ankunft: Objekt 200)
 const SCHNELL_MIN_HOPS = 2;  // ein Schnellsprung über einen einzelnen Hop ist ein normaler Sprung
 const AUSWEICH_QUER = 150;   // px: höchstens so weit neben der Achse start -> Übungsbrocken löst die Startlinie aus
-const AUSWEICH_UMWEG_MAX = 120;   // px über r + Schiffsradius: weiter weg als das war kein Ausweichen, sondern ein Umweg (Rolle zählt dann nicht)
+const AUSWEICH_UMWEG_MAX = 120;   // px über r + Schiffsradius + Querlage beim Auslösen: weiter weg war kein Ausweichen, sondern ein Umweg (Rolle zählt dann nicht). Die Querlage zählt mit, weil die Rolle selbst ~147 px versetzt: wer 60 px neben der Achse anfliegt und vom Brocken weg rollt, landet bei ~210 px (Nachreview TRA-03)
 const ROLLE_NAH = 450;       // px: die Rolle zählt als Ausweichen nur, wenn der Brocken dabei höchstens so weit und vor dem Schiff liegt (Sicht des Hauptschirms 417 px)
 const AUSWEICH_MAX_S = 40;   // s: nach dem Auslöser ohne Passage gilt der Versuch als abgelaufen
 const SCHIFF_R = 36;         // px: Schiffsradius (C.flight.radius)
@@ -253,7 +253,7 @@ function ausweichLage(sd, x, y) {
   return { u, ux, uy, lang: (x - sd.start.x) * ux + (y - sd.start.y) * uy, quer: -(x - sd.start.x) * uy + (y - sd.start.y) * ux };
 }
 function ausweichAusloesen(game, sd, s, A) {
-  A.z = 'laeuft'; A.t0 = game.time; A.min = Infinity; A.rolle = false; A.treffer = false; A.n = (A.n || 0) + 1;   // der Brocken wird nie angefasst: seine Lage ist eine stetige Funktion der Spielzeit
+  A.z = 'laeuft'; A.t0 = game.time; A.min = Infinity; A.rolle = false; A.quer0 = Math.abs(ausweichLage(sd, s.x, s.y).quer); A.treffer = false; A.n = (A.n || 0) + 1;   // der Brocken wird nie angefasst: seine Lage ist eine stetige Funktion der Spielzeit
 }
 // Nicht gelungener Versuch (Treffer, Vorbeiflug nur mit Ruder, zu nah ohne Ereignis, Zeitüberschreitung): Ziel ausweich_fehl, Versuch gesperrt bis zum nächsten Anlauf
 function ausweichFehl(game, A) { markieren(game, 'ausweich_fehl'); A.z = 'sperre'; }
@@ -279,8 +279,8 @@ function pruefeAusweichen(game, s, v) {
     A.min = Math.min(A.min, Math.hypot(s.x - now.x, s.y - now.y));
     if (A.treffer) ausweichFehl(game, A);
     else if (lang > grenze + 8) {   // passiert
-      if (A.min >= grenze - 0.01 && A.min <= grenze + AUSWEICH_UMWEG_MAX && A.rolle) { markieren(game, 'ausgewichen'); A.z = 'fertig'; }   // knapp vorbei UND Rolle im richtigen Moment; ein weiter Umweg zählt nur als Vorbeiflug
-      else { if (A.min >= grenze - 0.01) markieren(game, 'vorbeigeflogen'); ausweichFehl(game, A); }
+      if (A.min >= grenze - 0.01 && A.min <= grenze + AUSWEICH_UMWEG_MAX + (A.quer0 || 0) && A.rolle) { markieren(game, 'ausgewichen'); A.z = 'fertig'; }   // knapp vorbei UND Rolle im richtigen Moment; ein weiter Umweg zählt nur als Vorbeiflug
+      else { if (A.min >= grenze - 0.01 && !A.rolle) markieren(game, 'vorbeigeflogen'); ausweichFehl(game, A); }   // vorbeigeflogen nur ohne Rolle (Ruder); Rolle zu früh/zu weit weg: nur ausweich_fehl (Buch: kommentar.knapp)
     } else if (L.lang < -40) A.z = 'bereit';   // zurück hinter die Startlinie: kein Versuch
     else if (game.time - A.t0 > AUSWEICH_MAX_S) ausweichFehl(game, A);
   } else if (A.z === 'sperre') {

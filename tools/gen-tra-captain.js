@@ -126,7 +126,7 @@ const TEXTE = {
   'ziel.anflug': DAS('Livia fliegt zur Markierung'),
   'ziel.stopp': T(`Stopp: ${TS('stopp')} oder Tafel B, Navigation`, `Sag ${Z('stopp')}`),
   'ziel.ziel1': T('Relais klicken, Tafel B, Ops, Ziel markieren', `Relais anklicken, ${Z('ziel.markiert')}`),
-  'ziel.scan': T(`Scan befehlen: ${TB('scan').split(', ').slice(0, 2).join(', ')}`, `Scan befehlen: ${Z('scan')}`),
+  'ziel.scan': T(`Scan: ${TB('scan')}`, `Scan befehlen: ${Z('scan')}`),   // Tafel: der volle Weg bis zum Knopf (Nachreview TRA-03, Abnahme 7)
   'ziel.ziel2': T('Anderes Relais, Tafel B, Ops, Ziel markieren', `Anderes Relais, ${Z('ziel.markiert')}`),
   'ziel.abstand': T(TB('abstand.ziel'), `Sag ${Z('abstand.ziel')}`),
   'ziel.frei': T(`Feuer frei: ${TS('feuer.frei')}`, `Sag ${Z('feuer.frei')}`),
