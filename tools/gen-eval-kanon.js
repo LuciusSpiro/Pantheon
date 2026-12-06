@@ -54,7 +54,7 @@ const UNGUELTIG = {
   system: ['Kombüse', 'Lafette vier', 'Modul fünf', 'Sensor'],
 };
 
-const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung', 'Schnellnotsprung', 'Notfaltsprung', 'Faltsprung nach Hex fünf', 'Schnellsprung zur Basis', 'Faltsprung Schnellsprung'];
+const SPRUNG = ['Sprung nach Hex fünf', 'Sprung zur Basis', 'Springe zur Markierung', 'Sprung Hex 12', 'Navigation, Sprung zur Markierung', 'Notsprung', 'Not Sprung', 'Notfallsprung', 'Schnellnotsprung', 'Notfaltsprung', 'Faltsprung nach Hex fünf', 'Schnellsprung zur Basis', 'Faltsprung Schnellsprung', 'Halt Sprung', 'Halt, Sprung', 'Haltsprung', 'Kaltsprung', 'Fallsprung', 'Waltsprung', 'Alt Sprung', 'Sprung schnell', 'Schnell Sprung nach Hex fünf', 'Schnell zur Basis springen'];
 
 // BOT-06 C2: "Kurs auf Boje <Name>" gibt es nur mit den Namen der Szene (Option bojen); die Eval laeuft ohne sie: null
 const BOJEN_OHNE_NAMEN = ['Kurs auf Boje B-7', 'Kurs auf Boje Splittergürtel', 'Kurs auf Boje Ostia Nova', 'Boje B-7', 'Kurs auf Ostia Nova'];

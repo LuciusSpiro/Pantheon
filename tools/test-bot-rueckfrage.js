@@ -37,6 +37,9 @@ if (MUT === 'art_ignoriert') { const alt = Navziel.sprungBefehl; Navziel.sprungB
 if (MUT === 'schnell_ohne_route') { const alt = Navziel.sprungBefehl; Navziel.sprungBefehl = function (game, art) { return art === 'schnell' ? 'helm.schnellsprung' : alt.apply(this, arguments); }; }   // BOT-06 C1: Schnellsprung ohne Route wird nicht abgelehnt
 if (MUT === 'veraltet_fehlt') { const alt = Rueckfrage.bestaetigen; Rueckfrage.bestaetigen = function (game, spieler) { const r = alt.apply(this, arguments); if (r) r.dest = game.ship.jump.dest; return r; }; }   // das gemerkte Ziel folgt dem aktuellen: keine veraltet-Pruefung
 
+// BOT-06 C Nacharbeit: die Absicht traegt art/Endziel nicht festgenagelt (art wie im Befehl, Ziel weg): Ausfuehrung entscheidet neu nach der Lage
+if (MUT === 'art_nicht_festgenagelt') { const { BotMannschaft } = require('../server/bots/mannschaft.js'); const alt = BotMannschaft.prototype.befehlSetzen; BotMannschaft.prototype.befehlSetzen = function (name, args, extra) { return alt.call(this, name, args, name === 'nav.sprung' ? Object.assign({}, extra, { art: args.art || null, ziel: null }) : extra); }; }
+
 let fails = 0, n = 0;
 const ok = (c, t) => { n++; if (c) console.log('  ok   ' + t); else { fails++; console.log('  FEHLER ' + t); } };
 const section = (t) => console.log('\n' + t);
@@ -326,6 +329,45 @@ const mitBefehlen = (P) => { const a = agent(P); const l = []; const c0 = a.cmd.
   g.reisePlan = null;   // die Route des Captains ist weg (das Sprungziel bleibt)
   lauf(P, 2);
   ok(!agent(P).absicht.befehl && agent(P).befehlGrund === 'route_weg' && g.ship.scene === 'hafen', 'Route weg waehrend des Anflugs: Absicht endet (' + agent(P).befehlGrund + '), kein Sprung');
+}
+
+{
+  // BOT-06 C Nacharbeit: Bestaetigtes gilt bis zur Ausfuehrung. Die effektive Art (und beim Schnellsprung das Endziel) werden bei Annahme festgenagelt; eine Aenderung der Lage danach macht nie einen anderen Sprung daraus.
+  // a) "Sprung nach X" ohne Route bestaetigt, der Captain plant im Anflug eine Route mit erstem Hop X: es bleibt der eine Hop (kein Schnellsprung ueber die ganze Route)
+  const P = partie(11); const { g } = P; fern(P); g.explore.erkunde('0405');
+  Sprung.selectDest(g, '0306'); lauf(P, 1);
+  ok(!Navziel.schnellRoute(g), 'a) Vorbereitung: Ziel ohne Route');
+  ok(sprung(P, 'sprache').status === 'rueckfrage' && rfOffen(P).art === null && ja(P, 'sprache').status === 'ok', 'a) "Sprung" ohne Route gefragt und bestaetigt');
+  ok(agent(P).absicht.befehl && agent(P).absicht.befehl.art === 'falt' && agent(P).absicht.befehl.ziel === null, 'a) die Absicht traegt die festgenagelte art falt (nicht null)');
+  Sprung.selectDest(g, '0406'); lauf(P, 0.2);
+  ok(!!Navziel.schnellRoute(g) && g.ship.jump.dest === ortHex('0306') && !!agent(P).absicht.befehl, 'a) Vorbereitung: der Captain hat im Anflug die Route 0306,0406 geplant, Sprungziel unveraendert');
+  const befehle = mitBefehlen(P);
+  lauf(P, 90, () => g.ship.scene !== 'hafen'); lauf(P, 12);
+  ok(g.ship.scene === ortHex('0306') && g.errors === 0 && befehle.includes('helm.jump') && !befehle.includes('helm.schnellsprung'), 'a) genau ein Hop als helm.jump, kein Schnellsprung (Szene ' + g.ship.scene + '; ' + [...new Set(befehle)].join(',') + ')');
+}
+{
+  // b) Schnellsprung nach Z bestaetigt, der Captain plant um (gleicher erster Hop, anderes Endziel): die Absicht endet mit ziel_geaendert, der Bot fliegt nicht nach Z'
+  const P = partie(11); const { g } = P; fern(P); g.explore.erkunde('0405');
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  const z = g.reisePlan.ziel;
+  ok(sprung(P, 'sprache').status === 'rueckfrage' && ja(P, 'sprache').status === 'ok', 'b) "Sprung" bei Route gefragt und bestaetigt');
+  ok(agent(P).absicht.befehl && agent(P).absicht.befehl.art === 'schnell' && agent(P).absicht.befehl.ziel === z, 'b) die Absicht traegt art schnell und das Endziel ' + z);
+  Sprung.selectDest(g, '0405'); lauf(P, 0.2);
+  ok(!!g.reisePlan && g.reisePlan.ziel !== z && g.ship.jump.dest === ortHex('0306'), 'b) Vorbereitung: umgeplant auf ' + (g.reisePlan && g.reisePlan.ziel) + ', gleicher erster Hop');
+  lauf(P, 3);
+  ok(!agent(P).absicht.befehl && agent(P).befehlGrund === 'ziel_geaendert' && g.ship.scene === 'hafen', 'b) Absicht endet mit ziel_geaendert (' + agent(P).befehlGrund + '), kein Sprung');
+}
+{
+  // c) "Sprung" (ohne art) bei Route bestaetigt = Schnellsprung; die Route verschwindet: route_weg, kein stiller Ein-Hop-Sprung. Menue/Taste nageln die Art genauso fest.
+  const P = partie(11); const { g } = P; fern(P);
+  Sprung.selectDest(g, '0406'); lauf(P, 1);
+  ok(sprung(P, 'sprache').status === 'rueckfrage' && ja(P, 'sprache').status === 'ok' && agent(P).absicht.befehl.art === 'schnell', 'c) "Sprung" ohne art bei Route: bestaetigt als Schnellsprung');
+  g.reisePlan = null; lauf(P, 3);
+  ok(!agent(P).absicht.befehl && agent(P).befehlGrund === 'route_weg' && g.ship.scene === 'hafen', 'c) Route weg: route_weg (' + agent(P).befehlGrund + '), kein Sprung');
+  const Q = partie(11); Sprung.selectDest(Q.g, '0406'); fern(Q); lauf(Q, 1);
+  ok(sprung(Q, 'taste').status === 'ok' && agent(Q).absicht.befehl.art === 'schnell' && agent(Q).absicht.befehl.ziel === Q.g.reisePlan.ziel, 'c) Taste ohne art bei Route: Absicht art schnell + Endziel (gleiche Quelle wie die Frage)');
+  const R = partie(7); Sprung.selectDest(R.g, '0306'); fern(R); lauf(R, 1);
+  ok(sprung(R, 'taste').status === 'ok' && agent(R).absicht.befehl.art === 'falt' && agent(R).absicht.befehl.ziel === null, 'c) Taste ohne art ohne Route: Absicht art falt');
 }
 
 // ---------- 6 Abstandsbeleg ----------

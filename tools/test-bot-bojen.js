@@ -105,6 +105,8 @@ for (const q of ['sprache', 'text']) {
   ok(P.ereignisse.some((e) => e.befehl === 'nav.kurs' && e.args.ziel === 'boje:' + K && e.quelle === q), q + ': botBefehl-Ereignis mit Ziel und Quelle ' + q);
   const b = sende(P, 'bot.status', undefined, q, 'navigation');
   ok(/Boje/.test(b.text || ''), q + ': Status nennt die Boje (' + b.text + ')');
+  const nachbar = Sprung.jpSnapshot(g).find((x) => x.k === K);
+  ok(b.text === `Kurs auf Boje ${name(Sektoren.ortVonHex(nachbar.n))}.` && b.text.length <= 90, q + ': Status nennt den Sektor hinter der Boje (' + b.text + ')');
   const ziel = befehl(P).ziel;
   const angekommen = lauf(P, 150, () => keineAbsicht(P));
   ok(angekommen && agent(P).befehlGrund === 'angekommen', q + ': Absicht endet mit angekommen (' + agent(P).befehlGrund + ')');

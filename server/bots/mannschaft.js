@@ -28,7 +28,7 @@ const Ansagen = require('./ansagen.js');   // BOT-02 B4: Ansagen des Bord-Bots (
 const KERN_ROLLE = { navigation: 'helm', ops: 'weapons', technik: 'technik' };
 const STATION = { navigation: 'helm', ops: 'weapons', technik: 'technik' };
 const ROLLEN = Object.keys(KERN_ROLLE);
-// Ankunftsabstand von nav.kurs in px (BOT-01 C2a: Objekt 200, Basis 150: vor dem Liegeplatz anhalten, Andocken ab 80 px ist nav.andocken; BOT-06 C2: Boje 120): Navziel.ankunft
+// Ankunftsabstand von nav.kurs in px (BOT-01 C2a: Objekt 200, Basis 150: vor dem Liegeplatz anhalten, Andocken ab 80 px ist nav.andocken; BOT-06 C2: Sprungboje 120, Navigationsboje wie Objekt 200): Navziel.ankunft
 const ANKUNFT_VORHALT = 60;   // steer wird auf diesen Abstand weniger gesteuert: es bremst vor dem Ziel auf Stufe STOPP und kommt nie ganz an, angekommen ist der Bot ab dem Ankunftsabstand
 const ABSTAND_STANDARD = 400;   // nav.abstand ohne meter: wie helmManeuver bisher
 const ABSTAND_TOLERANZ = 40;   // nav.abstand an einem festen Punkt (Station, Fund): so genau haelt der Bot den Abstand
@@ -553,8 +553,11 @@ class BotMannschaft extends BotKern {
     if (!j.dest) { this.befehlVerwerfen('ziel_weg'); return false; }
     if (j.dest !== b.dest) { this.befehlVerwerfen('ziel_geaendert'); return false; }
     if (!Navziel.sprungGrundOffen(j.blockedReason)) { this.befehlVerwerfen('blockiert'); return false; }
-    const cmd = Navziel.sprungBefehl(this.game, b.art);   // BOT-06 C1: art aus der Absicht (falt | schnell | ohne), dieselbe Entscheidung wie die Vorpruefung
+    // BOT-06 C Nacharbeit: art und Ziel sind bei der Annahme festgenagelt (befehle/sprung.js wirklich). Ein Schnellsprung gilt nur, solange die Route des Captains noch zum selben Endziel fuehrt; sonst verworfen, nie still ein anderer Sprung
+    const art = b.art === 'schnell' ? 'schnell' : 'falt';
+    const cmd = Navziel.sprungBefehl(this.game, art);
     if (!cmd) { this.befehlVerwerfen('route_weg'); return false; }   // Schnellsprung befohlen, die Route des Captains ist inzwischen weg
+    if (art === 'schnell' && (Navziel.schnellRoute(this.game).ziel || null) !== (b.ziel || null)) { this.befehlVerwerfen('ziel_geaendert'); return false; }   // die Route fuehrt jetzt woandershin
     if (j.ready) { this.cmd(cmd); return true; }
     this.ausweichenImBefehl(S);
     this.flyClear(S);

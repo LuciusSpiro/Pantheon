@@ -217,7 +217,8 @@ function rueckfrageBestaetigen(game, spieler, bot) {
   const gleich = r && r.ok === true && r.dest === f.dest && (r.schnell ? r.schnell.ziel : null) === (f.schnell ? f.schnell.ziel : null);
   const routeWeg = !!r && r.ok === false && r.code === 'keine_route';   // BOT-06 C1: Schnellsprung gefragt, die Route des Captains ist inzwischen weg: die Lage hat sich geaendert (veraltet), keine neue Ablehnung
   if (!b || b !== bot || routeWeg || (r && r.ok === true && !gleich)) return antwort(game, bot.botId, 'bot.bestaetigen', 'abgelehnt', 'veraltet');
-  return fuerBot(game, b, f.befehl, f.args, { an: f.an, quelle: f.quelle });
+  // BOT-06 C Nacharbeit: ausgefuehrt wird genau das, was gefragt war: die Art der Frage (Schnellsprung, wenn sie eine Route nannte, sonst Faltsprung) wird festgenagelt, auch bei "Sprung" ohne art
+  return fuerBot(game, b, f.befehl, Object.assign({}, f.args, { art: f.schnell ? 'schnell' : 'falt' }), { an: f.an, quelle: f.quelle });
 }
 function rueckfrageVerwerfen(game, spieler, bot) {
   if (!Rueckfrage.verwerfen(game, spieler)) return antwort(game, bot.botId, 'bot.verwerfen', 'abgelehnt', 'keine_rueckfrage');

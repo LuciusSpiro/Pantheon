@@ -116,6 +116,8 @@
   }
   function teilfolge(kurz, lang) { let i = 0; for (const c of lang) if (c === kurz[i]) i++; return i === kurz.length; }
   let NIE_AEHNLICH = new Set();   // Woerter, die nur exakt gelten (z.B. "back": Bug oder Backbord, nie raten)
+  let FUELL_AUSSER = {};          // Fuellwort -> Woerter, neben denen es KEIN Fuellwort ist ("schnell" neben "sprung" waehlt den Schnellsprung; BOT-06 C Nacharbeit)
+  let ANFANG_FEST = new Set();    // Woerter, deren erster Buchstabe stimmen muss ("faltsprung": nicht Haltsprung, Waltsprung, Alt Sprung; BOT-06 C Nacharbeit)
   const simCache = new Map();
   // Aehnlichkeit zweier Woerter 0..1. Kurze Woerter (bis 3 Zeichen) nur exakt; Ziffern nur exakt.
   function wortSim(a, b, ohnePhon) {
@@ -126,6 +128,7 @@
     let r;
     const mn = Math.min(a.length, b.length), mx = Math.max(a.length, b.length);
     if (/\d/.test(a) || /\d/.test(b) || NIE_AEHNLICH.has(a) || NIE_AEHNLICH.has(b)) r = 0;
+    else if (a[0] !== b[0] && (ANFANG_FEST.has(a) || ANFANG_FEST.has(b))) r = 0;
     else if (mn <= 3) {
       // Kurze Woerter: nur exakt, ausser bei genau 3 Zeichen, gleichem Anfangsbuchstaben und (gleicher Klang oder genau eine Auslassung:
       // "buk"/"bug", "nul"/"null", "fei"/"frei"). Anderer Anfangsbuchstabe (unten/hinten) zaehlt nie.
@@ -209,6 +212,8 @@
     const modal = new Set((muster.fragemodale || []).map(norm));
     const fremd = new Set((muster.fremdwoerter || []).map(norm));
     NIE_AEHNLICH = new Set((muster.nie_aehnlich || []).map(norm));
+    FUELL_AUSSER = {}; for (const k of Object.keys(muster.fuell_ausser_bei || {})) FUELL_AUSSER[norm(k)] = new Set(muster.fuell_ausser_bei[k].map(norm));
+    ANFANG_FEST = new Set((muster.anfang_fest || []).map(norm));
     const hinten = new Set((muster.adressierung_hinten || []).map(norm));
     const adressen = [];
     for (const rolle of Object.keys(muster.adressierung || {})) for (const w of muster.adressierung[rolle]) adressen.push({ w: norm(w), an: rolle, name: false });
@@ -216,6 +221,7 @@
     for (const id of Object.keys(muster.namen || {})) for (const w of muster.namen[id]) adressen.push({ w: norm(w), an: id, name: true });
     for (const id of Object.keys(namen)) for (const w of namen[id]) { adressen.push({ w, an: id, name: true }); hinten.add(w); }   // ein Name steht auch ohne Komma hinten ("Schilde Steuerbord Titus"): so eindeutig wie ein Rollenwort
     const ohneFuell = (arr) => arr.filter((t) => !fuell.has(t));
+    const istFuell = (fw, t, toks) => fw.has(t) && !(FUELL_AUSSER[t] && toks.some((x) => FUELL_AUSSER[t].has(x)));
 
     // Slots (Argumentvokabular): Aliase als Tokenfolgen, laengste zuerst
     const slots = {};
@@ -238,7 +244,8 @@
       texte.forEach((text, idx) => {
         const toks = [];
         // Woerter der Hauptform, die ein Argument sind, werden strenger verglichen: in der Hauptform steht das Argumentwort am Ende der Schablone
-        for (const raw of tokens(text)) if (!fw.has(raw)) toks.push({ w: raw, slot: false });
+        const alle = tokens(text);
+        for (const raw of alle) if (!istFuell(fw, raw, alle)) toks.push({ w: raw, slot: false });
         if (!toks.length) return;
         // Argumentwoerter markieren: Woerter, die in einem Alias eines Slots des Befehls stehen
         for (const t of toks) if (Object.keys(f.args).length && argWort(slots, f.args, t.w)) t.slot = true;
@@ -279,7 +286,7 @@
       }
       dynamisch.push({ befehl: d.befehl, an: d.an, arg: key, opt, praefixe });
     }
-    return { fuell, fuellRueck, neg, frage, modal, fremd, adressen, hinten, formen, rueckFormen, fam, slots, kenn, dynamisch };
+    return { fuell, fuellRueck, istFuell, neg, frage, modal, fremd, adressen, hinten, formen, rueckFormen, fam, slots, kenn, dynamisch };
   }
   // Ist das Wort Teil eines Alias, dessen Wert zu einem Argument des Befehls passt? Grob: Wort kommt in irgendeinem Slot-Alias vor, dessen Wert
   // (als Text) in den Argumenten des Befehls steht.
@@ -709,7 +716,7 @@
     let an = adr.an; const anName = adr.anName; toks = adr.toks;
     const mz = meterZiehen(toks);
     if (mz.ungueltig) return null;
-    toks = mz.rest.filter((t) => !g.fuell.has(t));
+    toks = mz.rest.filter((t) => !g.istFuell(g.fuell, t, mz.rest));
     if (!toks.length || toks.length > MAX_TOKENS) return null;
 
     // Stufe 1 (Kanon), dann Stufe 2 (frei)

@@ -264,7 +264,14 @@ pruefe('Schilde Steuerbord 500 Meter', null);
   assert(M.match('Livia, Sprung') && M.match('Livia, Sprung').befehl === 'nav.sprung' && JSON.stringify(M.match('Livia, Sprung').args) === JSON.stringify({ ziel: 'marke' }), 'Livia, Sprung -> nav.sprung ziel marke');
   // BOT-06 C1: Faltsprung/Schnellsprung treffen mit ihrer art, Sprung bleibt ohne art; Notsprung-Verwandte, Mischformen und Ziele bleiben null (keine Mehrdeutigkeit zwischen den drei Formen)
   const art = (t) => { const r = M.match(t); return r && r.befehl === 'nav.sprung' ? (r.args.art || 'ohne') : (r ? 'anderer:' + r.befehl : null); };
-  assert(art('Sprung') === 'ohne' && art('Springen') === 'ohne' && art('Faltsprung') === 'falt' && art('Schnellsprung') === 'schnell' && art('Schnell Sprung') === 'ohne', 'C1: Sprung ohne art, Faltsprung falt, Schnellsprung schnell');
+  assert(art('Sprung') === 'ohne' && art('Springen') === 'ohne' && art('Faltsprung') === 'falt' && art('Schnellsprung') === 'schnell', 'C1: Sprung ohne art, Faltsprung falt, Schnellsprung schnell');
+  // Nacharbeit Befund 2: "schnell" neben Sprung/springen ist kein Fuellwort, sondern die Wahl Schnellsprung (nie still plain Sprung); "Sprung schnell" (falsche Reihenfolge) bleibt null; sonst bleibt schnell Fuellwort
+  for (const t of ['Schnell Sprung', 'Schnell, Sprung', 'Schnell springen', 'Navigation, schnell springen', 'Bitte schnell springen', 'Livia, schnell springen']) assert(art(t) === 'schnell', 'Nacharbeit 2: schnell Sprung ist art schnell: ' + t);
+  for (const t of ['Sprung schnell', 'Springen schnell', 'Schnell Sprung nach Hex fünf', 'Schnell zur Basis springen']) assert(M.match(t) === null, 'Nacharbeit 2: bleibt null: ' + t);
+  assert(M.match('Schnell Feuer frei') && M.match('Schnell Feuer frei').befehl === 'ops.feuer_frei' && M.match('Schnell Scannen').befehl === 'ops.scan', 'Nacharbeit 2: schnell bleibt Fuellwort ausserhalb von Sprung');
+  // Nacharbeit Befund 1: Verwechslungen mit Faltsprung (Haltsprung, Halt Sprung, Alt Sprung ...) bleiben null (anfang_fest in muster.json); Hoerfehler im Wort treffen weiter
+  for (const t of ['Halt, Sprung', 'Halt Sprung', 'Haltsprung', 'Kaltsprung', 'Fallsprung', 'Waltsprung', 'Alt Sprung', 'Kell Sprung', 'Nell Sprung', 'Chnellsprung', 'Altsprung']) assert(M.match(t) === null, 'Nacharbeit 1: Verwechslung bleibt null: ' + t);
+  for (const t of ['Faltspung', 'Faltsprung', 'Faltsprung einleiten']) assert(art(t) === 'falt', 'Nacharbeit 1: Faltsprung bleibt Treffer: ' + t);
   for (const t of ['Faltsprung Schnellsprung', 'Notfaltsprung', 'Schnellnotsprung', 'Faltsprung zur Basis', 'Schnellsprung zum Ziel', 'Falsprung Notfall', 'Kurssprung', 'Sprungfalt']) assert(M.match(t) === null, 'C1: bleibt null: ' + t);
   assert(M.match('Faltspung') && M.match('Faltspung').args.art === 'falt' && M.match('Schnelsprung') && M.match('Schnelsprung').args.art === 'schnell', 'C1: Hoerfehler Faltspung/Schnelsprung treffen die richtige art');
   // BOT-06 C2: Kurs auf die naechste Boje (feste Zeile) und Kurs auf Boje <Name> (dynamische Zeile, Namen vom Aufrufer)

@@ -3,12 +3,13 @@
 // Die Aufloesung nimmt das Vorhandene: Captain-Marke (CaptainZiel), Ops-Marke (ship.target), Dock und Station der Szene (Besitz.dockLage, Szenendaten), Objekte per space.resolveTarget.
 //   aufloesen(game, name)    name = marke | ziel | basis | objekt:<id> | boje:<kanteId> | boje:naechste -> { art, id?, dock? } oder null (hex:<id> ist kein Ziel in der Szene: null)
 //                            BOT-06 C2: boje:<kanteId> = die Sprungboje dieser Kante, nur wenn sie zu den bekannten Bojen der aktuellen Szene gehoert (Sprung.jpSnapshot, wie der Client sie kennt), als { art: 'boje', kante };
-//                            boje:naechste = die naechste Boje jeder Art (Sprungboje oder Navigationsboje der Szene), die weiter als der Ankunftsradius entfernt ist (nicht die, an der man steht), schon bei der Annahme
+//                            boje:naechste = die naechste Boje jeder Art (Sprungboje oder Navigationsboje der Szene), die weiter als IHR Ankunftsradius entfernt ist (Sprungboje 120, Navigationsboje 200; nicht die, an der man steht), schon bei der Annahme
 //                            auf eine feste Boje gesetzt: { art: 'boje', kante } bzw. { art: 'fest', x, y } (Navigationsboje: nur Lage, ohne Namen)
 //                            marke (BOT-02 B5): der Positions-Marker des Captains (ship.markers.captain, Sh+X loescht ihn) als { art: 'punkt' }, sonst das Anzeigeziel (ship.capZiel) als Objekt;
 //                            der taktische Marker (ship.markers.tactical, Ops) und die Ops-Marke ship.target (name ziel) sind nicht marke
 //   standort(game, z)        aktuelle Lage des Ziels { x, y, typ, obj? } oder null (Ziel gibt es nicht mehr; eine Sprungboje, die nicht mehr bekannt ist, auch nicht)
-//   ankunft(z)               BOT-06 C2: Ankunftsradius von nav.kurs in px (Objekt 200, Basis 150, Boje 120: im Ring der Sprungboje, sprungpunktRadius 250, bleibt auch ein ausrollendes Schiff)
+//   ankunft(z)               BOT-06 C2: Ankunftsradius von nav.kurs in px (Objekt 200, Basis 150, Sprungboje 120: im Ring der Sprungboje, sprungpunktRadius 250, bleibt auch ein ausrollendes Schiff; die Navigationsboje, art fest, ohne Ring, wie ein Objekt 200)
+//   bojeName(game, kante)    BOT-06 C Nacharbeit: Name des Sektors hinter der Sprungboje dieser Kante (fuer den Status) oder null
 //   dockLage(game)           Liegeplatz der Szene, wenn die Crew hier andocken darf, sonst null
 //   stationLage(game)        Mitte der Station der Szene (sonst der Liegeplatz) oder null
 //   schnellRoute(game)       Schnellsprung-Route des Captains, wenn ihr erster Hop das aktuelle Sprungziel ist: { ziel, hops } oder null
@@ -25,7 +26,7 @@ const Sprung = require('../sim/sprung.js');   // nur lesen: jpSnapshot (bekannte
 
 const OBJEKT = /^objekt:(.+)$/;
 const BOJE = /^boje:(naechste|\d{4}-\d{4})$/;
-const ANKUNFT = { objekt: 200, basis: 150, boje: 120 };   // nav.kurs: Ankunftsabstand in px (steer, mannschaft.js kursAusfuehren); die Boje enger, damit die Lerche sicher im Ring der Sprungboje steht
+const ANKUNFT = { objekt: 200, basis: 150, boje: 120 };   // nav.kurs: Ankunftsabstand in px (steer, mannschaft.js kursAusfuehren); die Sprungboje (art boje, nicht art fest: die nimmt 200) enger, damit die Lerche sicher im Ring der Sprungboje steht
 
 function ortHier(game) { const l = Locations.get(game.ship.scene); return l && l.scene ? l : null; }
 
@@ -57,6 +58,13 @@ function bojeAufloesen(game, was) {
   for (const b of sprungBojen(game)) pruefe({ art: 'boje', kante: b.k }, b.x, b.y);
   for (const b of navBojen(game)) pruefe({ art: 'fest', x: b.x, y: b.y }, b.x, b.y);
   return best ? best.z : null;
+}
+// BOT-06 C Nacharbeit: Name des Sektors hinter einer bekannten Sprungboje (die Kante kennt ihr Nachbarhex, derselbe Name wie in der Rueckfrage) oder null; nur lesen
+function bojeName(game, kante) {
+  const b = sprungBojen(game).find((q) => q.k === kante);
+  const id = b && b.n ? Sektoren.ortVonHex(b.n) : null;
+  const l = id && Locations.get(id);
+  return l && l.name ? l.name : null;
 }
 const ankunft = (z) => (z && z.art === 'basis' ? ANKUNFT.basis : z && z.art === 'boje' ? ANKUNFT.boje : ANKUNFT.objekt);
 
@@ -101,4 +109,4 @@ function sprungBefehl(game, art) {
 const SPRUNG_OFFEN = /^(Sprungpunkt|Erst ablegen|Zu nah an der Station)/;
 const sprungGrundOffen = (grund) => !grund || SPRUNG_OFFEN.test(grund);
 
-module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute, sprungBefehl, ankunft };
+module.exports = { aufloesen, standort, dockLage, stationLage, sprungGrundOffen, schnellRoute, sprungBefehl, ankunft, bojeName };

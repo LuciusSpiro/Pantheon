@@ -5,6 +5,7 @@
 const interior = require('../sim/interior.js');
 const { STOP, HALF, FULL } = require('./kern.js');
 const Lage = require('./bordlage.js');
+const Navziel = require('./navziel.js');
 
 const MAX = 90;
 const STUFE = ['Stopp', 'Viertel Kraft', 'halbe Kraft', 'dreiviertel Kraft', 'volle Kraft'];   // Index = Stufe der Lerche (STOP .. FULL)
@@ -14,12 +15,14 @@ const SEKTOR = ['Bug', 'Steuerbord', 'Heck', 'Backbord'];
 const PRIO = { fire: 'Feuer', breach: 'Leck' };
 const gross = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ZIEL = { marke: 'die Marke des Captains', ziel: 'das Ops-Ziel', basis: 'die Basis', 'boje:naechste': 'die nächste Boje' };
+// BOT-06 C Nacharbeit: Kurs auf eine bestimmte Sprungboje nennt den Sektor ("Kurs auf Boje Splitter."), der Server kennt ihn ueber die Kante; ohne bekannten Namen "die Boje"
+const kursWort = (g, z) => { const m = /^boje:([0-9]{4}-[0-9]{4})$/.exec(z); const n = m && Navziel.bojeName(g, m[1]); return n ? `Boje ${n}` : zielWort(z); };
 const zielWort = (z) => ZIEL[z] || (/^boje:/.test(z) ? 'die Boje' : 'das Objekt');   // BOT-06 C2: Kurs auf eine Boje
 
 const nav = (g, a, b) => {
   if (!b) return `Kein Befehl, Fahrt ${stufeWort(g.ship.helm.stage)}.`;
   switch (b.name) {
-    case 'nav.kurs': return `Kurs auf ${zielWort(b.args.ziel)}.`;
+    case 'nav.kurs': return `Kurs auf ${kursWort(g, b.args.ziel)}.`;
     case 'nav.abstand': return 'Halte Abstand zum Ziel.';
     case 'nav.andocken': return 'Anflug zum Andocken.';
     case 'nav.sprung': return g.ship.jump && g.ship.jump.ready ? 'Sprungpunkt erreicht.' : 'Fliege zum Sprungpunkt.';

@@ -21,6 +21,8 @@
 // BOT-06 C1 (Test tools/test-bot-rueckfrage.js):
 //   art_ignoriert                die Ausfuehrung des Sprungs ignoriert die gemerkte art (Faltsprung fliegt die Route, Schnellsprung nur einen Hop)
 //   schnell_ohne_route           Schnellsprung ohne gueltige Route wird angenommen statt keine_route
+// BOT-06 C Nacharbeit (Test tools/test-bot-rueckfrage.js):
+//   art_nicht_festgenagelt       die Absicht traegt art wie im Befehl (bei "Sprung" null) und nie das Endziel der Route: die Ausfuehrung entscheidet neu nach der Lage (Szenarien a bis c)
 // BOT-06 C2 (Test tools/test-bot-bojen.js):
 //   boje_unbekannt_angenommen    nav.kurs nimmt jede Kante als Boje an (auch unbekannte und fremde Kanten, statt kein_ziel)
 //   naechste_ohne_radius         boje:naechste nimmt die naechste Boje auch dann, wenn man schon an ihr steht
@@ -30,7 +32,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const TEST_NAV = path.join(__dirname, 'test-bot-befehle-nav.js'), TEST_RF = path.join(__dirname, 'test-bot-rueckfrage.js'), TEST_BJ = path.join(__dirname, 'test-bot-bojen.js');
 const alle = ['mensch', 'kein_ziel', 'abstand', 'wachposten_auf', 'jammer_reise_raus', 'ausweichen_im_befehl_raus', 'sprung_hex', 'sprung_blockiert_raus', 'schub_aussenteam', 'schub_ohne_fels', 'schub_rueckwaerts_wie_viertel', 'schub_rueckwaerts_vom_bug'];
-const RF = ['sprache_direkt', 'bestaetigen_ohne_rueckfrage', 'ablauf_ignoriert', 'anderer_befehl_verwirft_nicht', 'veraltet_fehlt', 'art_ignoriert', 'schnell_ohne_route'];
+const RF = ['sprache_direkt', 'bestaetigen_ohne_rueckfrage', 'ablauf_ignoriert', 'anderer_befehl_verwirft_nicht', 'veraltet_fehlt', 'art_ignoriert', 'schnell_ohne_route', 'art_nicht_festgenagelt'];
 const BJ = ['boje_unbekannt_angenommen', 'naechste_ohne_radius'];
 const trocken = process.argv.includes('--trocken');
 const namen = process.argv.slice(2).filter((x) => x !== '--trocken');

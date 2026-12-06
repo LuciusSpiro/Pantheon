@@ -82,7 +82,7 @@ nav['nav.andocken'] = (game, bot) => {
 nav['nav.sprung'] = (game, bot, args) => {
   const r = sprungPruefen(game, bot, args);
   if (!r.ok) return r;
-  r.agent.befehlSetzen('nav.sprung', args, { dest: r.dest, art: r.art });   // BOT-06 C1: die art (falt | schnell | null) gilt bis zur Ausfuehrung (mannschaft.js sprungAusfuehren)
+  r.agent.befehlSetzen('nav.sprung', args, { dest: r.dest, art: r.wirklich, ziel: r.schnell ? r.schnell.ziel : null });   // BOT-06 C Nacharbeit: die tatsaechliche Art (falt | schnell) und beim Schnellsprung das Endziel werden festgenagelt (auch ohne art im Befehl, auch Menue/Taste); mannschaft.js sprungAusfuehren verwirft bei Abweichung
   return OK;
 };
 

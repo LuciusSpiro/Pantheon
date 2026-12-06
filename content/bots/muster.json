@@ -17,6 +17,8 @@
   },
   "fremdwoerter": ["the","you","your","are","is","please","how","what","where","will","with","that","this","thank","thanks","hello","ahead","speed","engines","engine","shield","shields","fire","full","base","left","right","all"],
   "nie_aehnlich": ["back"],
+  "fuell_ausser_bei": {"schnell": ["sprung", "springen", "springe"]},
+  "anfang_fest": ["faltsprung", "schnellsprung"],
   "adressierung_hinten": ["navigation","navigator","steuermann","ops","operations","waffenoffizier","technik","techniker","maschinist"],
   "namen": {
 

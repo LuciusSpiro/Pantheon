@@ -2803,42 +2803,6 @@
   "form": "Faltsprung"
  },
  {
-  "text": "Falt Sprung",
-  "art": "positiv",
-  "erwartet": {
-   "befehl": "nav.sprung",
-   "args": {
-    "art": "falt",
-    "ziel": "marke"
-   }
-  },
-  "form": "Faltsprung"
- },
- {
-  "text": "falt sprung.",
-  "art": "positiv",
-  "erwartet": {
-   "befehl": "nav.sprung",
-   "args": {
-    "art": "falt",
-    "ziel": "marke"
-   }
-  },
-  "form": "Faltsprung"
- },
- {
-  "text": "Navigation, Falt Sprung",
-  "art": "positiv",
-  "erwartet": {
-   "befehl": "nav.sprung",
-   "args": {
-    "art": "falt",
-    "ziel": "marke"
-   }
-  },
-  "form": "Faltsprung"
- },
- {
   "text": "Faltsprung einleiten",
   "art": "positiv",
   "erwartet": {
@@ -2984,6 +2948,78 @@
  },
  {
   "text": "Navigation, bitte Schnellsprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnell Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "schnell sprung.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Navigation, Schnell Sprung",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Schnell springen",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "schnell springen.",
+  "art": "positiv",
+  "erwartet": {
+   "befehl": "nav.sprung",
+   "args": {
+    "art": "schnell",
+    "ziel": "marke"
+   }
+  },
+  "form": "Schnellsprung"
+ },
+ {
+  "text": "Navigation, Schnell springen",
   "art": "positiv",
   "erwartet": {
    "befehl": "nav.sprung",
@@ -20515,6 +20551,66 @@
  },
  {
   "text": "Faltsprung Schnellsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Halt Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Halt, Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Haltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Kaltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Fallsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Waltsprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Alt Sprung",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Sprung schnell",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Schnell Sprung nach Hex fünf",
+  "art": "negativ",
+  "erwartet": null,
+  "form": "nav.sprung"
+ },
+ {
+  "text": "Schnell zur Basis springen",
   "art": "negativ",
   "erwartet": null,
   "form": "nav.sprung"
